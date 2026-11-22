@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flujo de la app</title>
+<style>
+:root{--ink:#111;--mut:#555;--grid:#e3e3e3;--bg:#f5f5f5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans","Open Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{overflow-x:auto}
+.board{position:relative;min-width:1340px;padding:56px 40px 80px;
+  background-color:var(--bg);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:40px 40px}
+#wires{position:absolute;left:0;top:0;pointer-events:none;z-index:0}
+.board>*:not(#wires){position:relative;z-index:1}
+
+h1{font-size:38px;font-weight:800;letter-spacing:-.01em;text-align:center}
+.sub{text-align:center;color:var(--mut);font-size:14px;margin-top:6px}
+.key{display:flex;justify-content:center;gap:22px;margin:18px 0 54px;font-size:12.5px;color:var(--mut)}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{display:inline-block;width:26px;height:0;border-top:2px solid var(--ink)}
+.key i.dash{border-top:2px dashed #777}
+
+.map{display:flex;align-items:center;gap:64px}
+.root{flex:none;width:180px;border:2px solid var(--ink);border-radius:12px;background:#fff;padding:18px 16px;text-align:center}
+.root b{display:block;font-size:19px;line-height:1.25}
+.root small{display:block;margin-top:6px;font-size:12.5px;color:var(--mut)}
+
+.groups{display:flex;flex-direction:column;gap:46px}
+.grp{display:flex;align-items:center;gap:56px}
+.g{flex:none;width:185px;font-weight:700;font-size:17px;line-height:1.25}
+.g small{display:block;font-weight:400;font-size:12.5px;color:var(--mut);margin-top:3px}
+.tools{display:flex;flex-direction:column;gap:20px}
+.trow{display:flex;align-items:center;gap:56px}
+.tool{flex:none;width:200px;font-weight:600;font-size:15px;line-height:1.3;display:flex;align-items:center;gap:10px}
+.tool .tx{min-width:0}
+.tool small{display:block;font-weight:400;font-size:12px;color:var(--mut);margin-top:2px}
+.lg{flex:none;width:28px;height:28px;display:grid;place-items:center}
+.lg img{width:28px;height:28px;object-fit:contain;display:block}
+.lg .bd{width:28px;height:28px;border:1.5px solid #b5b5b5;border-radius:7px;background:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;color:#777}
+.lg .bd svg{width:15px;height:15px;stroke:#777;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hint{max-width:760px;margin:-30px auto 40px;background:#fff;border:1.5px dashed #999;border-radius:10px;padding:10px 14px;font-size:12.5px;color:var(--mut);line-height:1.5;text-align:center}
+.hint code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#222;background:#f0f0f0;border-radius:4px;padding:1px 5px;white-space:nowrap}
+.desc{flex:none;width:300px;font-size:14px;line-height:1.4}
+.tag{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:600;color:#666;border:1px dashed #888;border-radius:999px;padding:0 7px;vertical-align:1px;background:#fff}
+.pending .tool,.pending .desc{color:#555}
+.pending .tool{border:1.5px dashed #888;border-radius:8px;padding:6px 10px;margin:-7px -11px;width:222px;background:rgba(255,255,255,.7)}
+
+/* Ampliación para flujos: secuencia, fase futura y descripciones anchas (no hay capturas) */
+.key i.dot{border-top:3px dotted #777}
+.map{align-items:flex-start;justify-content:center}
+.desc{width:430px}
+.groups{gap:58px}
+.grp.seq{align-items:flex-start}
+.grp.seq .g{min-height:40px;display:flex;flex-direction:column;justify-content:center}
+.grp.seq .tools{gap:32px}
+.grp.seq .trow{min-height:40px}
+.future .tool,.future .desc,.gfut .g{color:#555}
+.future .tool{border:2px dotted #888;border-radius:8px;padding:6px 10px;margin:-8px -12px;width:224px;background:#ececec}
+.tag.fut{border-style:dotted;background:#ececec}
+
+/* Espacio para imágenes */
+.shot{flex:none;width:300px;margin:0}
+.shot .frame{position:relative;border:1.5px solid var(--ink);border-radius:10px;background:#fff;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center;cursor:pointer}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top left;display:none}
+.shot.has img{display:block}
+.shot .ph{text-align:center;color:var(--mut);font-size:13px;line-height:1.4;padding:16px;border:2px dashed #aaa;border-radius:8px;margin:12px;width:calc(100% - 24px);height:calc(100% - 24px);display:grid;place-content:center}
+.shot .ph b{color:var(--ink);font-size:14px}
+.shot.has .ph{display:none}
+.shot.drag .frame{background:#eef3ff;border-color:#3B6FE0}
+.shot figcaption{font-size:12.5px;color:var(--mut);margin-top:7px;line-height:1.35}
+.shot input{display:none}
+
+@media print{.wrap{overflow:visible}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="board" id="board">
+  <svg id="wires" aria-hidden="true"><defs>
+    <marker id="ah" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#111"/></marker>
+    <marker id="ah-g" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#777"/></marker>
+  </defs><g id="g"></g></svg>
+
+  <h1 id="ttl"></h1>
+  <p class="sub">App de escritorio para entrenadores personales, de principio a fin · Master Solution</p>
+  <div class="key"><span><i></i>Definido (MVP)</span><span><i class="dash"></i>Por definir</span><span><i class="dot"></i>Fase futura</span></div>
+
+  <p class="hint" id="hint" hidden></p>
+  <div class="map" id="map"></div>
+</div>
+</div>
+
+<script>
+/* Nombre provisional: se cambia solo aquí. */
+const APP = 'CoachDesk';
+
+/* IMÁGENES: este diagrama no lleva capturas (todavía no hay app). */
+const IMAGES = {};
+
+/* CONTENIDO
+   pending:true  → por definir (borde de guiones)
+   future:true   → fase futura, fuera del MVP (borde de puntos)
+   seq:n         → los primeros n pasos del grupo van en secuencia, de arriba hacia abajo
+   from:i        → el paso sale del paso i (-1 = sale del grupo)
+   links:[[a,b]] → flecha extra entre dos pasos del mismo grupo (índices desde 0)
+   next:true     → flecha hacia el grupo siguiente
+   logo:'nombre' → carga img/logos/nombre.svg (o .png / .webp) */
+const DATA = [
+  {g:'1. Contactos y pipeline', sub:'una persona, distinta etapa', seq:5, next:true,
+   links:[[0,5],[1,5],[2,5]], tools:[
+    {n:'Lead', d:'El coach registra el contacto con su origen y la fecha del próximo seguimiento.'},
+    {n:'Contactado', d:'Ya hubo conversación; se anota el seguimiento y se fija el próximo.'},
+    {n:'Negociando', d:'Se conversa el plan y el precio, con seguimiento hasta que decida.'},
+    {n:'Cliente', d:'Aceptó: la misma persona cambia de etapa y pasa a la conversión (2).'},
+    {n:'Ex cliente', d:'Dejó de ser cliente; conserva su historial.'},
+    {n:'Perdido', d:'Un lead que no avanzó, desde cualquier etapa anterior a cliente.'},
+    {n:'Reingreso', d:'Un ex cliente o un perdido vuelve a contactado o negociando, según elija el coach, con su historial.', from:5}
+  ]},
+  {g:'2. De lead a cliente', sub:'conversión', seq:2, next:true, tools:[
+    {n:'Asignar plan', d:'El coach elige cuál de sus planes contrata la persona.'},
+    {n:'Crear membresía', d:'Une a la persona con su plan, conserva el precio y abre su ciclo mensual de cobro.'},
+    {n:'Reglas de membresía', d:'El primer mes se cobra al crearla; cambiar de plan es cerrarla y abrir otra; sin pausas en el MVP.', from:1}
+  ]},
+  {g:'3. Cobros', sub:'se generan al abrir la app', seq:7, next:true,
+   links:[[2,5],[3,5]], tools:[
+    {n:'Abrir la app', d:'Al iniciar, la app revisa las membresías activas y las fechas.'},
+    {n:'Generar cobros', d:'Crea los cobros que falten, 7 días antes de su fecha límite, sin duplicar los que ya existen.'},
+    {n:'Cobro pendiente', d:'Todavía está dentro de su fecha límite.'},
+    {n:'Cobro vencido', d:'Pasó la fecha límite y no se ha pagado.'},
+    {n:'Recordatorio', sub:'por WhatsApp', logo:'whatsapp', d:'Desde un cobro pendiente o vencido, abre WhatsApp con el mensaje escrito y el coach lo envía.'},
+    {n:'Registrar pago', d:'El coach lo anota a mano cuando recibe el dinero; no hay pasarela de pago.'},
+    {n:'Cobro pagado', d:'El cobro se cierra y suma a los ingresos.'},
+    {n:'Reglas de cobro', d:'Sin pagos parciales; lo equivocado se anula con motivo; la deuda de un ex cliente se mantiene.', from:-1}
+  ]},
+  {g:'4. Dashboard', sub:'se calcula con lo anterior', tools:[
+    {n:'Ingresos', d:'Suma de los cobros pagados.'},
+    {n:'Por cobrar', d:'Suma de los cobros pendientes.'},
+    {n:'Vencidos', d:'Suma de los cobros vencidos: la deuda atrasada.'},
+    {n:'Leads nuevos', d:'Contactos que entraron como lead en el periodo.'},
+    {n:'Seguimientos atrasados', d:'Contactos cuya fecha de próximo seguimiento ya pasó.'},
+    {n:'Periodo y moneda', d:'Ingresos y leads nuevos son del mes actual; lo demás, de hoy. Se muestra en colones.'}
+  ]},
+  {g:'5. Cliente final', sub:'nunca entra a la app', tools:[
+    {n:'Mensaje de WhatsApp', logo:'whatsapp', d:'Recibe recordatorios e información que el coach le envía.'},
+    {n:'PDF', d:'Recibe sus rutinas en un archivo que el coach adjunta a mano.', future:true}
+  ]},
+  {g:'6. Datos', sub:'en la computadora del coach', tools:[
+    {n:'Archivo SQLite local', logo:'sqlite', d:'Guarda contactos, planes, membresías, cobros y pagos, sin servidor, sin cuentas y sin internet.'},
+    {n:'Respaldo', d:'Una copia completa por día de uso, en la carpeta que elige el coach; se conservan las últimas 10.'},
+    {n:'Protección de datos', d:'Contraseña y cifrado antes de que lo use un coach real.'},
+    {n:'Ley 8968', d:'Consentimiento por escrito y datos de salud: falta el criterio de un abogado.', pending:true}
+  ]},
+  {g:'7. Entrenamiento', sub:'fase futura, fuera del MVP', seq:3, future:true, tools:[
+    {n:'Biblioteca de ejercicios', d:'El coach guarda los ejercicios que usa.', future:true},
+    {n:'Constructor de rutinas', d:'Arma la rutina de cada cliente con esos ejercicios.', future:true},
+    {n:'Exportar a PDF', d:'Genera el archivo de la rutina para el cliente final (5).', future:true},
+    {n:'Progreso del cliente', d:'El coach registra el avance y lo ve en gráficas.', future:true, from:-1}
+  ]}
+];
+
+/* ============================ Render ============================ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+document.title = `Flujo de ${APP}`;
+$('#ttl').textContent = `Flujo de ${APP}`;
+
+$('#map').innerHTML = `
+  <div class="root" id="root"><b>${esc(APP)}</b><small>La usa solo el coach, en su computadora</small></div>
+  <div class="groups">${DATA.map(gr=>`
+    <div class="grp${gr.seq?' seq':''}${gr.future?' gfut':''}">
+      <div class="g" data-g>${esc(gr.g)}${gr.sub?`<small>${esc(gr.sub)}</small>`:''}</div>
+      <div class="tools">${gr.tools.map((t,i)=>`
+        <div class="trow${t.pending?' pending':''}${t.future?' future':''}">
+          <div class="tool" data-tool><span class="lg" data-logo="${t.logo||''}" data-icon="${t.icon||''}" data-ini="${gr.seq&&i<gr.seq?i+1:esc(t.n.trim()[0].toUpperCase())}"></span><span class="tx">${esc(t.n)}${t.sub?`<small>${esc(t.sub)}</small>`:''}</span></div>
+          <div class="desc" data-desc>${esc(t.d)}${t.pending?'<span class="tag">por definir</span>':''}${t.future?'<span class="tag fut">fase futura</span>':''}</div>
+          ${t.slot?`<figure class="shot" data-slot="${t.slot}" data-fig>
+            <div class="frame"><img alt=""><div class="ph"><b>Aquí va la imagen</b>Suelta un archivo o haz clic</div></div>
+            <figcaption>${esc(t.cap||'')}</figcaption>
+            <input type="file" accept="image/*"></figure>`:''}
+        </div>`).join('')}
+      </div>
+    </div>`).join('')}
+  </div>`;
+
+/* Logos: se buscan en img/logos/<nombre>.svg|png|webp */
+const ICONS = {
+  phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+  server:'<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
+  globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>'
+};
+function setBadge(el){
+  el.innerHTML = el.dataset.icon && ICONS[el.dataset.icon]
+    ? `<span class="bd"><svg viewBox="0 0 24 24">${ICONS[el.dataset.icon]}</svg></span>`
+    : `<span class="bd">${el.dataset.ini}</span>`;
+}
+function tryLogo(name){
+  const exts = ['svg','png','webp'];
+  return new Promise(res=>{
+    let i = 0;
+    const next = () => {
+      if(i >= exts.length) return res(null);
+      const im = new Image(), src = `img/logos/${name}.${exts[i++]}`;
+      im.onload = () => res(im); im.onerror = next; im.src = src; im.alt = '';
+    };
+    next();
+  });
+}
+(async function loadLogos(){
+  const els = [...document.querySelectorAll('.lg')];
+  els.forEach(setBadge);
+  const missing = [];
+  await Promise.all(els.map(async el=>{
+    const name = el.dataset.logo; if(!name) return;
+    const im = await tryLogo(name);
+    if(im){ el.innerHTML=''; el.appendChild(im); } else if(!missing.includes(name)) missing.push(name);
+  }));
+  const hint = document.getElementById('hint');
+  if(missing.length){
+    hint.hidden = false;
+    hint.innerHTML = `Faltan ${missing.length} logos. Guárdalos en la carpeta <code>img/logos/</code> (junto a este archivo) con estos nombres, en .svg o .png: ` +
+      missing.sort().map(n=>`<code>${n}</code>`).join(' ');
+  } else hint.hidden = true;
+  draw();
+})();
+
+/* Imágenes */
+document.querySelectorAll('.shot').forEach(fig=>{
+  const img = fig.querySelector('img'), input = fig.querySelector('input'), frame = fig.querySelector('.frame');
+  const show = src => { img.onload = ()=>{fig.classList.add('has'); draw();}; img.onerror = ()=>fig.classList.remove('has'); img.src = src; };
+  if(IMAGES[fig.dataset.slot]) show(IMAGES[fig.dataset.slot]);
+  frame.addEventListener('click',()=>input.click());
+  input.addEventListener('change',()=>{ if(input.files[0]) show(URL.createObjectURL(input.files[0])); });
+  ['dragenter','dragover'].forEach(ev=>frame.addEventListener(ev,e=>{e.preventDefault();fig.classList.add('drag')}));
+  ['dragleave','drop'].forEach(ev=>frame.addEventListener(ev,e=>{e.preventDefault();fig.classList.remove('drag')}));
+  frame.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f && f.type.startsWith('image/')) show(URL.createObjectURL(f)); });
+});
+
+/* ============================ Flechas ============================ */
+const board = $('#board'), svg = $('#wires'), g = $('#g'), NS = 'http://www.w3.org/2000/svg';
+function box(el){
+  const b = board.getBoundingClientRect(), r = el.getBoundingClientRect();
+  return {l:r.left-b.left, r:r.right-b.left, cy:r.top-b.top+r.height/2, t:r.top-b.top, b:r.bottom-b.top};
+}
+function line(d,o={}){
+  const p=document.createElementNS(NS,'path');
+  p.setAttribute('d',d); p.setAttribute('fill','none'); p.setAttribute('stroke',o.gray?'#777':'#111'); p.setAttribute('stroke-width','2');
+  p.setAttribute('stroke-linecap','round');
+  if(o.dash) p.setAttribute('stroke-dasharray',o.dash);
+  p.setAttribute('marker-end',`url(#${o.gray?'ah-g':'ah'})`);
+  o.gray ? g.prepend(p) : g.appendChild(p); /* lo gris queda debajo */
+}
+function arrow(a,b,o={}){
+  const x1=a.r+8, x2=b.l-6, y1=a.cy, y2=b.cy, m=(x1+x2)/2;
+  line(Math.abs(y1-y2)<1 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`, o);
+}
+/* Flecha larga: baja por un tronco vertical (en x=m) y entra recta a su destino */
+function trunk(a,b,m,o={}){
+  const x1=a.r+8, x2=b.l-6, y1=a.cy, y2=b.cy;
+  if(y2-y1<90) return arrow(a,b,o);
+  line(`M${x1},${y1} C${m},${y1} ${m},${y1} ${m},${y1+30} L${m},${y2-30} C${m},${y2} ${m},${y2} ${x2},${y2}`, o);
+}
+const FUTURE = {gray:true,dash:'1 6'}, PENDING = {gray:true,dash:'6 5'};
+const styleOf = row => row.classList.contains('future') ? FUTURE : row.classList.contains('pending') ? PENDING : {};
+/* Flecha vertical entre dos pasos, por el eje del recuadro del paso */
+function down(ra,rb){
+  const edge = (r,k) => box(r.querySelector(/pending|future/.test(r.className) ? '[data-tool]' : '.lg'))[k];
+  const lg = box(ra.querySelector('.lg')), x = (lg.l+lg.r)/2;
+  line(`M${x},${edge(ra,'b')+4} L${x},${edge(rb,'t')-4}`, styleOf(rb));
+}
+/* Flecha curva por la izquierda, cuando se saltan pasos */
+function side(ra,rb,k){
+  const a=box(ra.querySelector('[data-tool]')), b=box(rb.querySelector('[data-tool]'));
+  const x1=a.l-4, x2=b.l-6, y1=a.cy+9, y2=b.cy, off=6+k*12;
+  line(`M${x1},${y1} C${x1-off},${y1} ${x2-off},${y2} ${x2},${y2}`, styleOf(rb));
+}
+function draw(){
+  g.innerHTML='';
+  svg.setAttribute('width',board.scrollWidth); svg.setAttribute('height',board.scrollHeight);
+  const root = box($('#root')), grps = [...document.querySelectorAll('.grp')];
+  grps.forEach((grp,gi)=>{
+    const gr = DATA[gi], gl = box(grp.querySelector('[data-g]')), rows = [...grp.querySelectorAll('.trow')];
+    trunk(root, gl, root.r+24, gr.future ? FUTURE : {});
+    if(gr.next){ const n = box(grps[gi+1].querySelector('[data-g]')), x = gl.l+16; line(`M${x},${gl.b+6} L${x},${n.t-6}`); }
+    rows.forEach((row,i)=>{
+      const t = gr.tools[i], tb = box(row.querySelector('[data-tool]')), st = styleOf(row);
+      arrow(tb, box(row.querySelector('[data-desc]')), st);
+      if(t.from===-1) trunk(gl, tb, gl.r+10, st);
+      else if(!gr.seq || i===0) arrow(gl, tb, st);
+      else if(i<gr.seq) down(rows[i-1], row);
+      else if(t.from!=null) down(rows[t.from], row);
+    });
+    (gr.links||[]).forEach(([a,b])=>side(rows[a], rows[b], b-a));
+  });
+}
+let raf=0; const redraw=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)};
+window.addEventListener('resize',redraw);
+new ResizeObserver(redraw).observe(board);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(redraw);
+draw();
+</script>
+</body>
+</html>

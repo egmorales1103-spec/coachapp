@@ -1,0 +1,18 @@
+node_modules/
+out/
+dist/
+
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Datos: nunca se versiona una base ni un respaldo
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Registros
+*.log
