@@ -1,9 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
 import { IPC, type SystemStatus } from '../shared/ipc';
 import { type AppDatabase, getSqliteVersion, openDatabase } from './db/open';
+import { describeStartupError } from './db/startup-error';
 
 const isDevelopment = !app.isPackaged;
 
@@ -53,7 +54,15 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   void app.whenReady().then(() => {
-    const db = openDatabase(join(dataPath, 'datos.db'));
+    let db: AppDatabase;
+    try {
+      db = openDatabase(join(dataPath, 'datos.db'));
+    } catch (error) {
+      // Sin base no se abre la ventana principal: se explica el problema y se cierra.
+      dialog.showErrorBox(`${APP_NAME}: no se pudo iniciar`, describeStartupError(error));
+      app.exit(1);
+      return;
+    }
     registerHandlers(db);
     createWindow();
     app.on('will-quit', () => db.close());
