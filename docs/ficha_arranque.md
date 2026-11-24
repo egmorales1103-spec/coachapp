@@ -1,6 +1,6 @@
 # Ficha de arranque — CoachDesk (nombre provisional)
 
-- **Tipo de proyecto:** software a medida (ficha completa, sección 2 del Manual de Desarrollo v1.0)
+- **Tipo de proyecto:** software a medida (ficha completa, sección 2 del Manual de Desarrollo v1.1)
 - **Cliente:** interno, producto propio de Master Solution
 - **PM y responsable técnico:** Gabriel Morales (D16)
 - **Fecha:** 21 de noviembre de 2026 · **Estado:** aprobada el 22 de noviembre de 2026
@@ -58,6 +58,23 @@ El recordatorio de WhatsApp es lo único que necesita internet.
 | D14 | Recordatorio | Botón manual en cobros pendientes y vencidos, con una plantilla de mensaje | Recordatorio |
 | D15 | Protección de datos | Sin cifrado durante el desarrollo con datos ficticios; cifrado con contraseña y código de recuperación antes de un coach real ([ADR 0002](adr/0002-proteccion-de-datos.md)) | Entrega a un coach real |
 | D16 | Equipo y plazo | Gabriel es PM, desarrolla, revisa y mantiene. Sin fecha de entrega definida y con presupuesto casi nulo: solo herramientas gratuitas | Todo el proyecto |
+
+### Decisiones aprobadas (23 de noviembre de 2026)
+
+| # | Decisión | Regla | Afecta |
+|---|---|---|---|
+| D20 | Qué es «hoy» | Fecha local de Windows. Si el reloj retrocedió, avisar y no generar cobros. Un reloj adelantado no se puede detectar | Cobros, dashboard |
+| D21 | Cambios de etapa | Se puede saltar o retroceder entre lead, contactado y negociando, y convertir desde cualquiera de las tres. Un perdido o ex cliente reingresa primero (D10) | Pipeline |
+| D22 | Datos del contacto | Lista corta y fija con «otro». Teléfono de 8 dígitos = +506; el resto lleva código de país. Ningún dato más | Contactos |
+| D23 | Seguimientos y leads nuevos | Fecha opcional y nota corta; uno próximo a la vez. Los perdidos no cuentan como atrasados. Un reingreso no es lead nuevo | Seguimientos, dashboard |
+| D24 | Planes | Nombre y precio mayor que cero. Un plan usado se desactiva, no se borra. Sin descuentos en el MVP | Planes |
+| D25 | Inicio y membresías repetidas | Se acepta fecha de inicio pasada o futura; antes de confirmar se muestra cuántos cobros se crearán. «Membresía igual» = misma persona y mismo plan | Membresías |
+| D26 | Periodo y fecha límite editable | Periodo = mes calendario. Se edita el día de la membresía y solo afecta periodos sin cobro. Es incompleta si su fecha o precio no son válidos | Membresías, cobros |
+| D27 | Pagos y anulaciones | Anular un pago devuelve el cobro a pendiente o vencido. Un cobro pagado no se anula sin anular antes su pago. Un anulado ocupa su periodo; la app no lo vuelve a generar. Se corrige deshaciendo la anulación con motivo. No se acepta fecha de pago futura | Cobros, pagos |
+| D28 | Cierre de membresía | Se cierra hoy o antes; se generan los cobros que falten hasta el cierre. Los posteriores se muestran y el coach decide cuáles anular. Sí se puede pasar a ex cliente después. Una cerrada no se reabre; se abre otra | Membresías |
+| D29 | Mensaje de WhatsApp | Un solo texto fijo, con nombre, monto y fecha límite. El coach no lo edita | Recordatorio |
+| D30 | Copias | Las copias previas a migrar o restaurar no cuentan entre las 10. Se guardan en la carpeta de datos, las últimas 3 de cada tipo. Si la carpeta no está, avisar y reintentar. En desarrollo no se borra ninguna copia | Respaldo |
+| D31 | Contraseña | 10 caracteres. Tras usar el código de recuperación, la contraseña y el código se cambian. Un respaldo viejo se abre con la contraseña de su día | Protección |
 
 ### Decisiones pendientes
 

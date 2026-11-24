@@ -1,0 +1,205 @@
+# Plan de desarrollo — CoachDesk (nombre provisional)
+
+Versión: 3 · Aprobó: Gabriel Morales · Fecha: 2026-11-22
+
+Sale de la [ficha de arranque](ficha_arranque.md), el [CLAUDE.md](../CLAUDE.md) y los ADR [0001](adr/0001-stack.md) y [0002](adr/0002-proteccion-de-datos.md). Las reglas D1 a D16 están en la ficha y acá no se repiten.
+
+## Entregas
+
+Se trabaja por tareas, no por horas. La demo de cada entrega se hace al integrar su última tarea. La semana es solo una referencia, contada desde la primera tarea, y supone 4 sesiones de trabajo por semana y unas 6 tareas integradas por semana (una o dos por sesión). Al cerrar la Entrega 0 se compara con el ritmo real; después de 20 a 30 tareas se recalibra con el registro de «Medición» del manual.
+
+| # | Qué puede hacer el usuario al final | Criterio de cierre | Demo |
+|---|---|---|---|
+| 0 | **Cimientos.** Crear un contacto con su nombre, verlo en una lista y encontrarlo al reabrir la app | El PR 1 está integrado y el paso cero queda completo, salvo la protección de `main` (D19, aplazada). Crear y listar probado en CI. Sin nombre no se guarda. Una migración que falla se deshace y la copia previa se puede abrir | Al integrar T-02 a T-09 (8 tareas). Ref.: semana 1 |
+| 1 | **Flujo principal.** Llevar un lead por el pipeline hasta cliente, con plan, membresía y primer cobro | Criterio de éxito 1: el recorrido completo, sin internet y sin volver a escribir datos. Si la conversión falla a la mitad, no se guarda nada. Las pantallas usan la guía visual aprobada (T-55). Verificador sin hallazgos abiertos | Al integrar T-10 a T-22, T-55 y T-56 (15 tareas). Ref.: semana 3 |
+| 2 | **Cobros, recordatorio y dashboard.** Cobrar cada mes, registrar pagos, recordar por WhatsApp y ver los cinco datos | Criterio 2: abrir dos veces el mismo día no cambia la cantidad de cobros. Criterio 3: el dashboard coincide con los totales calculados a mano del conjunto ficticio. Incluye inicio el día 31, varios meses sin abrir y cobros anulados. Verificador sin hallazgos abiertos | Al integrar T-23 a T-36 (14 tareas). Ref.: semana 5 |
+| 3 | **Respaldo y protección.** Respaldar, restaurar y proteger los datos con contraseña y código de recuperación | Criterio 4: se borra el archivo de prueba, se restaura y todo vuelve a estar, con la base cifrada. Abre con la contraseña y con el código; rechaza los incorrectos. Disco lleno y archivo bloqueado avisan y conservan la copia anterior. Verificador sin hallazgos abiertos | Al integrar T-37 a T-46 (10 tareas). Ref.: semana 7 |
+| Cierre | Instalar y usar la versión final en otra computadora, con datos ficticios | Los cuatro criterios y los siete flujos probados en la app instalada. Restauración hecha en otra computadora física. Vuelta atrás ensayada. Registro de errores sin datos personales. Documento de entrega aceptado. `main` protegida (T-01). Todo con datos ficticios | Al integrar T-01, T-47 y T-49 a T-54 (8 tareas). Ref.: semana 9 |
+
+## Decisiones aprobadas (23 de noviembre de 2026)
+
+Aprobadas por el PM tal como las recomendó el planificador y anotadas en la ficha de arranque. Desbloquean las tareas de la última columna.
+
+| Decisión | Regla aprobada | Desbloquea |
+|---|---|---|
+| **D20 Qué es «hoy»** | Fecha local de Windows. Si el reloj retrocedió, avisar y no generar cobros | T-14, T-16, T-24 |
+| **D21 Cambios de etapa** | Se puede saltar o retroceder entre lead, contactado y negociando; se convierte desde cualquiera de las tres. Un ex cliente o un perdido reingresa primero (D10) | T-13 |
+| **D22 Datos del contacto** | Lista corta y fija con «otro»; 8 dígitos se toman como +506 y el resto lleva código de país; ningún dato más | T-10, T-11 |
+| **D23 Seguimientos y leads nuevos** | Fecha opcional y nota corta, uno próximo a la vez; los perdidos no cuentan como atrasados; un reingreso no es lead nuevo | T-10, T-14, T-35 |
+| **D24 Planes** | Nombre y precio mayor que cero; un plan usado se desactiva y no se borra; sin descuentos en el MVP | T-17, T-18 |
+| **D25 Inicio y membresías repetidas** | Se acepta fecha de inicio pasada o futura, mostrando antes cuántos cobros se crearán; «membresía igual» = misma persona y mismo plan | T-16, T-17, T-19 |
+| **D26 Periodo y fecha límite editable** | Mes calendario; se edita el día de la membresía y solo afecta periodos sin cobro; es incompleta si su fecha o precio no son válidos | T-16, T-17, T-25, T-30 |
+| **D27 Pagos y anulaciones** | Anular un pago devuelve el cobro a pendiente o vencido; un cobro pagado no se anula sin anular antes su pago; un anulado ocupa su periodo y no se vuelve a generar; se corrige deshaciendo la anulación con motivo; sin fecha de pago futura | T-23, T-26, T-27 |
+| **D28 Cierre de membresía** | Se cierra hoy o antes; se genera lo que falte hasta el cierre; se muestran los cobros posteriores y el coach decide cuáles anula; se puede pasar a ex cliente después; una cerrada no se reabre, se abre otra | T-23, T-29 |
+| **D29 Mensaje de WhatsApp** | Un solo texto fijo, con nombre, monto y fecha límite; el coach no lo edita | T-32 |
+| **D30 Copias** | No cuentan entre las 10; en la carpeta de datos, las últimas 3 de cada tipo; si la carpeta no está, avisar y reintentar al abrir. En desarrollo no se borra ninguna | T-37, T-40 |
+| **D31 Contraseña** | 10 caracteres; tras usar el código, contraseña y código nuevos; un respaldo viejo se abre con la contraseña de su día | T-43, T-44 |
+
+## Decisiones pendientes
+
+Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya están en la sección anterior) y, si hace falta, al CLAUDE.md. Las tareas que dependen de una no pasan a «Lista» hasta resolverla. «Rec.» es una recomendación del planificador, no una regla.
+
+| Decisión | Dueño | Fecha límite | Bloquea |
+|---|---|---|---|
+| **D19 Proteger `main`.** El repo es privado en cuenta gratuita y GitHub no lo permite. **El PM decidió seguir sin protección de momento.** El manual la marca como obligatoria para entregar, así que queda abierta: a) GitHub Pro gratis con el paquete para estudiantes, si calificás; b) hacer público el repo (expone el código que se va a vender y el manual interno, también en el historial); c) pagar GitHub Pro; d) otro servicio que proteja ramas gratis. Rec.: intentar (a); comprobar requisitos y condiciones antes de decidir | PM | Antes del Cierre | T-01 |
+| **D32 Ley 8968.** ¿Aplica al coach y a Master Solution? ¿Cómo se informa y se guarda el consentimiento: en la app o en papel? ¿Cómo se borran los datos de una persona sin perder pagos, si nada se borra (D11)? ¿Y los que quedan en los respaldos? Consultar con tiempo, porque tarda | PM, con un abogado | Antes de que un coach real use la app | T-48 |
+| **D17 Licencia y distribución** (ficha) | PM | Antes de vender | Ninguna tarea del plan; bloquea la venta |
+| **D18 Datos de salud** (ficha) | PM, con un abogado | Antes de las fases futuras | Ninguna tarea del plan; nada los guarda |
+
+## Tareas
+
+- **Tamaño:** S, menos de media sesión; M, una sesión. No hay tareas L. Todas caben en un PR de menos de 400 líneas, con sus pruebas. Si una crece, se divide.
+- **Verificador:** sí, en toda regla u operación que guarda, copia o saca datos, o que toca dinero. No, en pantallas que solo usan canales ya verificados y en documentos. La excepción es T-45, por el acceso.
+- **Aprobación humana:** las migraciones (T-07, T-10, T-17, T-23) y la librería nueva (T-42), antes de crearlas o correrlas.
+- **Revisión humana:** toda tarea de cobros, pagos, reglas de negocio, migraciones, respaldo y restauración (ficha, sección 6). Quien aprueba debe poder explicarla.
+- **Siempre:** cada tarea hereda de la ficha los casos «falta un dato», «falla» y «se repite» de su flujo. Antes del merge, Gabriel le explica el cambio a Claude; si hay conceptos nuevos, se escribe el apunte.
+
+### Entrega 0
+
+- [ ] T-02 Revisar, poder explicar e integrar el PR 1 (paso cero) · S · depende de: aprobación del plan · verificador: no
+- [ ] T-03 Integrar por PR este plan, el Manual v1.1 y la plantilla del plan, y corregir las citas al v1.0 · S · depende de: T-02 · verificador: no
+- [ ] T-04 Crear el tablero (Por definir, Lista, En curso con límite 2, En revisión con límite 3, Integrada y Entregada) y cargar las Entregas 0 y 1 · S · depende de: aprobación del plan · verificador: no
+- [ ] T-05 Aplicar migraciones versionadas al abrir; frenar con un mensaje claro si una falla o la base es de una versión más nueva · M · depende de: T-02 · verificador: sí
+- [ ] T-06 Copiar la base con `VACUUM INTO` antes de migrar una base existente y probar la vuelta atrás · S · depende de: T-05 · verificador: sí
+- [ ] T-07 Migración 1: contacto mínimo (nombre y etapa lead), con la regla «sin nombre no se guarda» · S · depende de: T-06 · verificador: sí
+- [ ] T-08 Canales para crear y listar contactos, con validación en el proceso principal y errores claros · S · depende de: T-07 · verificador: sí
+- [ ] T-09 Pantalla mínima para crear y listar contactos · S · depende de: T-08 · verificador: no
+
+### Entrega 1
+
+- [ ] T-10 Migración 2: datos del contacto, historial de etapas y seguimientos · S · depende de: T-09, D22, D23 · verificador: sí
+- [ ] T-11 Reglas y canales de contacto: crear, editar, normalizar el teléfono y avisar si ya existe · M · depende de: T-10, D22 · verificador: sí
+- [ ] T-55 Definir la estética con guía: referencias y skills de diseño que elige el PM; paleta, tipografía, espaciado y componentes base, en `docs/diseno.md`, con una maqueta de la pantalla de contactos. Fuentes e íconos gratis y guardados dentro de la app, porque funciona sin internet · M · depende de: — · verificador: no
+- [ ] T-56 Aplicar la base visual: colores y tipografía como variables, y componentes base (botón, campo, tabla, aviso y estado vacío) usados en la pantalla de T-09. Si hace falta una librería, se justifica y se aprueba antes · M · depende de: T-09, T-55 · verificador: no
+- [ ] T-12 Pantallas de contactos: lista, detalle, alta y edición; si hay notas, advertir que no se escriban datos de salud · M · depende de: T-11, T-56 · verificador: no
+- [ ] T-13 Regla pura de etapas y canal para mover, con historial; sin membresía no se pasa a cliente · M · depende de: T-10, D21 · verificador: sí
+- [ ] T-14 Reglas y canal de seguimientos: registrar, fijar el próximo y detectar atrasados · S · depende de: T-10, D20, D23 · verificador: sí
+- [ ] T-15 Pantalla del pipeline: etapas, movimientos, seguimientos y reingreso · M · depende de: T-13, T-14 · verificador: no
+- [ ] T-16 Reglas puras de dinero y calendario: céntimos con moneda, fecha límite, día 31, periodos faltantes y estado del cobro · M · depende de: T-02, D20, D25, D26 · verificador: sí
+- [ ] T-17 Migración 3: planes, membresías y cobros, con un solo cobro por membresía y periodo · M · depende de: T-10, T-16, D24, D25, D26 · verificador: sí
+- [ ] T-18 Reglas y canales de planes: crear, editar y lo que D24 defina para los planes en uso · S · depende de: T-17, D24 · verificador: sí
+- [ ] T-19 Convertir a cliente en una sola transacción: membresía, primer cobro y etapa; avisar si ya hay una igual · M · depende de: T-13, T-18, D25 · verificador: sí
+- [ ] T-20 Pantallas de planes y de conversión, con los cobros de la persona · M · depende de: T-12, T-19 · verificador: no
+- [ ] T-21 Cargar un conjunto ficticio repetible, solo en desarrollo: un lead en cada etapa y una membresía del día 31 · S · depende de: T-14, T-19 · verificador: sí
+- [ ] T-22 Prueba corta: abrir WhatsApp con un texto y ver qué se detecta sin internet y sin WhatsApp · S · depende de: T-02 · verificador: no
+
+### Entrega 2
+
+- [ ] T-23 Migración 4: pagos, anulaciones con motivo y cierre de membresía · S · depende de: T-17, D27, D28 · verificador: sí
+- [ ] T-24 Generar al abrir los cobros que falten, en una transacción y sin duplicar · M · depende de: T-19, T-23, D20 · verificador: sí
+- [ ] T-25 Generar también al cambiar el día con la app abierta y avisar qué membresías se omitieron · S · depende de: T-24, D26 · verificador: sí
+- [ ] T-26 Registrar un pago; rechazarlo sin fecha o si el cobro ya está pagado · S · depende de: T-23, D27 · verificador: sí
+- [ ] T-27 Anular pagos y cobros con motivo, sin borrar nada · M · depende de: T-26, D27 · verificador: sí
+- [ ] T-28 Pantalla de cobros: lista por estado, pagar y anular · M · depende de: T-24, T-27 · verificador: no
+- [ ] T-29 Cerrar una membresía y preguntar si pasa a ex cliente; su deuda se mantiene · M · depende de: T-13, T-24, T-27, D28 · verificador: sí
+- [ ] T-30 Editar la fecha límite de una membresía · S · depende de: T-24, D26 · verificador: sí
+- [ ] T-31 Pantalla de la membresía: fecha límite, cierre y deuda · S · depende de: T-20, T-29, T-30 · verificador: no
+- [ ] T-32 Armar el recordatorio y su canal: teléfono válido, solo enlaces de WhatsApp, avisos de falla y ningún dato modificado · M · depende de: T-11, T-17, T-22, D29 · verificador: sí
+- [ ] T-33 Botón de recordatorio en cobros pendientes y vencidos, desactivado con motivo si falta teléfono · S · depende de: T-28, T-32 · verificador: no
+- [ ] T-34 Ampliar el conjunto ficticio: cobros en cada estado, meses sin abrir y totales calculados a mano · S · depende de: T-21, T-24, T-27 · verificador: sí
+- [ ] T-35 Calcular los cinco datos del dashboard y su canal de solo lectura · M · depende de: T-14, T-34, D23 · verificador: sí
+- [ ] T-36 Pantalla del dashboard, con estado vacío y error sin montos a medias · S · depende de: T-35 · verificador: no
+
+### Entrega 3
+
+- [ ] T-37 Reglas puras de copias: nombre con fecha, una por día de uso y cuáles se conservan · S · depende de: T-06, D30 · verificador: sí
+- [ ] T-38 Elegir carpeta y respaldar al abrir; comprobar la copia nueva antes de quitar una vieja · M · depende de: T-37 · verificador: sí
+- [ ] T-39 Pantalla de carpeta y estado del respaldo, con recordatorio si falta y aviso visible si falla · S · depende de: T-38 · verificador: no
+- [ ] T-40 Restaurar: comprobar la copia, copiar los datos actuales, reemplazar, migrar y reabrir · M · depende de: T-05, T-38, D30 · verificador: sí
+- [ ] T-41 Pantalla para elegir una copia, confirmar y restaurar · S · depende de: T-40 · verificador: no
+- [ ] T-42 Cambiar a la librería del ADR 0002, abrir con clave y comprobar que carga en la app instalada · M · depende de: T-06 · verificador: sí
+- [ ] T-43 Archivo de clave protegido por la contraseña y por el código, con pruebas · M · depende de: T-02, D31 · verificador: sí
+- [ ] T-44 Arranque con contraseña: crearla, desbloquear y recuperar; antes de eso no se lee ni se genera nada · M · depende de: T-24, T-38, T-42, T-43, D31 · verificador: sí
+- [ ] T-45 Pantallas de contraseña y código, con el aviso de que sin ambos los datos se pierden · M · depende de: T-44 · verificador: sí
+- [ ] T-46 Respaldar, restaurar y copiar antes de migrar con la base cifrada; cada copia lleva su archivo de clave · M · depende de: T-40, T-44 · verificador: sí
+
+### Cierre
+
+- [ ] T-47 Registro local de errores sin datos personales · M · depende de: T-08 · verificador: sí
+- [ ] T-49 Generar el instalador candidato y probarlo sin internet en una computadora limpia · S · depende de: T-47 y todas las tareas de las Entregas 0 a 3 · verificador: no
+- [ ] T-50 Ensayar una actualización con datos y la vuelta atrás: versión anterior más copia previa · M · depende de: T-49 · verificador: sí
+- [ ] T-51 Restaurar un respaldo en otra computadora física, con la contraseña y con el código · S · depende de: T-49 · verificador: sí
+- [ ] T-52 Recorrer los cuatro criterios y los siete flujos en la app instalada: normal, dato inválido y falla externa · M · depende de: T-49 · verificador: sí
+- [ ] T-53 Documento de entrega y guía del coach: instalación, uso, respaldo, pérdida de contraseña, vuelta atrás y soporte · S · depende de: T-50, T-51, T-52 · verificador: no
+- [ ] T-01 Proteger `main` (PR y CI en verde obligatorios) y comprobar que rechaza un push directo · S · depende de: D19 · verificador: no
+- [ ] T-54 Cerrar la versión final con datos ficticios: revisar el checklist del manual, guardar el instalador y registrar la aprobación · S · depende de: T-01, T-53 · verificador: no
+
+### Antes de un coach real (fuera de las entregas)
+
+Además de esta tarea, hace falta D32 resuelta. El cifrado (D15) ya llega en la Entrega 3.
+
+- [ ] T-48 Consultar, corregir y borrar los datos de una persona según D32 · M · depende de: T-27, D32 · verificador: sí
+
+### Cobertura de la ficha
+
+| Flujo (sección 3) | Tareas |
+|---|---|
+| Registrar y seguir un contacto | T-07 a T-15 |
+| Convertir a cliente | T-13, T-18 a T-20 |
+| Generar cobros | T-16, T-17, T-24, T-25, T-30 |
+| Registrar un pago | T-26 a T-28 |
+| Recordar por WhatsApp | T-22, T-32, T-33 |
+| Ver el dashboard | T-34 a T-36 |
+| Respaldar y restaurar | T-37 a T-41, T-46 |
+
+El criterio de éxito 1 se prueba en la Entrega 1; el 2 y el 3, en la 2; el 4, en la 3. T-52 repite los cuatro en la app instalada.
+
+## Orden y paralelismo
+
+**Límites.** Máximo 2 tareas en curso y 3 en revisión. En la Entrega 0 conviene una por vez. Ir en paralelo permite implementar; las dos revisiones siguen pasando por la misma persona.
+
+**Orden**
+
+- `main` sigue sin protección por decisión del PM (D19). Mientras tanto, la regla se cumple a mano: todo cambio entra por PR, con el CI en verde, y nadie hace push directo. T-01 se hace antes de cerrar.
+- El orden de construcción respeta la ficha: contactos → CRM → dashboard → respaldo.
+- Lo riesgoso se adelanta donde se puede: migraciones con copia previa (Entrega 0), reglas de cobro sin pantalla (T-16) y prueba de WhatsApp (T-22), ambas en la Entrega 1. El cifrado va antes del Cierre.
+- Dentro de cada función: migración → regla pura con pruebas → canal → pantalla. Cada capa se puede revisar y explicar sola.
+- El frontend no es una fase aparte: cada entrega cierra con sus pantallas. La estética (T-55) no es código ni depende de otra tarea, así que puede empezar ya, en paralelo con la Entrega 0. La base visual (T-56) va antes de las pantallas reales (T-12), para no rehacerlas.
+- Las migraciones van de a una y en orden. Nunca hay dos en paralelo.
+- Al cerrar cada entrega desde la 1, se genera y guarda el instalador. El anterior se usa en T-50.
+- T-52 carga los datos de ejemplo en la app instalada restaurando un respaldo ficticio.
+- T-48 queda fuera de las entregas. Cuando se integre, se genera otro instalador y se repiten T-50, T-51 y T-52 antes de dárselo a un coach real.
+
+**Qué puede avanzar en paralelo**
+
+| Entrega | Pista A | Pista B |
+|---|---|---|
+| 0 | T-05 → T-06 → T-07 → T-08 → T-09 | T-03, T-04 |
+| 1 | T-10 → T-11 → T-56 → T-12 | T-16; después de T-10, T-13 o T-14. T-22 cuando haya lugar |
+| 2 | T-23 → T-24 → T-25 | T-32; después de T-23, T-26 → T-27 |
+| 3 | T-37 → T-38 → T-40 | T-42 y T-43, de a una |
+| Cierre | T-47 → T-49 → T-50 → T-53 | T-01; después T-51 y T-52, de a una |
+
+**Contratos que se acuerdan antes**
+
+| Contrato | Antes de | Lo comparten |
+|---|---|---|
+| Forma de los canales y de los errores; si dos tareas tocan `src/shared/ipc.ts`, se integra una primero | T-08 | Todas las tareas con canal |
+| Cambios de etapa permitidos (D21) | T-13 | T-13, T-19, T-29 |
+| «Hoy», periodo, fecha límite y estado del cobro (D20, D25, D26) | T-16 | T-17, T-19, T-24, T-28, T-30, T-32, T-35 |
+| Qué cuenta como pagado y como anulado (D27) | T-23 | T-24, T-27, T-28, T-35. Una prueba confirma que la lista de cobros y el dashboard suman lo mismo |
+| Qué es una copia válida y con qué archivos viaja (D30, D31) | T-37; la parte de la clave, antes de T-43 | T-38, T-40, T-46 |
+
+## Riesgos
+
+| Riesgo | Señal temprana | Plan B |
+|---|---|---|
+| Una sola persona construye, aprende y revisa: una entrega pasa de dos semanas o se aprueba sin entender | Menos de 5 tareas integradas en una semana, 3 PR en revisión, uno que espera más de 3 días o un cambio que Gabriel no puede explicar | Bajar a una tarea en curso. Mover complementos a la siguiente entrega. Si no alcanza, partir el plan en dos, con aprobación del PM |
+| Reglas de cobro mal definidas: cobros duplicados, de más o faltantes | Una prueba necesita una regla que no está escrita, o el verificador obtiene otro total | Parar, decidir la regla y corregirla en T-16 antes de seguir con pantallas |
+| Pérdida de datos al migrar, restaurar o cifrar | Una copia no abre, o los datos difieren antes y después | Volver a la copia y a la versión anterior. No avanzar hasta que el verificador lo repita sin fallas |
+| La librería cifrada o una versión nueva de Electron no funciona en la app instalada | Falla el CI, el instalador o la apertura en T-42 | Mantener la última versión que funciona y revisar el ADR 0002. Ningún coach real mientras tanto |
+| Se rompe `main`, porque nada impide un push directo ni un merge con el CI en rojo | Un commit en `main` sin PR, o CI en rojo en `main` | Revertir con un PR antes de seguir y adelantar T-01 |
+
+## Preguntas para el PM antes de aprobar
+
+Ninguna abierta. El respaldo queda después del dashboard, como en la ficha.
+
+## Cambios al plan
+
+| Fecha | Cambio | Motivo | Aprobó |
+|---|---|---|---|
+| 2026-11-22 | Creación de la versión 1 (borrador) | Plan inicial | — |
+| 2026-11-22 | Versión 2: demos por tareas y semanas de referencia; D19 aplazada y T-01 al Cierre; el Cierre es la versión final con datos ficticios; T-48 y D32 pasan a «antes de un coach real»; alcance de las demos aceptado | Respuestas del PM | Gabriel Morales |
+| 2026-11-22 | Plan aprobado, con el respaldo después del dashboard | Aprobación del PM | Gabriel Morales |
+| 2026-11-23 | Versión 3: se agregan T-55 (estética) y T-56 (base visual) a la Entrega 1; T-12 depende de T-56 | El plan no tenía diseño visual | Gabriel Morales |
+| 2026-11-23 | Decisiones D20 a D31 aprobadas con las recomendaciones del plan y anotadas en la ficha; pasan de pendientes a aprobadas | Respuesta del PM | Gabriel Morales |
