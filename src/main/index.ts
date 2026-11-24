@@ -1,0 +1,69 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { app, BrowserWindow, ipcMain } from 'electron';
+import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
+import { IPC, type SystemStatus } from '../shared/ipc';
+import { type AppDatabase, getSqliteVersion, openDatabase } from './db/open';
+
+const isDevelopment = !app.isPackaged;
+
+// Desarrollo y producción nunca comparten carpeta de datos (regla 2 del manual).
+const dataPath = join(app.getPath('appData'), isDevelopment ? `${DATA_FOLDER}-dev` : DATA_FOLDER);
+mkdirSync(dataPath, { recursive: true });
+app.setPath('userData', dataPath);
+app.setName(APP_NAME);
+app.setAppUserModelId(APP_ID);
+
+function createWindow(): void {
+  const window = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    title: APP_NAME,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      // La interfaz queda aislada: sin Node, sin disco y sin base de datos.
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+
+  // La app no navega a otras páginas ni abre ventanas nuevas.
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+
+  const devServerUrl = process.env.ELECTRON_RENDERER_URL;
+  if (isDevelopment && devServerUrl) {
+    void window.loadURL(devServerUrl);
+  } else {
+    void window.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+  }
+}
+
+function registerHandlers(db: AppDatabase): void {
+  ipcMain.handle(
+    IPC.systemStatus,
+    (): SystemStatus => ({ sqliteVersion: getSqliteVersion(db), isDevelopment }),
+  );
+}
+
+// Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  void app.whenReady().then(() => {
+    const db = openDatabase(join(dataPath, 'datos.db'));
+    registerHandlers(db);
+    createWindow();
+    app.on('will-quit', () => db.close());
+  });
+
+  app.on('second-instance', () => {
+    const [window] = BrowserWindow.getAllWindows();
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+
+  app.on('window-all-closed', () => app.quit());
+}
