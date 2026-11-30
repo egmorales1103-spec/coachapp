@@ -38,11 +38,19 @@ function readVersion(db: AppDatabase): number {
   return db.pragma('user_version', { simple: true }) as number;
 }
 
+export interface MigrationPlan {
+  /** Versión que tiene hoy el archivo (0 si es nuevo). */
+  current: number;
+  /** Migraciones que faltan, en el orden en que se aplicarían. */
+  pending: readonly Migration[];
+}
+
 /**
- * Lleva la base a la última versión aplicando, en orden, solo las migraciones que faltan.
- * Cada una corre junto con la subida de versión en una sola transacción: si falla, no queda nada a medias.
+ * Revisa la lista y la versión del archivo sin modificar nada, y dice qué falta.
+ * Rechaza (con el mismo error que al migrar) una lista mal numerada, una versión inválida
+ * o una base más nueva que la app; así quien llama puede decidir antes de tocar el disco.
  */
-export function runMigrations(db: AppDatabase, migrations: readonly Migration[]): void {
+export function planMigrations(db: AppDatabase, migrations: readonly Migration[]): MigrationPlan {
   assertNumbering(migrations);
 
   const latest = migrations.length;
@@ -61,7 +69,15 @@ export function runMigrations(db: AppDatabase, migrations: readonly Migration[])
     );
   }
 
-  for (const migration of migrations.slice(current)) {
+  return { current, pending: migrations.slice(current) };
+}
+
+/**
+ * Lleva la base a la última versión aplicando, en orden, solo las migraciones que faltan.
+ * Cada una corre junto con la subida de versión en una sola transacción: si falla, no queda nada a medias.
+ */
+export function runMigrations(db: AppDatabase, migrations: readonly Migration[]): void {
+  for (const migration of planMigrations(db, migrations).pending) {
     const apply = db.transaction(() => {
       const result: unknown = migration.up(db);
       // Una promesa no se espera dentro de la transacción: el trabajo real quedaría fuera y sin deshacer.

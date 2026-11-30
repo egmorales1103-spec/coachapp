@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
-import { type Migration, runMigrations } from './migrate';
+import { type Migration, MigrationError, planMigrations, runMigrations } from './migrate';
 import { MIGRATIONS } from './migrations';
+import { createPremigrationCopy } from './premigration-copy';
 
 export type AppDatabase = Database.Database;
 
@@ -13,10 +14,19 @@ export function openDatabase(
   migrations: readonly Migration[] = MIGRATIONS,
 ): AppDatabase {
   const db = new Database(filePath);
+  let copySaved = false;
   try {
     // SQLite no revisa las claves foráneas si no se le pide en cada conexión.
     db.pragma('foreign_keys = ON');
     // Antes de WAL: si la base es de una versión futura, se rechaza sin tocarla.
+    // planMigrations ya rechaza ahí una lista mala, una versión inválida o una base futura,
+    // así que solo se copia lo que de verdad se va a migrar.
+    const { current, pending } = planMigrations(db, migrations);
+    // Versión 0 es un archivo nuevo: no hay nada que proteger.
+    if (current >= 1 && pending.length > 0) {
+      createPremigrationCopy(db, filePath, current);
+      copySaved = true;
+    }
     runMigrations(db, migrations);
     // WAL evita que una escritura interrumpida dañe el archivo principal.
     db.pragma('journal_mode = WAL');
@@ -25,6 +35,13 @@ export function openDatabase(
     // Si el archivo está dañado hay que soltarlo: abierto, Windows lo bloquea
     // y no se podría reemplazar por un respaldo.
     db.close();
+    if (copySaved && error instanceof MigrationError && error.kind === 'failed') {
+      throw new MigrationError(
+        'failed',
+        `${error.message} Antes de intentarlo se guardó una copia de seguridad de tus datos en la misma carpeta.`,
+        { cause: error },
+      );
+    }
     throw error;
   }
 }
