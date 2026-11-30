@@ -10,11 +10,11 @@ export function createContactHandler(
   input: unknown,
   today: () => string = localToday,
 ): Result<Contact> {
-  const rawName =
-    typeof input === 'object' && input !== null ? Reflect.get(input, 'name') : undefined;
-  const name = validateContactName(rawName);
-  if (!name.ok) return name;
   try {
+    const rawName =
+      typeof input === 'object' && input !== null ? Reflect.get(input, 'name') : undefined;
+    const name = validateContactName(rawName);
+    if (!name.ok) return name;
     return ok(insertContact(db, name.value, today()));
   } catch {
     return fail(
