@@ -1,4 +1,4 @@
-import { fail, ok, type Result } from './result';
+import { fail, ok, type Result } from '../result';
 
 // Las fechas son texto 'AAAA-MM-DD', no `Date`: un `Date` lleva hora y zona
 // horaria, y a las 11 de la noche en Costa Rica ya es «mañana» en UTC.
