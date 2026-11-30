@@ -1,3 +1,4 @@
+import { fail, ok, type Result } from '../result';
 import {
   addDays,
   daysInMonth,
@@ -9,7 +10,6 @@ import {
 } from './date';
 import type { Membership } from './membership';
 import type { Money } from './money';
-import { fail, ok, type Result } from './result';
 
 // D4: el cobro nace 7 días antes de su fecha límite.
 export const DAYS_BEFORE_DUE = 7;
