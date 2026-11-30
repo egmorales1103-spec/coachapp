@@ -107,6 +107,23 @@ describe('contacts:create', () => {
     expect(countContacts(db)).toBe(0);
   });
 
+  it('si leer el nombre lanza devuelve el error genérico sin filtrar el mensaje', () => {
+    const consoleSpy = vi.spyOn(console, 'error');
+    const db = open();
+    const hostileInput = {
+      get name(): string {
+        throw new Error('boom Ana');
+      },
+    };
+    const result = createContactHandler(db, hostileInput, today);
+    expect(errorCodeOf(result)).toBe('contact-save-failed');
+    const text = JSON.stringify(result);
+    expect(text).not.toContain('boom');
+    expect(text).not.toContain('Ana');
+    expect(consoleSpy).not.toHaveBeenCalled();
+    expect(countContacts(db)).toBe(0);
+  });
+
   it('no escribe nada en la consola', () => {
     const spies = [vi.spyOn(console, 'log'), vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
     const db = open();
