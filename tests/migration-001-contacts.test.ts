@@ -59,8 +59,8 @@ afterEach(() => {
 });
 
 describe('migración 1: contactos', () => {
-  it('es la primera y única migración de la lista oficial', () => {
-    expect(MIGRATIONS).toEqual([createContacts]);
+  it('es la primera migración de la lista oficial', () => {
+    expect(MIGRATIONS[0]).toBe(createContacts);
     expect(createContacts.version).toBe(1);
   });
 
