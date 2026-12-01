@@ -1,6 +1,6 @@
+import type { Result, RuleError } from '../result';
 import { dateParts, type IsoDate, parseIsoDate } from './date';
 import { type Money, parseMoney } from './money';
-import type { Result, RuleError } from './result';
 
 export interface Membership {
   startDate: IsoDate;
