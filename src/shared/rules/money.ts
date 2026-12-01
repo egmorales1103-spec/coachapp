@@ -1,4 +1,4 @@
-import { ok, type Result } from './result';
+import { ok, type Result } from '../result';
 
 // Dinero en enteros (céntimos) con su moneda; nunca decimales (CLAUDE.md, D12).
 export interface Money {

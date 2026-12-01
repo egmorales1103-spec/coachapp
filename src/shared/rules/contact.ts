@@ -1,4 +1,4 @@
-import { fail, ok, type Result } from './result';
+import { fail, ok, type Result } from '../result';
 
 export const CONTACT_NAME_MAX_LENGTH = 100;
 
