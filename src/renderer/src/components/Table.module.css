@@ -1,0 +1,28 @@
+.card {
+  overflow: hidden;
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  padding: var(--esp-3) var(--esp-4);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  color: var(--color-texto-3);
+  text-align: left;
+}
+
+.table td {
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--color-borde-suave);
+  vertical-align: middle;
+}
+
+.table tbody tr:hover td {
+  background: var(--color-superficie-2);
+}
