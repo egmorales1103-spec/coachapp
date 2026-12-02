@@ -3,8 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createContactHandler, listContactsHandler } from '../src/main/contacts/handlers';
+import {
+  createContactHandler,
+  getContactHandler,
+  listContactsHandler,
+  updateContactHandler,
+} from '../src/main/contacts/handlers';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
+import { isDuplicatePhoneError } from '../src/shared/contact';
 
 const TODAY = '2027-03-10';
 const today = () => TODAY;
@@ -42,7 +48,14 @@ describe('contacts:create', () => {
     const result = createContactHandler(open(), { name: 'Ana Pérez' }, today);
     expect(result).toEqual({
       ok: true,
-      value: { id: 1, name: 'Ana Pérez', stage: 'lead', created_on: TODAY },
+      value: {
+        id: 1,
+        name: 'Ana Pérez',
+        stage: 'lead',
+        created_on: TODAY,
+        phone: null,
+        origin: null,
+      },
     });
   });
 
@@ -65,7 +78,7 @@ describe('contacts:create', () => {
     const db = open();
     const result = createContactHandler(db, input, today);
     expect(result.ok).toBe(false);
-    expect(errorCodeOf(result)).toMatch(/^name-/);
+    expect(errorCodeOf(result)).toMatch(/^(name-|contact-not-object)/);
     expect(countContacts(db)).toBe(0);
   });
 
@@ -78,7 +91,7 @@ describe('contacts:create', () => {
     );
     expect(result).toEqual({
       ok: true,
-      value: { id: 1, name: 'Ana', stage: 'lead', created_on: TODAY },
+      value: { id: 1, name: 'Ana', stage: 'lead', created_on: TODAY, phone: null, origin: null },
     });
     expect(countContacts(db)).toBe(1);
   });
@@ -91,7 +104,16 @@ describe('contacts:create', () => {
     expect(result.ok).toBe(false);
     expect(errorCodeOf(result)).toBe('contact-save-failed');
     const text = JSON.stringify(result);
-    expect(text).toContain('No se pudo guardar el contacto');
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        {
+          code: 'contact-save-failed',
+          message:
+            'No se pudo guardar el contacto. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+        },
+      ],
+    });
     expect(text).not.toContain('Secreta');
     expect(text).not.toContain(folder);
     expect(countContacts(readOnly)).toBe(0);
@@ -146,7 +168,9 @@ describe('contacts:list', () => {
     db.close();
     expect(listContactsHandler(open())).toEqual({
       ok: true,
-      value: [{ id: 1, name: 'Ana Pérez', stage: 'lead', created_on: TODAY }],
+      value: [
+        { id: 1, name: 'Ana Pérez', stage: 'lead', created_on: TODAY, phone: null, origin: null },
+      ],
     });
   });
 
@@ -171,5 +195,266 @@ describe('contacts:list', () => {
     const text = JSON.stringify(result);
     expect(text).not.toContain('Secreta');
     expect(text).not.toContain(folder);
+  });
+});
+
+const PHONE = '+50688888888';
+
+const create = (db: AppDatabase, input: Record<string, unknown>) =>
+  createContactHandler(db, { name: 'Ana Pérez', ...input }, today);
+
+const createdId = (db: AppDatabase, input: Record<string, unknown> = {}) => {
+  const result = create(db, input);
+  if (!result.ok) throw new Error('no se creó el contacto de prueba');
+  return result.value.id;
+};
+
+const rowsOf = (db: Database.Database) => db.prepare('SELECT * FROM contacts ORDER BY id').all();
+
+const duplicateIdOf = (result: { ok: boolean; errors?: { code: string; message: string }[] }) => {
+  const error = result.ok ? undefined : result.errors?.[0];
+  return error !== undefined && isDuplicatePhoneError(error) ? error.existingContactId : null;
+};
+
+const failWritesWithDiskFull = (db: AppDatabase) => {
+  const originalPrepare = db.prepare.bind(db);
+  vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
+    if (/^\s*(INSERT|UPDATE)/i.test(sql)) {
+      throw new Database.SqliteError('database or disk is full', 'SQLITE_FULL');
+    }
+    return originalPrepare(sql);
+  });
+};
+
+describe('contacts:create con teléfono y origen', () => {
+  it.each([
+    ['8888-8888', PHONE],
+    ['+1 555 123 4567', '+15551234567'],
+    [undefined, null],
+    ['', null],
+  ])('el teléfono %j se guarda como %j', (phone, stored) => {
+    const db = open();
+    const result = create(db, { phone });
+    expect(result.ok && result.value.phone).toBe(stored);
+    expect(db.prepare('SELECT phone FROM contacts').pluck().get()).toBe(stored);
+  });
+
+  it('guarda el origen válido', () => {
+    const result = create(open(), { origin: 'instagram' });
+    expect(result.ok && result.value.origin).toBe('instagram');
+  });
+
+  it.each([
+    ['teléfono con letras', { phone: '8888-88AB' }, 'phone-'],
+    ['teléfono de 7 dígitos', { phone: '8888888' }, 'phone-'],
+    ['origen fuera de la lista', { origin: 'radio' }, 'origin-'],
+  ])('rechaza %s y no guarda', (_label, input, codePrefix) => {
+    const db = open();
+    expect(errorCodeOf(create(db, input))).toMatch(new RegExp(`^${codePrefix}`));
+    expect(countContacts(db)).toBe(0);
+  });
+
+  it('con teléfono repetido avisa con el id del primero y no guarda', () => {
+    const db = open();
+    const firstId = createdId(db, { phone: '8888 8888' });
+    createdId(db, { phone: PHONE, confirmDuplicate: true });
+    const result = create(db, { name: 'Beto', phone: '(8888) 8888' });
+    expect(errorCodeOf(result)).toBe('duplicate-phone');
+    expect(duplicateIdOf(result)).toBe(firstId);
+    expect(countContacts(db)).toBe(2);
+  });
+
+  it('crear dos veces seguidas el mismo contacto: la segunda recibe el aviso', () => {
+    const db = open();
+    const first = create(db, { phone: '8888-8888' });
+    const second = create(db, { phone: '8888-8888' });
+    expect(first.ok).toBe(true);
+    expect(errorCodeOf(second)).toBe('duplicate-phone');
+    expect(countContacts(db)).toBe(1);
+  });
+
+  it('con confirmDuplicate true guarda el teléfono repetido', () => {
+    const db = open();
+    createdId(db, { phone: PHONE });
+    expect(create(db, { phone: PHONE, confirmDuplicate: true }).ok).toBe(true);
+    expect(countContacts(db)).toBe(2);
+  });
+
+  it.each([['true'], [1], [{}]])('confirmDuplicate %j no salta el aviso', (confirmDuplicate) => {
+    const db = open();
+    createdId(db, { phone: PHONE });
+    expect(errorCodeOf(create(db, { phone: PHONE, confirmDuplicate }))).toBe('duplicate-phone');
+    expect(countContacts(db)).toBe(1);
+  });
+
+  it('con el disco lleno devuelve error claro y no guarda', () => {
+    const db = open();
+    failWritesWithDiskFull(db);
+    expect(errorCodeOf(create(db, { phone: PHONE }))).toBe('contact-save-failed');
+    vi.restoreAllMocks();
+    expect(countContacts(db)).toBe(0);
+  });
+});
+
+describe('contacts:update', () => {
+  it('editar el nombre mantiene etapa, fecha de creación e historial', () => {
+    const db = open();
+    const id = createdId(db, { phone: PHONE, origin: 'gimnasio' });
+    db.prepare("UPDATE contacts SET stage = 'contactado' WHERE id = ?").run(id);
+    db.prepare(
+      "INSERT INTO contact_stage_changes (contact_id, from_stage, to_stage, changed_on) VALUES (?, 'lead', 'contactado', ?)",
+    ).run(id, TODAY);
+    const historyBefore = db.prepare('SELECT * FROM contact_stage_changes').all();
+    const result = updateContactHandler(db, {
+      id,
+      name: 'Ana María',
+      phone: PHONE,
+      origin: 'gimnasio',
+      stage: 'cliente',
+      created_on: '1999-01-01',
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        id,
+        name: 'Ana María',
+        stage: 'contactado',
+        created_on: TODAY,
+        phone: PHONE,
+        origin: 'gimnasio',
+      },
+    });
+    expect(historyBefore).toHaveLength(1);
+    expect(db.prepare('SELECT * FROM contact_stage_changes').all()).toEqual(historyBefore);
+  });
+
+  it('teléfono y origen ausentes o vacíos borran esos datos', () => {
+    const db = open();
+    const id = createdId(db, { phone: PHONE, origin: 'tiktok' });
+    const result = updateContactHandler(db, { id, name: 'Ana', phone: '' });
+    expect(result.ok && [result.value.phone, result.value.origin]).toEqual([null, null]);
+  });
+
+  it.each([
+    ['teléfono inválido', { phone: '12' }],
+    ['origen inválido', { origin: 'radio' }],
+    ['nombre vacío', { name: ' ' }],
+  ])('con %s no cambia nada', (_label, change) => {
+    const db = open();
+    const id = createdId(db, { phone: PHONE });
+    const before = rowsOf(db);
+    expect(updateContactHandler(db, { id, name: 'Beto', ...change }).ok).toBe(false);
+    expect(rowsOf(db)).toEqual(before);
+  });
+
+  it('con un id que no existe devuelve contact-not-found', () => {
+    expect(updateContactHandler(open(), { id: 42, name: 'Ana' })).toEqual({
+      ok: false,
+      errors: [{ code: 'contact-not-found', message: 'No se encontró el contacto.' }],
+    });
+  });
+
+  it.each([[1.5], [-1], [0], ['1'], [Number.NaN], [undefined], [2 ** 53]])(
+    'con id %j devuelve error de validación al editar y al pedir',
+    (id) => {
+      const db = open();
+      createdId(db);
+      const before = rowsOf(db);
+      expect(errorCodeOf(updateContactHandler(db, { id, name: 'Beto' }))).toBe(
+        'contact-id-invalid',
+      );
+      expect(errorCodeOf(getContactHandler(db, { id }))).toBe('contact-id-invalid');
+      expect(rowsOf(db)).toEqual(before);
+    },
+  );
+
+  it('con el teléfono de otro contacto avisa sin cambios, y con confirmación guarda', () => {
+    const db = open();
+    const firstId = createdId(db, { phone: PHONE });
+    const secondId = createdId(db, { name: 'Beto' });
+    const before = rowsOf(db);
+    const result = updateContactHandler(db, { id: secondId, name: 'Beto', phone: '8888-8888' });
+    expect(duplicateIdOf(result)).toBe(firstId);
+    expect(rowsOf(db)).toEqual(before);
+    const confirmed = updateContactHandler(db, {
+      id: secondId,
+      name: 'Beto',
+      phone: '8888-8888',
+      confirmDuplicate: true,
+    });
+    expect(confirmed.ok && confirmed.value.phone).toBe(PHONE);
+  });
+
+  it('sin cambiar un teléfono ya compartido no vuelve a avisar', () => {
+    const db = open();
+    createdId(db, { phone: PHONE });
+    const secondId = createdId(db, { name: 'Beto', phone: PHONE, confirmDuplicate: true });
+    const result = updateContactHandler(db, { id: secondId, name: 'Beto Mora', phone: PHONE });
+    expect(result.ok && result.value.name).toBe('Beto Mora');
+  });
+
+  it('su propio teléfono escrito distinto no avisa', () => {
+    const db = open();
+    const id = createdId(db, { phone: PHONE });
+    const result = updateContactHandler(db, { id, name: 'Ana', phone: '8888 8888' });
+    expect(result.ok && result.value.phone).toBe(PHONE);
+  });
+
+  it('con el disco lleno devuelve error claro y el contacto queda igual', () => {
+    const db = open();
+    const id = createdId(db, { phone: PHONE });
+    const before = rowsOf(db);
+    failWritesWithDiskFull(db);
+    expect(errorCodeOf(updateContactHandler(db, { id, name: 'Beto' }))).toBe('contact-save-failed');
+    vi.restoreAllMocks();
+    expect(rowsOf(db)).toEqual(before);
+  });
+
+  it('con la base de solo lectura devuelve error claro y el contacto queda igual', () => {
+    const id = createdId(open(), { phone: PHONE });
+    opened[0]?.close();
+    const readOnly = new Database(databasePath, { readonly: true });
+    opened.push(readOnly);
+    const before = rowsOf(readOnly);
+    const result = updateContactHandler(readOnly, { id, name: 'Beto' });
+    expect(errorCodeOf(result)).toBe('contact-save-failed');
+    expect(rowsOf(readOnly)).toEqual(before);
+  });
+});
+
+describe('contacts:get', () => {
+  it('devuelve el contacto por id', () => {
+    const db = open();
+    const id = createdId(db, { phone: PHONE, origin: 'referido' });
+    const result = getContactHandler(db, { id });
+    expect(result.ok && [result.value.name, result.value.phone, result.value.origin]).toEqual([
+      'Ana Pérez',
+      PHONE,
+      'referido',
+    ]);
+  });
+
+  it('con un id que no existe devuelve contact-not-found', () => {
+    expect(errorCodeOf(getContactHandler(open(), { id: 7 }))).toBe('contact-not-found');
+  });
+});
+
+describe('mensajes de los canales de contacto', () => {
+  it('ningún mensaje contiene el teléfono ni el nombre', () => {
+    const db = open();
+    const id = createdId(db, { name: 'Secreta Gómez', phone: PHONE });
+    const results = [
+      create(db, { name: 'Secreta Gómez', phone: '8888-8888' }),
+      create(db, { name: 'Secreta Gómez', phone: '8888-88AB' }),
+      updateContactHandler(db, { id: id + 1, name: 'Secreta Gómez', phone: PHONE }),
+      updateContactHandler(db, { id, name: 'Secreta Gómez', origin: 'Secreta' }),
+    ];
+    failWritesWithDiskFull(db);
+    results.push(updateContactHandler(db, { id, name: 'Secreta Gómez', phone: '8888 8889' }));
+    for (const result of results) {
+      expect(result.ok).toBe(false);
+      const text = JSON.stringify(result);
+      for (const secret of ['Secreta', '8888', folder]) expect(text).not.toContain(secret);
+    }
   });
 });

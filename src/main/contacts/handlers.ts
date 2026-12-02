@@ -1,9 +1,37 @@
-import type { Contact } from '../../shared/contact';
+import { type Contact, duplicatePhone } from '../../shared/contact';
 import { fail, ok, type Result } from '../../shared/result';
-import { validateContactName } from '../../shared/rules/contact';
+import { validateContactInput } from '../../shared/rules/contact';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
-import { insertContact, listContacts } from './repository';
+import {
+  findContactById,
+  findFirstOtherContactWithPhone,
+  insertContact,
+  listContacts,
+  updateContactDetails,
+} from './repository';
+
+const saveFailed = () =>
+  fail(
+    'contact-save-failed',
+    'No se pudo guardar el contacto. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+  );
+
+const contactNotFound = () => fail('contact-not-found', 'No se encontró el contacto.');
+
+const readField = (input: unknown, field: string): unknown =>
+  typeof input === 'object' && input !== null ? Reflect.get(input, field) : undefined;
+
+const confirmsDuplicate = (input: unknown): boolean =>
+  readField(input, 'confirmDuplicate') === true;
+
+function validateContactId(input: unknown): Result<number> {
+  const id = readField(input, 'id');
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+    return fail('contact-id-invalid', 'El identificador del contacto no es válido.');
+  }
+  return ok(id);
+}
 
 export function createContactHandler(
   db: AppDatabase,
@@ -11,16 +39,58 @@ export function createContactHandler(
   today: () => string = localToday,
 ): Result<Contact> {
   try {
-    const rawName =
-      typeof input === 'object' && input !== null ? Reflect.get(input, 'name') : undefined;
-    const name = validateContactName(rawName);
-    if (!name.ok) return name;
-    return ok(insertContact(db, name.value, today()));
+    const contact = validateContactInput(input);
+    if (!contact.ok) return contact;
+    const skipDuplicateCheck = confirmsDuplicate(input);
+    const createdOn = today();
+    return db
+      .transaction((): Result<Contact> => {
+        const { phone } = contact.value;
+        if (phone !== null && !skipDuplicateCheck) {
+          const existingId = findFirstOtherContactWithPhone(db, phone, null);
+          if (existingId !== undefined) return duplicatePhone(existingId);
+        }
+        return ok(insertContact(db, contact.value, createdOn));
+      })
+      .immediate();
   } catch {
-    return fail(
-      'contact-save-failed',
-      'No se pudo guardar el contacto. Revisá que haya espacio en el disco e intentá de nuevo.',
-    );
+    return saveFailed();
+  }
+}
+
+export function updateContactHandler(db: AppDatabase, input: unknown): Result<Contact> {
+  try {
+    const id = validateContactId(input);
+    if (!id.ok) return id;
+    const contact = validateContactInput(input);
+    if (!contact.ok) return contact;
+    const skipDuplicateCheck = confirmsDuplicate(input);
+    return db
+      .transaction((): Result<Contact> => {
+        const current = findContactById(db, id.value);
+        if (current === undefined) return contactNotFound();
+        const { phone } = contact.value;
+        if (phone !== null && phone !== current.phone && !skipDuplicateCheck) {
+          const existingId = findFirstOtherContactWithPhone(db, phone, id.value);
+          if (existingId !== undefined) return duplicatePhone(existingId);
+        }
+        const updated = updateContactDetails(db, id.value, contact.value);
+        return updated === undefined ? contactNotFound() : ok(updated);
+      })
+      .immediate();
+  } catch {
+    return saveFailed();
+  }
+}
+
+export function getContactHandler(db: AppDatabase, input: unknown): Result<Contact> {
+  try {
+    const id = validateContactId(input);
+    if (!id.ok) return id;
+    const contact = findContactById(db, id.value);
+    return contact === undefined ? contactNotFound() : ok(contact);
+  } catch {
+    return fail('contact-load-failed', 'No se pudo cargar el contacto. Intentá de nuevo.');
   }
 }
 

@@ -5,6 +5,8 @@ import { type AppApi, IPC } from '../shared/ipc';
 const api: AppApi = {
   getSystemStatus: () => ipcRenderer.invoke(IPC.systemStatus),
   createContact: (input) => ipcRenderer.invoke(IPC.contactsCreate, input),
+  updateContact: (input) => ipcRenderer.invoke(IPC.contactsUpdate, input),
+  getContact: (input) => ipcRenderer.invoke(IPC.contactsGet, input),
   listContacts: () => ipcRenderer.invoke(IPC.contactsList),
 };
 
