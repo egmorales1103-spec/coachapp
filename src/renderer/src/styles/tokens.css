@@ -1,0 +1,51 @@
+:root {
+  --color-fondo: #0b0b0c;
+  --color-superficie-1: #161618;
+  --color-superficie-2: #1f1f22;
+  --color-superficie-3: #2a2a2e;
+  --color-borde-suave: #2c2c31;
+  --color-borde-campo: #76767f;
+  --color-texto: #f2f2f3;
+  --color-texto-2: #a3a3aa;
+  --color-texto-3: #8a8a92;
+  --color-texto-desactivado: #6b6b73;
+  --color-acento: #c3d686;
+  --color-acento-hover: #d3e39d;
+  --color-sobre-acento: #0b0b0c;
+  --color-peligro: #ff8a80;
+  --color-peligro-fondo: #372627;
+  --color-aviso: #f2c46d;
+  --color-aviso-fondo: #352e24;
+  --color-exito: #86d6a0;
+  --color-exito-fondo: #26312b;
+  --color-info: #9db8ff;
+  --color-info-fondo: #292d38;
+  --color-neutro-fondo: #2a2a2c;
+
+  --fuente: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --texto-xs: 13px;
+  --texto-s: 14px;
+  --texto-m: 16px;
+  --texto-l: 20px;
+  --texto-xl: 28px;
+  --texto-monto: 40px;
+
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+  --esp-7: 48px;
+
+  --radio-s: 6px;
+  --radio-m: 10px;
+  --radio-l: 14px;
+  --radio-xl: 22px;
+  --radio-pildora: 999px;
+
+  --alto-control: 36px;
+  --margen-principal: 32px;
+
+  --foco: 0 0 0 2px var(--color-fondo), 0 0 0 4px var(--color-acento);
+}

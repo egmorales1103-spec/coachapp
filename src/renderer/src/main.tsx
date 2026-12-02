@@ -2,6 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { APP_NAME } from '../../shared/app-config';
 import { App } from './App';
+import './styles/tokens.css';
+import './styles/base.css';
 
 document.title = APP_NAME;
 
