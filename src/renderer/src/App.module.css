@@ -1,0 +1,21 @@
+.app {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.brandBar {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-5) var(--margen-principal) 0;
+}
+
+.brand {
+  font-size: var(--texto-m);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.main {
+  padding: var(--esp-5) var(--margen-principal) var(--margen-principal);
+}
