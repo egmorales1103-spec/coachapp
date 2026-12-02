@@ -1,6 +1,6 @@
 # Ficha de tarea — T-55: definir la estética con guía
 
-Estado: **borrador para aprobar** · CRM: CDESK-27 · Entrega 1 (se puede empezar ya, en paralelo con la Entrega 0) · Tamaño M (una sesión) · Verificador independiente: **no** (documento) · Revisión humana: **sí** (la guía la aprueba el PM)
+Estado: **aprobada** (2 dic 2026) · CRM: CDESK-27 · Entrega 1 (se puede empezar ya, en paralelo con la Entrega 0) · Tamaño M (una sesión) · Verificador independiente: **no** (documento) · Revisión humana: **sí** (la guía la aprueba el PM)
 
 ## Objetivo
 
