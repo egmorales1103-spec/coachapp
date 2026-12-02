@@ -1,6 +1,6 @@
 # Guía visual de CoachDesk
 
-Estado: **borrador para aprobar** (T-55, 1 dic 2026) · Maqueta: [`diseno/maqueta-contactos.html`](diseno/maqueta-contactos.html) (abre con doble clic, sin internet)
+Estado: **aprobada por Gabriel Morales** (T-55, 2 dic 2026) · Maqueta: [`diseno/maqueta-contactos.html`](diseno/maqueta-contactos.html) (abre con doble clic, sin internet)
 
 Esta guía es la fuente de verdad del estilo. T-56 la lleva a `tokens.css` y a los componentes base. Si una pantalla necesita algo que no está aquí, primero se agrega a la guía.
 
