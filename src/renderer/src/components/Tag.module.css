@@ -1,0 +1,35 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  padding: 2px var(--esp-2);
+  border-radius: var(--radio-s);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.neutral,
+.emphasis {
+  background: var(--color-neutro-fondo);
+  color: var(--color-texto-2);
+}
+
+.emphasis {
+  color: var(--color-texto);
+}
+
+.info {
+  background: var(--color-info-fondo);
+  color: var(--color-info);
+}
+
+.danger {
+  background: var(--color-peligro-fondo);
+  color: var(--color-peligro);
+}
+
+.success {
+  background: var(--color-exito-fondo);
+  color: var(--color-exito);
+}
