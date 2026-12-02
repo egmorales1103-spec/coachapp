@@ -43,6 +43,7 @@ Nombres de uso. En código cada uno es una variable `--color-…` y ningún colo
 | `superficie-1` | `#161618` | Barra lateral, tarjetas, tabla |
 | `superficie-2` | `#1f1f22` | Campos, fila al pasar el mouse, buscador |
 | `superficie-3` | `#2a2a2e` | Sección activa, botón secundario, inicial del contacto |
+| `superficie-4` | `#34343a` | Botón secundario al pasar el mouse |
 | `borde-suave` | `#2c2c31` | Separador entre filas (decorativo) |
 | `borde-campo` | `#76767f` | Borde de campos de texto |
 | `texto` | `#f2f2f3` | Texto principal |
@@ -69,6 +70,7 @@ Calculado con la fórmula de luminancia relativa de WCAG 2.1. Texto normal pide 
 | Texto `#f2f2f3` | Fondo `#0b0b0c` | 17.6:1 |
 | Texto `#f2f2f3` | Superficie 1 `#161618` | 16.2:1 |
 | Texto `#f2f2f3` | Superficie 3 `#2a2a2e` | 12.8:1 |
+| Texto `#f2f2f3` | Superficie 4 `#34343a` | 11.1:1 |
 | Texto 2 `#a3a3aa` | Superficie 1 `#161618` | 7.2:1 |
 | Texto 2 `#a3a3aa` | Superficie 3 `#2a2a2e` | 5.7:1 |
 | Texto 3 `#8a8a92` | Superficie 1 `#161618` | 5.3:1 |
@@ -143,7 +145,7 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 
 **Botón**
 - Principal: fondo acento, texto `sobre-acento`. Uno por pantalla como máximo.
-- Secundario: fondo `superficie-3`, texto blanco.
+- Secundario: fondo `superficie-3`, texto blanco; al pasar el mouse, `superficie-4`.
 - Peligro: fondo `peligro-fondo`, texto peligro. Para anular o borrar. No se usa rojo sólido.
 - Desactivado: fondo `superficie-2`, texto desactivado, cursor no permitido.
 - Cargando: desactivado, ícono `loader-circle` que gira y texto en gerundio («Guardando…»). No acepta clics. El giro se apaga con `prefers-reduced-motion`.

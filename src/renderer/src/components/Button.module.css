@@ -1,0 +1,65 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  height: var(--alto-control);
+  padding: 0 var(--esp-4);
+  border: 0;
+  border-radius: var(--radio-m);
+  font: 600 var(--texto-s) / 1 var(--fuente);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.primary {
+  background: var(--color-acento);
+  color: var(--color-sobre-acento);
+}
+
+.primary:hover:enabled {
+  background: var(--color-acento-hover);
+}
+
+.secondary {
+  background: var(--color-superficie-3);
+  color: var(--color-texto);
+}
+
+.secondary:hover:enabled {
+  background: var(--color-superficie-4);
+}
+
+.danger {
+  background: var(--color-peligro-fondo);
+  color: var(--color-peligro);
+}
+
+.button:disabled {
+  background: var(--color-superficie-2);
+  color: var(--color-texto-desactivado);
+  cursor: not-allowed;
+}
+
+.button[aria-busy="true"] {
+  background: var(--color-superficie-3);
+  color: var(--color-texto-2);
+  cursor: progress;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
