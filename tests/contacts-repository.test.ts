@@ -6,6 +6,8 @@ import { localToday } from '../src/main/clock';
 import { insertContact, listContacts } from '../src/main/contacts/repository';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 
+const details = (name: string) => ({ name, phone: null, origin: null });
+
 let folder: string;
 let opened: AppDatabase[];
 
@@ -27,14 +29,21 @@ afterEach(() => {
 
 describe('insertContact', () => {
   it('guarda el contacto como lead y lo devuelve con su id', () => {
-    const contact = insertContact(open(), 'Ana Pérez', '2027-01-15');
-    expect(contact).toEqual({ id: 1, name: 'Ana Pérez', stage: 'lead', created_on: '2027-01-15' });
+    const contact = insertContact(open(), details('Ana Pérez'), '2027-01-15');
+    expect(contact).toEqual({
+      id: 1,
+      name: 'Ana Pérez',
+      stage: 'lead',
+      created_on: '2027-01-15',
+      phone: null,
+      origin: null,
+    });
   });
 
   it('trata el nombre como dato y no como SQL', () => {
     const db = open();
     const hostileName = "x'); DROP TABLE contacts; --";
-    insertContact(db, hostileName, '2027-01-15');
+    insertContact(db, details(hostileName), '2027-01-15');
     expect(listContacts(db).map((contact) => contact.name)).toEqual([hostileName]);
   });
 });
@@ -47,7 +56,7 @@ describe('listContacts', () => {
   it('ordena por nombre sin distinguir mayúsculas ni tildes y desempata por id', () => {
     const db = open();
     for (const name of ['zoe', 'Álvaro', 'beto', 'alvaro', 'Ana']) {
-      insertContact(db, name, '2027-01-15');
+      insertContact(db, details(name), '2027-01-15');
     }
     expect(listContacts(db).map((contact) => contact.name)).toEqual([
       'Álvaro',
@@ -59,7 +68,7 @@ describe('listContacts', () => {
   });
 
   it('conserva los contactos al cerrar y reabrir la base', () => {
-    insertContact(open(), 'Ana Pérez', '2027-01-15');
+    insertContact(open(), details('Ana Pérez'), '2027-01-15');
     opened[0]?.close();
     expect(listContacts(open()).map((contact) => contact.name)).toEqual(['Ana Pérez']);
   });

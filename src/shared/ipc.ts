@@ -14,10 +14,21 @@ export const IPC = {
   systemStatus: 'system:status',
   contactsCreate: 'contacts:create',
   contactsList: 'contacts:list',
+  contactsUpdate: 'contacts:update',
+  contactsGet: 'contacts:get',
 } as const;
+
+export interface ContactDraft {
+  name: unknown;
+  phone?: unknown;
+  origin?: unknown;
+  confirmDuplicate?: unknown;
+}
 
 export interface AppApi {
   getSystemStatus(): Promise<SystemStatus>;
-  createContact(input: { name: unknown }): Promise<Result<Contact>>;
+  createContact(input: ContactDraft): Promise<Result<Contact>>;
+  updateContact(input: ContactDraft & { id: unknown }): Promise<Result<Contact>>;
+  getContact(input: { id: unknown }): Promise<Result<Contact>>;
   listContacts(): Promise<Result<Contact[]>>;
 }

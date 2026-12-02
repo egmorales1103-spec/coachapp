@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
 import { IPC, type SystemStatus } from '../shared/ipc';
-import { createContactHandler, listContactsHandler } from './contacts/handlers';
+import {
+  createContactHandler,
+  getContactHandler,
+  listContactsHandler,
+  updateContactHandler,
+} from './contacts/handlers';
 import { type AppDatabase, getSqliteVersion, openDatabase } from './db/open';
 import { describeStartupError } from './db/startup-error';
 
@@ -50,6 +55,8 @@ function registerHandlers(db: AppDatabase): void {
   );
   ipcMain.handle(IPC.contactsCreate, (_event, input: unknown) => createContactHandler(db, input));
   ipcMain.handle(IPC.contactsList, () => listContactsHandler(db));
+  ipcMain.handle(IPC.contactsUpdate, (_event, input: unknown) => updateContactHandler(db, input));
+  ipcMain.handle(IPC.contactsGet, (_event, input: unknown) => getContactHandler(db, input));
 }
 
 // Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.
