@@ -39,6 +39,7 @@ Puntos de entrada frecuentes:
 
 ```bash
 npm ci               # instalar dependencias
+node node_modules/electron/install.js   # después de cada npm ci: descarga el binario de Electron (.npmrc tiene ignore-scripts=true)
 npm run dev          # correr en local
 npm test             # correr pruebas
 npm run lint         # lint y formato (npm run format corrige)
@@ -85,7 +86,8 @@ Pedí confirmación antes de:
 
 ## Convenciones de código
 
-- Lenguaje del código: inglés. Comentarios y textos de la interfaz: español.
+- Lenguaje del código: inglés. Textos de la interfaz: español.
+- **El código no lleva comentarios** (ni `//`, ni `/* */`, ni JSDoc). La intención se explica con nombres claros, pruebas y el resumen del PR. Regla de Gabriel del 30 nov 2026.
 - Nombres que expliquen la intención. Nada de `data2`, `temp`, `test1`.
 - Nunca silencies errores (`catch` vacío, `except: pass`). Manejalos o propagalos con contexto.
 - La configuración va en `config/` o en variables de entorno, no hardcodeada. Aquí vive en `src/shared/app-config.ts`.
