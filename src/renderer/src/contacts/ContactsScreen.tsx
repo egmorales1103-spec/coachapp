@@ -1,11 +1,24 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { Contact } from '../../../shared/contact';
+import { Button } from '../components/Button';
+import { EmptyState } from '../components/EmptyState';
+import { Notice } from '../components/Notice';
+import { Table } from '../components/Table';
+import { Tag } from '../components/Tag';
+import { TextField } from '../components/TextField';
+import styles from './ContactsScreen.module.css';
 import {
-  EMPTY_LIST_MESSAGE,
+  contactCountLabel,
+  EMPTY_LIST_DESCRIPTION,
+  EMPTY_LIST_TITLE,
   failureMessage,
+  initialOf,
+  LIST_ERROR_TITLE,
   LIST_UNEXPECTED_MESSAGE,
+  NAME_HINT,
   SAVE_UNEXPECTED_MESSAGE,
   stageLabel,
+  stageTone,
 } from './contacts-view';
 
 export function ContactsScreen() {
@@ -46,7 +59,6 @@ export function ContactsScreen() {
       if (result.ok) {
         setName('');
         await loadContacts();
-        nameInputRef.current?.focus();
       } else {
         setSaveError(failureMessage(result, SAVE_UNEXPECTED_MESSAGE));
       }
@@ -55,49 +67,80 @@ export function ContactsScreen() {
     } finally {
       isSavingRef.current = false;
       setIsSaving(false);
+      nameInputRef.current?.focus();
     }
   }
 
+  let countLabel = 'Cargando…';
+  if (listError) countLabel = 'Sin datos';
+  else if (contacts) countLabel = contactCountLabel(contacts.length);
+
   return (
-    <section>
-      <form onSubmit={handleSubmit}>
-        <label htmlFor="contact-name">Nombre</label>
-        <input
-          id="contact-name"
+    <section className={styles.screen} aria-labelledby="contacts-title">
+      <header>
+        <h1 id="contacts-title">Contactos</h1>
+        <p className={styles.count}>{countLabel}</p>
+      </header>
+
+      <form className={styles.addForm} onSubmit={handleSubmit} noValidate>
+        <TextField
           ref={nameInputRef}
-          type="text"
+          label="Nombre del contacto"
+          placeholder="Ej.: Ana Pérez"
+          autoComplete="off"
+          hint={NAME_HINT}
+          error={saveError}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          aria-describedby={saveError ? 'contact-name-error' : undefined}
-          aria-invalid={saveError ? true : undefined}
         />
-        <button type="submit" disabled={isSaving}>
+        <Button
+          type="submit"
+          variant="primary"
+          icon="plus"
+          isLoading={isSaving}
+          loadingLabel="Guardando…"
+        >
           Guardar
-        </button>
-        {saveError && (
-          <p id="contact-name-error" role="alert">
-            {saveError}
-          </p>
-        )}
+        </Button>
       </form>
 
       {listError && (
-        <div role="alert">
-          <p>{listError}</p>
-          <button type="button" onClick={() => void loadContacts()}>
-            Reintentar
-          </button>
-        </div>
+        <Notice
+          tone="error"
+          title={LIST_ERROR_TITLE}
+          detail={listError}
+          action={
+            <Button icon="refresh-cw" onClick={() => void loadContacts()}>
+              Reintentar
+            </Button>
+          }
+        />
       )}
-      {!listError && contacts?.length === 0 && <p>{EMPTY_LIST_MESSAGE}</p>}
-      {contacts && contacts.length > 0 && (
-        <ul aria-label="Contactos">
+      {!listError && contacts?.length === 0 && (
+        <EmptyState
+          icon="user-round-plus"
+          title={EMPTY_LIST_TITLE}
+          description={EMPTY_LIST_DESCRIPTION}
+        />
+      )}
+      {!listError && contacts && contacts.length > 0 && (
+        <Table label="Contactos" headers={['Contacto', 'Etapa']}>
           {contacts.map((contact) => (
-            <li key={contact.id}>
-              {contact.name} · {stageLabel(contact.stage)}
-            </li>
+            <tr key={contact.id}>
+              <td>
+                <div className={styles.person}>
+                  <span className={styles.initial} aria-hidden="true">
+                    {initialOf(contact.name)}
+                  </span>
+                  <span className={styles.name}>{contact.name}</span>
+                </div>
+              </td>
+              <td>
+                <Tag tone={stageTone(contact.stage)}>{stageLabel(contact.stage)}</Tag>
+              </td>
+            </tr>
           ))}
-        </ul>
+        </Table>
       )}
     </section>
   );
