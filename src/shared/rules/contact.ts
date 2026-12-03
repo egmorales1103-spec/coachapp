@@ -16,6 +16,8 @@ export type ContactStage = (typeof CONTACT_STAGES)[number];
 const INVISIBLE_BLANK = String.raw`[\p{White_Space}\p{Cf}\p{Cc}⠀ㅤᅟᅠﾠ᠎]`;
 const BORDER_BLANKS = new RegExp(`^${INVISIBLE_BLANK}+|${INVISIBLE_BLANK}+$`, 'gu');
 
+export const trimBorderBlanks = (text: string): string => text.replace(BORDER_BLANKS, '');
+
 export const CONTACT_NAME_INPUT_MAX_LENGTH = 500;
 
 export function validateContactName(input: unknown): Result<string> {

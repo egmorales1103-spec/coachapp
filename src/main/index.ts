@@ -12,6 +12,11 @@ import {
 } from './contacts/handlers';
 import { type AppDatabase, getSqliteVersion, openDatabase } from './db/open';
 import { describeStartupError } from './db/startup-error';
+import {
+  completeFollowUpHandler,
+  listFollowUpsForContactHandler,
+  setNextFollowUpHandler,
+} from './follow-ups/handlers';
 
 const isDevelopment = !app.isPackaged;
 
@@ -60,6 +65,15 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.contactsGet, (_event, input: unknown) => getContactHandler(db, input));
   ipcMain.handle(IPC.contactsChangeStage, (_event, input: unknown) =>
     changeContactStageHandler(db, input),
+  );
+  ipcMain.handle(IPC.followUpsSetNext, (_event, input: unknown) =>
+    setNextFollowUpHandler(db, input),
+  );
+  ipcMain.handle(IPC.followUpsComplete, (_event, input: unknown) =>
+    completeFollowUpHandler(db, input),
+  );
+  ipcMain.handle(IPC.followUpsListForContact, (_event, input: unknown) =>
+    listFollowUpsForContactHandler(db, input),
   );
 }
 
