@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Contact } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -7,7 +7,16 @@ import { Table } from '../components/Table';
 import { Tag } from '../components/Tag';
 import { ContactDetail } from './ContactDetail';
 import { ContactForm } from './ContactForm';
+import { ContactSearchField } from './ContactSearchField';
 import styles from './ContactsScreen.module.css';
+import {
+  CLEAR_SEARCH_LABEL,
+  filterContacts,
+  filteredCountLabel,
+  isSearchActive,
+  NO_SEARCH_RESULTS_DESCRIPTION,
+  NO_SEARCH_RESULTS_TITLE,
+} from './contact-search';
 import {
   contactCountLabel,
   EMPTY_CONTACT_FORM,
@@ -29,7 +38,9 @@ export function ContactsScreen() {
   const [lastOpenedId, setLastOpenedId] = useState<number | null>(null);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const lastOpenedButtonRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const loadContacts = useCallback(async () => {
     try {
@@ -53,6 +64,21 @@ export function ContactsScreen() {
     if (screen.view === 'list') lastOpenedButtonRef.current?.focus();
   }, [screen]);
 
+  const visibleContacts = useMemo(
+    () => (contacts ? filterContacts(contacts, searchQuery) : null),
+    [contacts, searchQuery],
+  );
+
+  function clearSearch() {
+    setSearchQuery('');
+    searchInputRef.current?.focus();
+  }
+
+  async function handleCreated() {
+    setSearchQuery('');
+    await loadContacts();
+  }
+
   function openDetail(id: number) {
     setLastOpenedId(id);
     setScreen({ view: 'detail', id });
@@ -69,19 +95,31 @@ export function ContactsScreen() {
 
   let countLabel = 'Cargando…';
   if (listError) countLabel = 'Sin datos';
+  else if (contacts && visibleContacts && isSearchActive(searchQuery))
+    countLabel = filteredCountLabel(visibleContacts.length, contacts.length);
   else if (contacts) countLabel = contactCountLabel(contacts.length);
 
   return (
     <section className={styles.screen} aria-labelledby="contacts-title">
-      <header>
-        <h1 id="contacts-title">Contactos</h1>
-        <p className={styles.count}>{countLabel}</p>
+      <header className={styles.header}>
+        <div>
+          <h1 id="contacts-title">Contactos</h1>
+          <p className={styles.count}>{countLabel}</p>
+        </div>
+        <search>
+          <ContactSearchField
+            ref={searchInputRef}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            disabled={listError !== null || contacts === null}
+          />
+        </search>
       </header>
 
       <ContactForm
         initialValues={EMPTY_CONTACT_FORM}
         submit={(draft) => window.api.createContact(draft)}
-        onSaved={loadContacts}
+        onSaved={handleCreated}
         submitIcon="plus"
       />
 
@@ -104,9 +142,17 @@ export function ContactsScreen() {
           description={EMPTY_LIST_DESCRIPTION}
         />
       )}
-      {!listError && contacts && contacts.length > 0 && (
+      {!listError && contacts && contacts.length > 0 && visibleContacts?.length === 0 && (
+        <EmptyState
+          icon="search"
+          title={NO_SEARCH_RESULTS_TITLE}
+          description={NO_SEARCH_RESULTS_DESCRIPTION}
+          action={<Button onClick={clearSearch}>{CLEAR_SEARCH_LABEL}</Button>}
+        />
+      )}
+      {!listError && visibleContacts && visibleContacts.length > 0 && (
         <Table label="Contactos" headers={['Contacto', 'Etapa']}>
-          {contacts.map((contact) => (
+          {visibleContacts.map((contact) => (
             <tr key={contact.id}>
               <td>
                 <div className={styles.person}>
