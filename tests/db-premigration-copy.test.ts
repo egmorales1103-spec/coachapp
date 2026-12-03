@@ -283,8 +283,7 @@ describe('copia previa a migrar: disco y archivo con problemas', () => {
 
     locker.exec('ROLLBACK');
     expect(version(locker)).toBe(1);
-    // better-sqlite3 espera 5 s a que se libere el archivo antes de rendirse.
-  }, 15_000);
+  });
 
   it('si el nombre de la copia ya existe, no lo pisa y usa otro', () => {
     seedVersionOne();

@@ -365,7 +365,37 @@ describe('migración 2: fallas al migrar', () => {
       'Ana',
       'Luis',
     ]);
-  }, 15_000);
+  });
+
+  it('sin WAL, con la copia ya guardada y otro escritor activo, no migra y el mensaje no lleva la ruta', () => {
+    seedVersionOne();
+    const toRollbackJournal = new Database(path());
+    toRollbackJournal.pragma('journal_mode = DELETE');
+    toRollbackJournal.close();
+    const locker = new Database(path());
+    opened.push(locker);
+    locker.exec('BEGIN IMMEDIATE');
+
+    const message = describeStartupError(catchError(() => open()));
+    expect(message).toMatch(/otro programa/);
+    expect(message).not.toContain(folder);
+
+    locker.exec('ROLLBACK');
+    expect(version(locker)).toBe(1);
+    expect(locker.prepare('SELECT name FROM contacts ORDER BY id').pluck().all()).toEqual([
+      'Ana',
+      'Luis',
+    ]);
+    expect(
+      locker
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE name IN ('contact_stage_changes', 'follow_ups')",
+        )
+        .all(),
+    ).toEqual([]);
+    expect(readdirSync(folder).filter((file) => file.endsWith('.parcial'))).toEqual([]);
+    expect(copies()).toHaveLength(1);
+  });
 
   it('una base en versión 2 abierta solo con la migración 1 se frena sin tocarla', () => {
     open().close();

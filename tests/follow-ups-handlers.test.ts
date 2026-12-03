@@ -646,17 +646,36 @@ describe('fallas reales de la base', () => {
     expect(pendingCount(db, contactId)).toBe(1);
   });
 
-  it('archivo bloqueado por otra conexión: mensaje claro y nada cambia', () => {
-    const db = open();
-    const contactId = createContact(db);
-    setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
-    db.pragma('busy_timeout = 0');
-    const other = new Database(databasePath);
-    opened.push(other);
-    other.exec('BEGIN EXCLUSIVE');
-    const result = completeFollowUpHandler(db, { contactId, next: { note: 'Otra' } }, today);
-    other.exec('ROLLBACK');
-    expect(result).toEqual(SAVE_FAILED);
-    expect(followUpRows(db)).toEqual([expect.objectContaining({ note: 'Llamar', done_on: null })]);
-  });
+  it.each([['IMMEDIATE'], ['EXCLUSIVE']])(
+    'archivo bloqueado con BEGIN %s al completar: mensaje claro y nada cambia',
+    (mode) => {
+      const db = open();
+      const contactId = createContact(db);
+      setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
+      const other = new Database(databasePath);
+      opened.push(other);
+      other.exec(`BEGIN ${mode}`);
+      const result = completeFollowUpHandler(db, { contactId, next: { note: 'Otra' } }, today);
+      other.exec('ROLLBACK');
+      expect(result).toEqual(SAVE_FAILED);
+      expect(followUpRows(db)).toEqual([
+        expect.objectContaining({ note: 'Llamar', done_on: null }),
+      ]);
+    },
+  );
+
+  it.each([['IMMEDIATE'], ['EXCLUSIVE']])(
+    'archivo bloqueado con BEGIN %s al fijar el siguiente seguimiento: mensaje claro y nada cambia',
+    (mode) => {
+      const db = open();
+      const contactId = createContact(db);
+      const other = new Database(databasePath);
+      opened.push(other);
+      other.exec(`BEGIN ${mode}`);
+      const result = setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
+      other.exec('ROLLBACK');
+      expect(result).toEqual(SAVE_FAILED);
+      expect(followUpRows(db)).toEqual([]);
+    },
+  );
 });

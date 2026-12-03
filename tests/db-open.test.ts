@@ -1,8 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type AppDatabase, getSqliteVersion, openDatabase } from '../src/main/db/open';
+import { describeStartupError } from '../src/main/db/startup-error';
+import { DATABASE_BUSY_TIMEOUT_MS } from '../src/shared/app-config';
 
 // Las tablas de estas pruebas son inventadas: el modelo de datos real es de la etapa 4.
 let folder: string;
@@ -70,5 +73,34 @@ describe('openDatabase', () => {
 
   it('falla si la carpeta no existe', () => {
     expect(() => openDatabase(join(folder, 'no-existe', 'datos.db'))).toThrow(/directory/);
+  });
+});
+
+describe('openDatabase con el archivo tomado por otro programa', () => {
+  it('espera como máximo el tiempo configurado a que se libere el archivo', () => {
+    const db = open('datos.db');
+    expect(DATABASE_BUSY_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(DATABASE_BUSY_TIMEOUT_MS).toBeLessThan(1000);
+    expect(db.pragma('busy_timeout', { simple: true })).toBe(DATABASE_BUSY_TIMEOUT_MS);
+  });
+
+  it('sin migraciones pendientes se rinde enseguida con el mensaje de archivo bloqueado y no cambia nada', () => {
+    const path = join(folder, 'bloqueada.db');
+    const locker = new Database(path);
+    opened.push(locker);
+    locker.exec('BEGIN EXCLUSIVE');
+
+    let openingError: unknown;
+    try {
+      opened.push(openDatabase(path, []));
+    } catch (error) {
+      openingError = error;
+    }
+    expect(describeStartupError(openingError)).toMatch(/otro programa/);
+    expect(describeStartupError(openingError)).not.toContain(folder);
+
+    locker.exec('ROLLBACK');
+    expect(locker.pragma('journal_mode', { simple: true })).toBe('delete');
+    expect(locker.pragma('user_version', { simple: true })).toBe(0);
   });
 });
