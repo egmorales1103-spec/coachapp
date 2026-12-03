@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import type { IconName } from '../assets/icons/lucide-icons';
 import styles from './Button.module.css';
 import { Icon } from './Icon';
@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'type'> & {
+  ref?: Ref<HTMLButtonElement>;
   type?: 'button' | 'submit';
   variant?: ButtonVariant;
   icon?: IconName;

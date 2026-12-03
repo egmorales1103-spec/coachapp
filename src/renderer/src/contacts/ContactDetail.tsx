@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Contact } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
-import { Tag } from '../components/Tag';
 import styles from './ContactDetail.module.css';
 import { ContactForm } from './ContactForm';
 import {
@@ -15,9 +14,8 @@ import {
   NO_ORIGIN_LABEL,
   NO_PHONE_LABEL,
   originLabel,
-  stageLabel,
-  stageTone,
 } from './contacts-view';
+import { StageSection } from './StageSection';
 
 type DetailState =
   | { status: 'loading' }
@@ -93,8 +91,12 @@ export function ContactDetail({ id, onBack }: ContactDetailProps) {
 
   const { contact } = state;
 
-  function finishEditing(saved: Contact) {
+  function showSaved(saved: Contact) {
     setState({ status: 'loaded', contact: saved });
+  }
+
+  function finishEditing(saved: Contact) {
+    showSaved(saved);
     setIsEditing(false);
   }
 
@@ -105,7 +107,6 @@ export function ContactDetail({ id, onBack }: ContactDetailProps) {
         <h1 id="contact-detail-title" ref={titleRef} tabIndex={-1}>
           {contact.name}
         </h1>
-        <Tag tone={stageTone(contact.stage)}>{stageLabel(contact.stage)}</Tag>
       </header>
 
       <dl className={styles.facts}>
@@ -118,6 +119,8 @@ export function ContactDetail({ id, onBack }: ContactDetailProps) {
         <dt>Fecha de alta</dt>
         <dd>{formatCreatedOn(contact.created_on)}</dd>
       </dl>
+
+      <StageSection contact={contact} onChanged={showSaved} onReload={() => void loadContact()} />
 
       {isEditing ? (
         <ContactForm
