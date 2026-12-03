@@ -1,4 +1,5 @@
 import type { Contact } from './contact';
+import type { ContactFollowUps } from './follow-up';
 import type { Result } from './result';
 
 /**
@@ -17,6 +18,9 @@ export const IPC = {
   contactsUpdate: 'contacts:update',
   contactsGet: 'contacts:get',
   contactsChangeStage: 'contacts:changeStage',
+  followUpsSetNext: 'followUps:setNext',
+  followUpsComplete: 'followUps:complete',
+  followUpsListForContact: 'followUps:listForContact',
 } as const;
 
 export interface ContactDraft {
@@ -26,6 +30,11 @@ export interface ContactDraft {
   confirmDuplicate?: unknown;
 }
 
+export interface FollowUpDraft {
+  dueOn?: unknown;
+  note: unknown;
+}
+
 export interface AppApi {
   getSystemStatus(): Promise<SystemStatus>;
   createContact(input: ContactDraft): Promise<Result<Contact>>;
@@ -33,4 +42,10 @@ export interface AppApi {
   getContact(input: { id: unknown }): Promise<Result<Contact>>;
   listContacts(): Promise<Result<Contact[]>>;
   changeContactStage(input: { id: unknown; stage: unknown }): Promise<Result<Contact>>;
+  setNextFollowUp(input: FollowUpDraft & { contactId: unknown }): Promise<Result<ContactFollowUps>>;
+  completeFollowUp(input: {
+    contactId: unknown;
+    next?: FollowUpDraft;
+  }): Promise<Result<ContactFollowUps>>;
+  listFollowUpsForContact(input: { contactId: unknown }): Promise<Result<ContactFollowUps>>;
 }
