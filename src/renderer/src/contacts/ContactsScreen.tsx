@@ -3,19 +3,30 @@ import type { Contact } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
+import { SelectField } from '../components/SelectField';
 import { Table } from '../components/Table';
 import { Tag } from '../components/Tag';
 import { TextField } from '../components/TextField';
 import styles from './ContactsScreen.module.css';
 import {
+  type ContactFormFeedback,
+  type ContactFormValues,
   contactCountLabel,
+  contactDraftFrom,
+  EMPTY_CONTACT_FORM,
   EMPTY_LIST_DESCRIPTION,
   EMPTY_LIST_TITLE,
   failureMessage,
+  feedbackFromErrors,
+  formatPhone,
   initialOf,
   LIST_ERROR_TITLE,
   LIST_UNEXPECTED_MESSAGE,
   NAME_HINT,
+  NO_FEEDBACK,
+  ORIGIN_OPTIONS,
+  originFromOptionValue,
+  PHONE_HINT,
   SAVE_UNEXPECTED_MESSAGE,
   stageLabel,
   stageTone,
@@ -24,8 +35,8 @@ import {
 export function ContactsScreen() {
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [form, setForm] = useState<ContactFormValues>(EMPTY_CONTACT_FORM);
+  const [feedback, setFeedback] = useState<ContactFormFeedback>(NO_FEEDBACK);
   const [isSaving, setIsSaving] = useState(false);
   const isSavingRef = useRef(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -48,27 +59,41 @@ export function ContactsScreen() {
     void loadContacts();
   }, [loadContacts]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function updateField<Field extends keyof ContactFormValues>(
+    field: Field,
+    value: ContactFormValues[Field],
+  ) {
+    setForm((current) => ({ ...current, [field]: value }));
+    if (field === 'phone') {
+      setFeedback((current) => ({ ...current, duplicateWarning: null }));
+    }
+  }
+
+  async function saveContact(confirmDuplicate: boolean) {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
     setIsSaving(true);
-    setSaveError(null);
+    setFeedback(NO_FEEDBACK);
     try {
-      const result = await window.api.createContact({ name });
+      const result = await window.api.createContact(contactDraftFrom(form, confirmDuplicate));
       if (result.ok) {
-        setName('');
+        setForm(EMPTY_CONTACT_FORM);
         await loadContacts();
       } else {
-        setSaveError(failureMessage(result, SAVE_UNEXPECTED_MESSAGE));
+        setFeedback(feedbackFromErrors(result.errors, SAVE_UNEXPECTED_MESSAGE));
       }
     } catch {
-      setSaveError(SAVE_UNEXPECTED_MESSAGE);
+      setFeedback({ ...NO_FEEDBACK, formError: SAVE_UNEXPECTED_MESSAGE });
     } finally {
       isSavingRef.current = false;
       setIsSaving(false);
       nameInputRef.current?.focus();
     }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void saveContact(false);
   }
 
   let countLabel = 'Cargando…';
@@ -82,6 +107,15 @@ export function ContactsScreen() {
         <p className={styles.count}>{countLabel}</p>
       </header>
 
+      {feedback.formError && <Notice tone="error" title={feedback.formError} />}
+      {feedback.duplicateWarning && (
+        <Notice
+          tone="warning"
+          title={feedback.duplicateWarning}
+          action={<Button onClick={() => void saveContact(true)}>Guardar igual</Button>}
+        />
+      )}
+
       <form className={styles.addForm} onSubmit={handleSubmit} noValidate>
         <TextField
           ref={nameInputRef}
@@ -89,9 +123,26 @@ export function ContactsScreen() {
           placeholder="Ej.: Ana Pérez"
           autoComplete="off"
           hint={NAME_HINT}
-          error={saveError}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+          error={feedback.fieldErrors.name}
+          value={form.name}
+          onChange={(event) => updateField('name', event.target.value)}
+        />
+        <TextField
+          label="Teléfono"
+          placeholder="Ej.: 8834 1201"
+          autoComplete="off"
+          inputMode="tel"
+          hint={PHONE_HINT}
+          error={feedback.fieldErrors.phone}
+          value={form.phone}
+          onChange={(event) => updateField('phone', event.target.value)}
+        />
+        <SelectField
+          label="Origen"
+          options={ORIGIN_OPTIONS}
+          error={feedback.fieldErrors.origin}
+          value={form.origin}
+          onChange={(event) => updateField('origin', originFromOptionValue(event.target.value))}
         />
         <Button
           type="submit"
@@ -132,7 +183,12 @@ export function ContactsScreen() {
                   <span className={styles.initial} aria-hidden="true">
                     {initialOf(contact.name)}
                   </span>
-                  <span className={styles.name}>{contact.name}</span>
+                  <div>
+                    <span className={styles.name}>{contact.name}</span>
+                    {contact.phone && (
+                      <span className={styles.phone}>{formatPhone(contact.phone)}</span>
+                    )}
+                  </div>
                 </div>
               </td>
               <td>
