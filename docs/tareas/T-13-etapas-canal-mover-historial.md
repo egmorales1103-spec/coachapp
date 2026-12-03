@@ -73,8 +73,8 @@ Servicio externo caído
 
 Aprobadas por Gabriel el 2 dic 2026:
 
-1. **A `perdido` solo desde `lead`, `contactado` y `negociando`.** `cliente` y `ex_cliente` nunca pasan a `perdido`.
-2. **`canChangeStage(from, to, reason)` recibe un motivo `'manual' | 'conversion' | 'membership-closed'`.** Solo `conversion` permite `→ cliente` (desde `lead`, `contactado` o `negociando`) y solo `membership-closed` permite `cliente → ex_cliente`. El canal `contacts:changeStage` usa siempre `manual`. Hay una única tabla de transiciones exportada (`STAGE_TRANSITIONS`), de la que también sale la lista de destinos permitidos (`allowedNextStages`).
+1. **A `perdido` solo desde `lead`, `contactado` y `negociando`.** `cliente` y `ex_cliente` nunca pasan a `perdido`; el canal lo rechaza con `stage-client-cannot-be-lost` («Un cliente o ex cliente no pasa a perdido.»).
+2. **`canChangeStage(from, to, reason)` recibe un motivo `'manual' | 'conversion' | 'membership-closed'`.** Cada motivo habilita **solo** su transición: `conversion` permite únicamente `→ cliente` (desde `lead`, `contactado` o `negociando`), `membership-closed` permite únicamente `cliente → ex_cliente`, y `manual` permite el resto de la tabla. Ningún motivo habilita las transiciones de otro (confirmado por Gabriel el 2 dic 2026). El canal `contacts:changeStage` usa siempre `manual`. Hay una única tabla de transiciones exportada (`STAGE_TRANSITIONS`), de la que también sale la lista de destinos permitidos (`allowedNextStages`).
 3. **Al pasar a `perdido` el seguimiento pendiente queda como está** (D23: los perdidos no cuentan como atrasados).
 
 Tabla resultante (fila = desde, columna = hacia; M = manual, C = conversión, E = cierre de membresía, — = rechazado):
@@ -87,6 +87,13 @@ Tabla resultante (fila = desde, columna = hacia; M = manual, C = conversión, E 
 | cliente | — | — | — | — | E | — |
 | ex_cliente | — | M | M | — | — | — |
 | perdido | — | M | M | — | — | — |
+
+La tabla se consulta solo con propiedades propias (`Object.hasOwn`): una propiedad agregada a `Object.prototype` no habilita transiciones.
+
+## Acuerdos de cierre (2 dic 2026)
+
+- El PR queda en unas 603 líneas, de las cuales unas 125 son código y el resto pruebas (tabla 6 × 6 × motivos y casos de cada criterio). Gabriel acepta el tamaño así, sin dividir.
+- El registro de errores de la base (guardar la causa técnica de `stage-change-failed` sin datos personales) queda para T-47.
 
 ## Riesgos
 
