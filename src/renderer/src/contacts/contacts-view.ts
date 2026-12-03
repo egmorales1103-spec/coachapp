@@ -150,3 +150,7 @@ export function feedbackFromErrors(
     duplicateWarning !== null || formError !== null || Object.keys(fieldErrors).length > 0;
   return { fieldErrors, formError: hasFeedback ? formError : fallback, duplicateWarning };
 }
+
+export function fieldToFocusAfterSave(feedback: ContactFormFeedback): ContactField {
+  return CONTACT_FIELDS.find((field) => feedback.fieldErrors[field] !== undefined) ?? 'name';
+}

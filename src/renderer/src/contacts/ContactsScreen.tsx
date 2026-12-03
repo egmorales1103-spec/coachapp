@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import type { Contact } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -9,6 +9,7 @@ import { Tag } from '../components/Tag';
 import { TextField } from '../components/TextField';
 import styles from './ContactsScreen.module.css';
 import {
+  type ContactField,
   type ContactFormFeedback,
   type ContactFormValues,
   contactCountLabel,
@@ -18,6 +19,7 @@ import {
   EMPTY_LIST_TITLE,
   failureMessage,
   feedbackFromErrors,
+  fieldToFocusAfterSave,
   formatPhone,
   initialOf,
   LIST_ERROR_TITLE,
@@ -40,6 +42,13 @@ export function ContactsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const isSavingRef = useRef(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const originSelectRef = useRef<HTMLSelectElement>(null);
+  const fieldRefs: Record<ContactField, RefObject<HTMLInputElement | HTMLSelectElement | null>> = {
+    name: nameInputRef,
+    phone: phoneInputRef,
+    origin: originSelectRef,
+  };
 
   const loadContacts = useCallback(async () => {
     try {
@@ -73,21 +82,23 @@ export function ContactsScreen() {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
     setIsSaving(true);
-    setFeedback(NO_FEEDBACK);
+    let nextFeedback = NO_FEEDBACK;
+    setFeedback(nextFeedback);
     try {
       const result = await window.api.createContact(contactDraftFrom(form, confirmDuplicate));
       if (result.ok) {
         setForm(EMPTY_CONTACT_FORM);
         await loadContacts();
       } else {
-        setFeedback(feedbackFromErrors(result.errors, SAVE_UNEXPECTED_MESSAGE));
+        nextFeedback = feedbackFromErrors(result.errors, SAVE_UNEXPECTED_MESSAGE);
       }
     } catch {
-      setFeedback({ ...NO_FEEDBACK, formError: SAVE_UNEXPECTED_MESSAGE });
+      nextFeedback = { ...NO_FEEDBACK, formError: SAVE_UNEXPECTED_MESSAGE };
     } finally {
+      setFeedback(nextFeedback);
       isSavingRef.current = false;
       setIsSaving(false);
-      nameInputRef.current?.focus();
+      fieldRefs[fieldToFocusAfterSave(nextFeedback)].current?.focus();
     }
   }
 
@@ -128,6 +139,7 @@ export function ContactsScreen() {
           onChange={(event) => updateField('name', event.target.value)}
         />
         <TextField
+          ref={phoneInputRef}
           label="Teléfono"
           placeholder="Ej.: 8834 1201"
           autoComplete="off"
@@ -138,6 +150,7 @@ export function ContactsScreen() {
           onChange={(event) => updateField('phone', event.target.value)}
         />
         <SelectField
+          ref={originSelectRef}
           label="Origen"
           options={ORIGIN_OPTIONS}
           error={feedback.fieldErrors.origin}

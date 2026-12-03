@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type ContactFormFeedback,
   contactCountLabel,
   contactDraftFrom,
   EMPTY_CONTACT_FORM,
   failureMessage,
   feedbackFromErrors,
   fieldOfErrorCode,
+  fieldToFocusAfterSave,
   formatPhone,
   initialOf,
   NAME_HINT,
+  NO_FEEDBACK,
   NO_ORIGIN_LABEL,
   ORIGIN_OPTIONS,
   originFromOptionValue,
@@ -257,5 +260,29 @@ describe('feedbackFromErrors', () => {
 
   it('usa el respaldo si el canal falló sin errores', () => {
     expect(feedbackFromErrors([], 'respaldo').formError).toBe('respaldo');
+  });
+});
+
+describe('fieldToFocusAfterSave', () => {
+  it('vuelve al nombre si se guardó bien', () => {
+    expect(fieldToFocusAfterSave(NO_FEEDBACK)).toBe('name');
+  });
+
+  it('vuelve al nombre con un error general o con el aviso de duplicado', () => {
+    expect(fieldToFocusAfterSave({ ...NO_FEEDBACK, formError: 'Falló' })).toBe('name');
+    expect(fieldToFocusAfterSave(feedbackFromErrors(errorsOf(duplicatePhone(4)), 'r'))).toBe(
+      'name',
+    );
+  });
+
+  it('va al primer campo con error, en el orden nombre, teléfono, origen', () => {
+    const withErrors = (fieldErrors: ContactFormFeedback['fieldErrors']) => ({
+      ...NO_FEEDBACK,
+      fieldErrors,
+    });
+    expect(fieldToFocusAfterSave(withErrors({ phone: 'x' }))).toBe('phone');
+    expect(fieldToFocusAfterSave(withErrors({ origin: 'x' }))).toBe('origin');
+    expect(fieldToFocusAfterSave(withErrors({ origin: 'x', phone: 'x' }))).toBe('phone');
+    expect(fieldToFocusAfterSave(withErrors({ origin: 'x', name: 'x' }))).toBe('name');
   });
 });
