@@ -56,33 +56,33 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 
 ### Entrega 0
 
-- [ ] T-02 Revisar, poder explicar e integrar el PR 1 (paso cero) · S · depende de: aprobación del plan · verificador: no
-- [ ] T-03 Integrar por PR este plan, el Manual v1.1 y la plantilla del plan, y corregir las citas al v1.0 · S · depende de: T-02 · verificador: no
+- [x] T-02 Revisar, poder explicar e integrar el PR 1 (paso cero) · S · depende de: aprobación del plan · verificador: no
+- [x] T-03 Integrar por PR este plan, el Manual v1.1 y la plantilla del plan, y corregir las citas al v1.0 · S · depende de: T-02 · verificador: no
 - [ ] T-04 Crear el tablero (Por definir, Lista, En curso con límite 2, En revisión con límite 3, Integrada y Entregada) y cargar las Entregas 0 y 1 · S · depende de: aprobación del plan · verificador: no
-- [ ] T-05 Aplicar migraciones versionadas al abrir; frenar con un mensaje claro si una falla o la base es de una versión más nueva · M · depende de: T-02 · verificador: sí
-- [ ] T-06 Copiar la base con `VACUUM INTO` antes de migrar una base existente y probar la vuelta atrás · S · depende de: T-05 · verificador: sí
-- [ ] T-07 Migración 1: contacto mínimo (nombre y etapa lead), con la regla «sin nombre no se guarda» · S · depende de: T-06 · verificador: sí
-- [ ] T-08 Canales para crear y listar contactos, con validación en el proceso principal y errores claros · S · depende de: T-07 · verificador: sí
-- [ ] T-09 Pantalla mínima para crear y listar contactos · S · depende de: T-08 · verificador: no
+- [x] T-05 Aplicar migraciones versionadas al abrir; frenar con un mensaje claro si una falla o la base es de una versión más nueva · M · depende de: T-02 · verificador: sí
+- [x] T-06 Copiar la base con `VACUUM INTO` antes de migrar una base existente y probar la vuelta atrás · S · depende de: T-05 · verificador: sí
+- [x] T-07 Migración 1: contacto mínimo (nombre y etapa lead), con la regla «sin nombre no se guarda» · S · depende de: T-06 · verificador: sí
+- [x] T-08 Canales para crear y listar contactos, con validación en el proceso principal y errores claros · S · depende de: T-07 · verificador: sí
+- [x] T-09 Pantalla mínima para crear y listar contactos · S · depende de: T-08 · verificador: no
 
 ### Entrega 1
 
-- [ ] T-10 Migración 2: datos del contacto, historial de etapas y seguimientos · S · depende de: T-09, D22, D23 · verificador: sí
-- [ ] T-11 Reglas y canales de contacto: crear, editar, normalizar el teléfono y avisar si ya existe · M · depende de: T-10, D22 · verificador: sí
-- [ ] T-55 Definir la estética con guía: referencias y skills de diseño que elige el PM; paleta, tipografía, espaciado y componentes base, en `docs/diseno.md`, con una maqueta de la pantalla de contactos. Fuentes e íconos gratis y guardados dentro de la app, porque funciona sin internet · M · depende de: — · verificador: no
-- [ ] T-56 Aplicar la base visual: colores y tipografía como variables, y componentes base (botón, campo, tabla, aviso y estado vacío) usados en la pantalla de T-09. Si hace falta una librería, se justifica y se aprueba antes · M · depende de: T-09, T-55 · verificador: no
-- [ ] T-12 Pantallas de contactos: lista, detalle, alta, edición y búsqueda por nombre o teléfono, en tres PR (T-12a, T-12b y T-12c) · M · depende de: T-11, T-56 · verificador: no
-- [ ] T-13 Regla pura de etapas y canal para mover, con historial; sin membresía no se pasa a cliente · M · depende de: T-10, D21 · verificador: sí
-- [ ] T-14 Reglas y canal de seguimientos: registrar, fijar el próximo y detectar atrasados · S · depende de: T-10, D20, D23 · verificador: sí
+- [x] T-10 Migración 2: datos del contacto, historial de etapas y seguimientos · S · depende de: T-09, D22, D23 · verificador: sí
+- [x] T-11 Reglas y canales de contacto: crear, editar, normalizar el teléfono y avisar si ya existe · M · depende de: T-10, D22 · verificador: sí
+- [x] T-55 Definir la estética con guía: referencias y skills de diseño que elige el PM; paleta, tipografía, espaciado y componentes base, en `docs/diseno.md`, con una maqueta de la pantalla de contactos. Fuentes e íconos gratis y guardados dentro de la app, porque funciona sin internet · M · depende de: — · verificador: no
+- [x] T-56 Aplicar la base visual: colores y tipografía como variables, y componentes base (botón, campo, tabla, aviso y estado vacío) usados en la pantalla de T-09. Si hace falta una librería, se justifica y se aprueba antes · M · depende de: T-09, T-55 · verificador: no
+- [x] T-12 Pantallas de contactos: lista, detalle, alta, edición y búsqueda por nombre o teléfono, en tres PR (T-12a, T-12b y T-12c) · M · depende de: T-11, T-56 · verificador: no
+- [x] T-13 Regla pura de etapas y canal para mover, con historial; sin membresía no se pasa a cliente · M · depende de: T-10, D21 · verificador: sí
+- [x] T-14 Reglas y canal de seguimientos: registrar, fijar el próximo y detectar atrasados · S · depende de: T-10, D20, D23 · verificador: sí
 - [ ] T-15 Pantalla del pipeline: etapas, movimientos, seguimientos y reingreso; junto a la nota del seguimiento, advertir que no se escriban datos de salud (D18) · M · depende de: T-13, T-14 · verificador: no
-- [ ] T-16 Reglas puras de dinero y calendario: céntimos con moneda, fecha límite, día 31, periodos faltantes y estado del cobro · M · depende de: T-02, D20, D25, D26 · verificador: sí
+- [x] T-16 Reglas puras de dinero y calendario: céntimos con moneda, fecha límite, día 31, periodos faltantes y estado del cobro · M · depende de: T-02, D20, D25, D26 · verificador: sí
 - [ ] T-17 Migración 3: planes, membresías y cobros, con un solo cobro por membresía y periodo · M · depende de: T-10, T-16, D24, D25, D26 · verificador: sí
 - [ ] T-18 Reglas y canales de planes: crear, editar y lo que D24 defina para los planes en uso · S · depende de: T-17, D24 · verificador: sí
 - [ ] T-19 Convertir a cliente en una sola transacción: membresía, primer cobro y etapa; avisar si ya hay una igual · M · depende de: T-13, T-18, D25 · verificador: sí
 - [ ] T-20 Pantallas de planes y de conversión, con los cobros de la persona · M · depende de: T-12, T-19 · verificador: no
 - [ ] T-21 Cargar un conjunto ficticio repetible, solo en desarrollo: un lead en cada etapa y una membresía del día 31 · S · depende de: T-14, T-19 · verificador: sí
 - [ ] T-22 Prueba corta: abrir WhatsApp con un texto y ver qué se detecta sin internet y sin WhatsApp · S · depende de: T-02 · verificador: no
-- [ ] T-57 Fijar un `busy_timeout` corto al abrir la base, para que un archivo bloqueado por otro programa dé el mensaje de error enseguida en vez de congelar la app unos 5 s (hallazgo del verificador de T-14) · S · depende de: T-05 · verificador: sí
+- [x] T-57 Fijar un `busy_timeout` corto al abrir la base, para que un archivo bloqueado por otro programa dé el mensaje de error enseguida en vez de congelar la app unos 5 s (hallazgo del verificador de T-14) · S · depende de: T-05 · verificador: sí
 
 ### Entrega 2
 
@@ -206,3 +206,4 @@ Ninguna abierta. El respaldo queda después del dashboard, como en la ficha.
 | 2026-11-23 | Decisiones D20 a D31 aprobadas con las recomendaciones del plan y anotadas en la ficha; pasan de pendientes a aprobadas | Respuesta del PM | Gabriel Morales |
 | 2026-12-02 | T-12 incluye la búsqueda por nombre o teléfono (tercer PR, T-12c). La advertencia de datos de salud pasa de T-12 a T-15, junto a la nota del seguimiento, porque el contacto no tiene notas (T-10, decisión 3) | Decisiones de la ficha de T-12 | Gabriel Morales |
 | 2026-12-02 | Se agrega T-57 (`busy_timeout` corto al abrir la base) a la Entrega 1 | Hallazgo del verificador de T-14; queda fuera de T-14 | Gabriel Morales |
+| 2026-12-02 | Se marcan como integradas, en este archivo y en `plan_crm.json`, las tareas que ya están en `main`: T-02, T-03, T-05 a T-14, T-16, T-55, T-56 y T-57. Se agrega T-57 a `plan_crm.json` | El plan no reflejaba el estado real | Gabriel Morales |
