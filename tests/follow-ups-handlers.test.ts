@@ -650,7 +650,6 @@ describe('fallas reales de la base', () => {
     const db = open();
     const contactId = createContact(db);
     setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
-    db.pragma('busy_timeout = 0');
     const other = new Database(databasePath);
     opened.push(other);
     other.exec('BEGIN EXCLUSIVE');
@@ -658,5 +657,17 @@ describe('fallas reales de la base', () => {
     other.exec('ROLLBACK');
     expect(result).toEqual(SAVE_FAILED);
     expect(followUpRows(db)).toEqual([expect.objectContaining({ note: 'Llamar', done_on: null })]);
+  });
+
+  it('archivo bloqueado al fijar el siguiente seguimiento: mensaje claro y nada cambia', () => {
+    const db = open();
+    const contactId = createContact(db);
+    const other = new Database(databasePath);
+    opened.push(other);
+    other.exec('BEGIN EXCLUSIVE');
+    const result = setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
+    other.exec('ROLLBACK');
+    expect(result).toEqual(SAVE_FAILED);
+    expect(followUpRows(db)).toEqual([]);
   });
 });

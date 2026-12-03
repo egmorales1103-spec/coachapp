@@ -119,6 +119,26 @@ describe('contacts:create', () => {
     expect(countContacts(readOnly)).toBe(0);
   });
 
+  it('con el archivo bloqueado por otra conexión devuelve el mensaje de siempre y no inserta', () => {
+    const db = open();
+    const other = new Database(databasePath);
+    opened.push(other);
+    other.exec('BEGIN IMMEDIATE');
+    const result = createContactHandler(db, { name: 'Ana' }, today);
+    other.exec('ROLLBACK');
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        {
+          code: 'contact-save-failed',
+          message:
+            'No se pudo guardar el contacto. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+        },
+      ],
+    });
+    expect(countContacts(db)).toBe(0);
+  });
+
   it('si el reloj falla devuelve el error genérico y no inserta', () => {
     const db = open();
     const result = createContactHandler(db, { name: 'Ana' }, () => {
