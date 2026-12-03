@@ -47,7 +47,7 @@ No entra:
 ## Al arrancar
 
 El mismo valor rige en `openDatabase`, que corre antes de abrir la ventana:
-- **Lectura de la versión** (`planMigrations`) y **copia previa** (`VACUUM INTO`): solo leen. En WAL otra conexión no las bloquea; si el archivo todavía no está en WAL y otro programa tiene un bloqueo exclusivo, la copia falla al pasar el tiempo de espera y el coach ve el mensaje de `PremigrationCopyError` («…no se cambió nada… que el archivo no esté abierto en otro programa»). No queda ninguna copia `.bak`.
+- **Lectura de la versión** (`planMigrations`) y **copia previa** (`VACUUM INTO`): solo leen. En WAL otra conexión no las bloquea. Si el archivo todavía no está en WAL y otro programa tiene un bloqueo exclusivo, la que falla es la lectura de `user_version` en `planMigrations`, antes de la copia: al pasar el tiempo de espera da `SQLITE_BUSY` y el coach ve el mensaje de `describeStartupError` («No se pudo escribir en el archivo de datos. Revisá que no esté abierto en otro programa… El archivo no se modificó.»), no el de `PremigrationCopyError`. No cambia nada, no queda ninguna copia `.bak` y el mensaje no lleva la ruta.
 - **Migración**: necesita escribir. Si está bloqueada, la transacción se deshace, la base sigue en su versión y el coach ve el mensaje de archivo bloqueado de `describeStartupError`. Si la copia ya se había guardado, queda en la carpeta (comportamiento de T-06).
 - **Pasar a WAL** (solo la primera vez): necesita acceso exclusivo; si falla, las migraciones ya quedaron confirmadas y el siguiente arranque lo reintenta.
 - En los tres casos el resultado es el de hoy, pero sin esperar 5 s con la app sin ventana.
@@ -105,6 +105,7 @@ Aprobadas por Gabriel Morales el 2 dic 2026, tal como se recomendaron:
 3. **Dónde vive el valor: en `src/shared/app-config.ts`, como `DATABASE_BUSY_TIMEOUT_MS`.** Es donde CLAUDE.md dice que vive la configuración, y el nombre dice la unidad. Se acepta que ese archivo también lo importa la interfaz, aunque el valor solo lo usa el proceso principal.
 4. **Un solo valor, también al arrancar.** Al arrancar no hay ventana, así que 5 s no congelan nada, pero sí parecen «la app no abre». Un valor más largo solo en el arranque agrega una segunda configuración sin un caso real que la justifique.
 5. **Excepción aprobada a la regla de no borrar comentarios:** se borra solo el comentario «better-sqlite3 espera 5 s…» de `tests/db-migrate.test.ts` y `tests/db-premigration-copy.test.ts`, porque después de esta tarea diría algo falso. Además se quita el límite de 15 000 ms de esas dos pruebas y de `tests/migration-001-contacts.test.ts` y `tests/migration-002-contact-details.test.ts`, y los `busy_timeout = 0` forzados a mano en las pruebas de handlers. Queda explícito en los criterios de aceptación.
+6. **Se acepta el peor caso medido** (Gabriel, 2 dic 2026): con el archivo sin WAL, el arranque tarda unos 750 ms en rendirse, porque choca varias veces con el bloqueo y cada choque espera hasta 250 ms; en WAL, unos 350-400 ms. Los dos quedan por debajo de 1 s.
 
 ## Riesgos
 
