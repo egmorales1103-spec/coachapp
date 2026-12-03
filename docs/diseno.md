@@ -156,6 +156,11 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 - Con error: borde peligro, `aria-invalid="true"`, mensaje debajo con ícono `circle-alert` y `role="alert"`. Lo escrito no se borra.
 - Desactivado: texto desactivado y borde suave.
 
+**Selector**
+- Un `<select>` nativo, sin librería, con la misma estructura y los mismos estados que el campo de texto: etiqueta arriba siempre visible, ayuda o error debajo enlazados con `aria-describedby`, `aria-invalid="true"` con error y foco con el anillo del acento.
+- Para listas cortas y cerradas (el origen de un contacto). Si el valor es opcional, la primera opción lo dice («Sin origen»); nunca queda una opción vacía sin texto.
+- La flecha y la lista desplegada son las del sistema, que ya se manejan con el teclado y con lectores de pantalla.
+
 **Tabla**
 - Dentro de una tarjeta `superficie-1`. Encabezados de 13 px en `texto-3`, con `scope="col"`.
 - Filas separadas por `borde-suave`; al pasar el mouse, `superficie-2`.
