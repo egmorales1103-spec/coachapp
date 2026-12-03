@@ -1702,7 +1702,7 @@
       "workstream": "entrega_1",
       "jornada": null,
       "title": "T-15 Pantalla del pipeline",
-      "description": "Pantalla del pipeline: etapas, movimientos, seguimientos y reingreso; junto a la nota del seguimiento, advertir que no se escriban datos de salud (D18). Depende de: T-13, T-14. Sin fecha propia: se entrega con E1 Flujo principal (referencia 2026-12-13).",
+      "description": "Pantalla del pipeline: etapas, movimientos, seguimientos y reingreso, en cuatro PR (T-15a etapa, T-15b seguimientos del contacto, T-15c tablero, T-15d sección Seguimientos); junto a la nota del seguimiento, una advertencia sobre datos de salud (D18). Depende de: T-13, T-14. Sin fecha propia: se entrega con E1 Flujo principal (referencia 2026-12-13).",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -1730,7 +1730,9 @@
         "CD-T-13",
         "CD-T-14"
       ],
-      "blocks": [],
+      "blocks": [
+        "CD-T-58"
+      ],
       "blocked_by_decisions": [],
       "manual_section": "Ficha §3: Registrar y seguir un contacto",
       "deliverable": "PR integrado con el CI en verde, la salida real de las pruebas y apunte si hubo conceptos nuevos.",
@@ -2929,6 +2931,57 @@
       "blocks": [],
       "blocked_by_decisions": [],
       "manual_section": "Ficha §3: Ver el dashboard",
+      "deliverable": "PR integrado con el CI en verde, la salida real de las pruebas y apunte si hubo conceptos nuevos.",
+      "checklist": [
+        "Ficha de tarea con objetivo, criterios de aceptación y verificación antes de empezar",
+        "Pruebas y lint en verde, con la salida real en el PR",
+        "Tres casos probados: normal, dato inválido o faltante, y falla externa",
+        "Sin secretos ni datos reales en el diff",
+        "Gabriel explica el cambio antes del merge"
+      ],
+      "condition": null,
+      "fallback": null,
+      "optional": false,
+      "counts_toward_plan_hours": false
+    },
+    {
+      "external_id": "CD-T-58",
+      "plan_id": "T-58",
+      "group_id": null,
+      "project_ref": "MS-CD-2026-11",
+      "phase": "E2 Cobros, recordatorio y dashboard",
+      "workstream": "entrega_2",
+      "jornada": null,
+      "title": "T-58 Arrastrar tarjetas en el pipeline",
+      "description": "Mover de etapa arrastrando las tarjetas del pipeline, con la misma regla de T-13 (allowedNextStages) y una alternativa con teclado; pasar a perdido sigue pidiendo confirmar. Pedido de Gabriel al aprobar T-15. Depende de: T-15. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27).",
+      "type": "tarea",
+      "assignee": "gabriel",
+      "assignee_name": "Gabriel Morales",
+      "date": null,
+      "weekday": null,
+      "start_time": null,
+      "end_time": null,
+      "duration_min": null,
+      "estimated_hours": null,
+      "date_is_target": null,
+      "delivery": "2",
+      "delivery_reference_date": "2026-12-27",
+      "size": "S",
+      "independent_verifier": false,
+      "requires_prior_approval": false,
+      "priority": "media",
+      "status": "por_definir",
+      "tags": [
+        "coachdesk",
+        "entrega-2",
+        "tamano-s"
+      ],
+      "depends_on": [
+        "CD-T-15"
+      ],
+      "blocks": [],
+      "blocked_by_decisions": [],
+      "manual_section": null,
       "deliverable": "PR integrado con el CI en verde, la salida real de las pruebas y apunte si hubo conceptos nuevos.",
       "checklist": [
         "Ficha de tarea con objetivo, criterios de aceptación y verificación antes de empezar",
