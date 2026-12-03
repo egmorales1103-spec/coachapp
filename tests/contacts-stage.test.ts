@@ -356,7 +356,6 @@ describe('contacts:changeStage, servicio externo caído', () => {
     const other = new Database(databasePath);
     opened.push(other);
     other.exec('BEGIN IMMEDIATE');
-    db.pragma('busy_timeout = 0');
     const result = move(db, id, 'contactado');
     expect(result).toEqual({
       ok: false,

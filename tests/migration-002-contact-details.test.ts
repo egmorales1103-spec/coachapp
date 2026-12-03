@@ -365,7 +365,7 @@ describe('migración 2: fallas al migrar', () => {
       'Ana',
       'Luis',
     ]);
-  }, 15_000);
+  });
 
   it('una base en versión 2 abierta solo con la migración 1 se frena sin tocarla', () => {
     open().close();

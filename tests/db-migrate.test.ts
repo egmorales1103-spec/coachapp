@@ -207,8 +207,7 @@ describe('archivo con problemas', () => {
 
     locker.exec('ROLLBACK');
     expect(version(locker)).toBe(0);
-    // better-sqlite3 espera 5 s a que se libere el archivo antes de rendirse.
-  }, 15_000);
+  });
 
   it('con el archivo de solo lectura, falla claro y no cambia la versión', () => {
     const path = join(folder, 'lectura.db');

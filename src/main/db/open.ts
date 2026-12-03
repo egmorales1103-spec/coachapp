@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { DATABASE_BUSY_TIMEOUT_MS } from '../../shared/app-config';
 import { type Migration, MigrationError, planMigrations, runMigrations } from './migrate';
 import { MIGRATIONS } from './migrations';
 import { createPremigrationCopy } from './premigration-copy';
@@ -13,7 +14,7 @@ export function openDatabase(
   filePath: string,
   migrations: readonly Migration[] = MIGRATIONS,
 ): AppDatabase {
-  const db = new Database(filePath);
+  const db = new Database(filePath, { timeout: DATABASE_BUSY_TIMEOUT_MS });
   let copySaved = false;
   try {
     // SQLite no revisa las claves foráneas si no se le pide en cada conexión.

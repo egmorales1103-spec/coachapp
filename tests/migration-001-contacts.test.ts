@@ -227,5 +227,5 @@ describe('migración 1: fallas al abrir', () => {
     locker.exec('ROLLBACK');
     expect(version(locker)).toBe(0);
     expect(contactTables(locker)).toEqual([]);
-  }, 15_000);
+  });
 });

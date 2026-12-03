@@ -9,3 +9,5 @@ export const APP_NAME = 'CoachDesk';
  */
 export const APP_ID = 'com.mastersolutionlatam.coachapp';
 export const DATA_FOLDER = 'coachapp';
+
+export const DATABASE_BUSY_TIMEOUT_MS = 250;
