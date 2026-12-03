@@ -1,4 +1,4 @@
-import type { ContactFollowUps } from '../../shared/follow-up';
+import type { ContactFollowUps, PendingFollowUps } from '../../shared/follow-up';
 import { readOwnField } from '../../shared/own-field';
 import { fail, ok, type Result } from '../../shared/result';
 import type { ContactStage } from '../../shared/rules/contact';
@@ -14,6 +14,7 @@ import {
   findContactStage,
   findPendingFollowUp,
   listDoneFollowUps,
+  listPendingFollowUpsWithStage,
   markFollowUpDone,
   upsertPendingFollowUp,
 } from './repository';
@@ -134,6 +135,23 @@ export function listFollowUpsForContactHandler(
     const stage = findContactStage(db, contactId.value);
     if (stage === undefined) return contactNotFound();
     return ok(loadContactFollowUps(db, contactId.value, stage, todayDate.value));
+  } catch {
+    return loadFailed();
+  }
+}
+
+export function listPendingFollowUpsHandler(
+  db: AppDatabase,
+  today: () => string = localToday,
+): Result<PendingFollowUps> {
+  try {
+    const todayDate = readToday(today);
+    if (!todayDate.ok) return todayDate;
+    const items = listPendingFollowUpsWithStage(db).map(({ stage, ...followUp }) => ({
+      ...followUp,
+      overdue: isFollowUpOverdue(followUp, stage, todayDate.value),
+    }));
+    return ok({ today: todayDate.value, items });
   } catch {
     return loadFailed();
   }

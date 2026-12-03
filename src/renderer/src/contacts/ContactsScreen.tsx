@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Contact } from '../../../shared/contact';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
 import { Table } from '../components/Table';
 import { Tag } from '../components/Tag';
+import { NextFollowUp } from '../follow-ups/NextFollowUp';
+import {
+  FOLLOW_UPS_ERROR_TITLE,
+  NEXT_FOLLOW_UP_COLUMN_TITLE,
+  pendingByContact,
+} from '../follow-ups/next-follow-up-view';
+import { useContactsWithFollowUps } from '../follow-ups/use-contacts-with-follow-ups';
 import { ContactDetail } from './ContactDetail';
 import { ContactForm } from './ContactForm';
 import { ContactSearchField } from './ContactSearchField';
@@ -22,11 +28,9 @@ import {
   EMPTY_CONTACT_FORM,
   EMPTY_LIST_DESCRIPTION,
   EMPTY_LIST_TITLE,
-  failureMessage,
   formatPhone,
   initialOf,
   LIST_ERROR_TITLE,
-  LIST_UNEXPECTED_MESSAGE,
   stageLabel,
   stageTone,
 } from './contacts-view';
@@ -36,29 +40,12 @@ type ContactsView = { view: 'list' } | { view: 'detail'; id: number };
 export function ContactsScreen() {
   const [screen, setScreen] = useState<ContactsView>({ view: 'list' });
   const [lastOpenedId, setLastOpenedId] = useState<number | null>(null);
-  const [contacts, setContacts] = useState<Contact[] | null>(null);
-  const [listError, setListError] = useState<string | null>(null);
+  const { contactsLoad, followUpsLoad, reloadAll, reloadFollowUps } = useContactsWithFollowUps();
+  const contacts = contactsLoad.status === 'loaded' ? contactsLoad.contacts : null;
+  const listError = contactsLoad.status === 'failed' ? contactsLoad.message : null;
   const [searchQuery, setSearchQuery] = useState('');
   const lastOpenedButtonRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  const loadContacts = useCallback(async () => {
-    try {
-      const result = await window.api.listContacts();
-      if (result.ok) {
-        setContacts(result.value);
-        setListError(null);
-      } else {
-        setListError(failureMessage(result, LIST_UNEXPECTED_MESSAGE));
-      }
-    } catch {
-      setListError(LIST_UNEXPECTED_MESSAGE);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadContacts();
-  }, [loadContacts]);
 
   useEffect(() => {
     if (screen.view === 'list') lastOpenedButtonRef.current?.focus();
@@ -69,6 +56,11 @@ export function ContactsScreen() {
     [contacts, searchQuery],
   );
 
+  const followUpOfContact = useMemo(
+    () => pendingByContact(followUpsLoad.status === 'loaded' ? followUpsLoad.pending.items : []),
+    [followUpsLoad],
+  );
+
   function clearSearch() {
     setSearchQuery('');
     searchInputRef.current?.focus();
@@ -76,7 +68,7 @@ export function ContactsScreen() {
 
   async function handleCreated() {
     setSearchQuery('');
-    await loadContacts();
+    await reloadAll();
   }
 
   function openDetail(id: number) {
@@ -86,7 +78,7 @@ export function ContactsScreen() {
 
   function backToList() {
     setScreen({ view: 'list' });
-    void loadContacts();
+    void reloadAll();
   }
 
   if (screen.view === 'detail') {
@@ -129,7 +121,7 @@ export function ContactsScreen() {
           title={LIST_ERROR_TITLE}
           detail={listError}
           action={
-            <Button icon="refresh-cw" onClick={() => void loadContacts()}>
+            <Button icon="refresh-cw" onClick={() => void reloadAll()}>
               Reintentar
             </Button>
           }
@@ -150,8 +142,20 @@ export function ContactsScreen() {
           action={<Button onClick={clearSearch}>{CLEAR_SEARCH_LABEL}</Button>}
         />
       )}
+      {!listError && contacts && contacts.length > 0 && followUpsLoad.status === 'failed' && (
+        <Notice
+          tone="warning"
+          title={FOLLOW_UPS_ERROR_TITLE}
+          detail={followUpsLoad.message}
+          action={
+            <Button icon="refresh-cw" onClick={() => void reloadFollowUps()}>
+              Reintentar
+            </Button>
+          }
+        />
+      )}
       {!listError && visibleContacts && visibleContacts.length > 0 && (
-        <Table label="Contactos" headers={['Contacto', 'Etapa']}>
+        <Table label="Contactos" headers={['Contacto', 'Etapa', NEXT_FOLLOW_UP_COLUMN_TITLE]}>
           {visibleContacts.map((contact) => (
             <tr key={contact.id}>
               <td>
@@ -176,6 +180,12 @@ export function ContactsScreen() {
               </td>
               <td>
                 <Tag tone={stageTone(contact.stage)}>{stageLabel(contact.stage)}</Tag>
+              </td>
+              <td className={styles.followUp}>
+                <NextFollowUp
+                  load={followUpsLoad}
+                  followUp={followUpOfContact.get(contact.id) ?? null}
+                />
               </td>
             </tr>
           ))}

@@ -1,0 +1,94 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.count {
+  margin: var(--esp-1) 0 0;
+  color: var(--color-texto-2);
+}
+
+.board {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  overflow-x: auto;
+  padding-bottom: var(--esp-2);
+  scrollbar-color: var(--color-superficie-4) transparent;
+  scrollbar-width: thin;
+}
+
+.column {
+  display: flex;
+  flex: 1 0 200px;
+  flex-direction: column;
+  gap: var(--esp-3);
+  min-width: 200px;
+  padding: var(--esp-3);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.collapsed {
+  flex: 0 0 auto;
+  min-width: 140px;
+}
+
+.columnHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+
+.columnTitle {
+  font-size: var(--texto-s);
+}
+
+.columnCount {
+  font-size: var(--texto-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-2);
+}
+
+.cards[hidden] {
+  display: none;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  width: 100%;
+  padding: var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.card:hover {
+  background: var(--color-superficie-3);
+}
+
+.cardName {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  font-size: var(--texto-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-2);
+}

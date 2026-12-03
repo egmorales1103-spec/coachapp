@@ -1,5 +1,5 @@
 import type { Contact } from './contact';
-import type { ContactFollowUps } from './follow-up';
+import type { ContactFollowUps, PendingFollowUps } from './follow-up';
 import type { Result } from './result';
 
 /**
@@ -21,6 +21,7 @@ export const IPC = {
   followUpsSetNext: 'followUps:setNext',
   followUpsComplete: 'followUps:complete',
   followUpsListForContact: 'followUps:listForContact',
+  followUpsListPending: 'followUps:listPending',
 } as const;
 
 export interface ContactDraft {
@@ -48,4 +49,5 @@ export interface AppApi {
     next?: FollowUpDraft;
   }): Promise<Result<ContactFollowUps>>;
   listFollowUpsForContact(input: { contactId: unknown }): Promise<Result<ContactFollowUps>>;
+  listPendingFollowUps(): Promise<Result<PendingFollowUps>>;
 }

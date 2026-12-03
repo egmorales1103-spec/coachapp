@@ -15,6 +15,7 @@ import { describeStartupError } from './db/startup-error';
 import {
   completeFollowUpHandler,
   listFollowUpsForContactHandler,
+  listPendingFollowUpsHandler,
   setNextFollowUpHandler,
 } from './follow-ups/handlers';
 
@@ -75,6 +76,7 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.followUpsListForContact, (_event, input: unknown) =>
     listFollowUpsForContactHandler(db, input),
   );
+  ipcMain.handle(IPC.followUpsListPending, () => listPendingFollowUpsHandler(db));
 }
 
 // Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.
