@@ -9,19 +9,6 @@
   color: var(--color-texto-2);
 }
 
-.addForm {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--esp-3);
-  padding: var(--esp-4);
-  border-radius: var(--radio-l);
-  background: var(--color-superficie-1);
-}
-
-.addForm > button {
-  margin-top: calc(var(--texto-xs) * 1.5 + var(--esp-1));
-}
-
 .person {
   display: flex;
   align-items: center;
@@ -42,7 +29,17 @@
 
 .name {
   display: block;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-s);
+  background: none;
   font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.name:hover {
+  text-decoration: underline;
 }
 
 .phone {

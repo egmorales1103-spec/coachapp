@@ -1,0 +1,43 @@
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.actions {
+  display: flex;
+  gap: var(--esp-2);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.loading {
+  margin: 0;
+  color: var(--color-texto-2);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--esp-3) var(--esp-5);
+  margin: 0;
+  padding: var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.facts dt {
+  color: var(--color-texto-3);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.phone {
+  font-variant-numeric: tabular-nums;
+}
