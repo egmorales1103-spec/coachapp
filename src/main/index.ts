@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
 import { IPC, type SystemStatus } from '../shared/ipc';
 import {
+  changeContactStageHandler,
   createContactHandler,
   getContactHandler,
   listContactsHandler,
@@ -57,6 +58,9 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.contactsList, () => listContactsHandler(db));
   ipcMain.handle(IPC.contactsUpdate, (_event, input: unknown) => updateContactHandler(db, input));
   ipcMain.handle(IPC.contactsGet, (_event, input: unknown) => getContactHandler(db, input));
+  ipcMain.handle(IPC.contactsChangeStage, (_event, input: unknown) =>
+    changeContactStageHandler(db, input),
+  );
 }
 
 // Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.

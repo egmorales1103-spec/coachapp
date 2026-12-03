@@ -1,14 +1,17 @@
 import { type Contact, duplicatePhone } from '../../shared/contact';
 import { fail, ok, type Result } from '../../shared/result';
 import { validateContactInput } from '../../shared/rules/contact';
+import { canChangeStage, isContactStage } from '../../shared/rules/stage';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
 import {
   findContactById,
   findFirstOtherContactWithPhone,
   insertContact,
+  insertStageChange,
   listContacts,
   updateContactDetails,
+  updateContactStage,
 } from './repository';
 
 const saveFailed = () =>
@@ -99,5 +102,38 @@ export function listContactsHandler(db: AppDatabase): Result<Contact[]> {
     return ok(listContacts(db));
   } catch {
     return fail('contact-list-failed', 'No se pudieron cargar los contactos. Intentá de nuevo.');
+  }
+}
+
+export function changeContactStageHandler(
+  db: AppDatabase,
+  input: unknown,
+  today: () => string = localToday,
+): Result<Contact> {
+  try {
+    const id = validateContactId(input);
+    if (!id.ok) return id;
+    const stage = readField(input, 'stage');
+    if (!isContactStage(stage)) {
+      return fail('stage-invalid', 'La etapa elegida no existe.');
+    }
+    const changedOn = today();
+    return db
+      .transaction((): Result<Contact> => {
+        const current = findContactById(db, id.value);
+        if (current === undefined) return contactNotFound();
+        const allowed = canChangeStage(current.stage, stage, 'manual');
+        if (!allowed.ok) return allowed;
+        const updated = updateContactStage(db, id.value, stage);
+        if (updated === undefined) return contactNotFound();
+        insertStageChange(db, id.value, current.stage, stage, changedOn);
+        return ok(updated);
+      })
+      .immediate();
+  } catch {
+    return fail(
+      'stage-change-failed',
+      'No se pudo cambiar la etapa. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+    );
   }
 }

@@ -1,4 +1,4 @@
-import type { Contact } from '../../shared/contact';
+import type { Contact, ContactStage } from '../../shared/contact';
 import type { ContactInput } from '../../shared/rules/contact';
 import type { AppDatabase } from '../db/open';
 
@@ -60,4 +60,28 @@ export function listContacts(db: AppDatabase): Contact[] {
   return contacts.sort(
     (first, second) => nameCollator.compare(first.name, second.name) || first.id - second.id,
   );
+}
+
+export function updateContactStage(
+  db: AppDatabase,
+  id: number,
+  stage: ContactStage,
+): Contact | undefined {
+  return db
+    .prepare<[ContactStage, number], Contact>(
+      `UPDATE contacts SET stage = ? WHERE id = ? RETURNING ${CONTACT_COLUMNS}`,
+    )
+    .get(stage, id);
+}
+
+export function insertStageChange(
+  db: AppDatabase,
+  contactId: number,
+  fromStage: ContactStage,
+  toStage: ContactStage,
+  changedOn: string,
+): void {
+  db.prepare<[number, ContactStage, ContactStage, string]>(
+    'INSERT INTO contact_stage_changes (contact_id, from_stage, to_stage, changed_on) VALUES (?, ?, ?, ?)',
+  ).run(contactId, fromStage, toStage, changedOn);
 }

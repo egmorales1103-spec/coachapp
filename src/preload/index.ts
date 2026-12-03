@@ -8,6 +8,7 @@ const api: AppApi = {
   updateContact: (input) => ipcRenderer.invoke(IPC.contactsUpdate, input),
   getContact: (input) => ipcRenderer.invoke(IPC.contactsGet, input),
   listContacts: () => ipcRenderer.invoke(IPC.contactsList),
+  changeContactStage: (input) => ipcRenderer.invoke(IPC.contactsChangeStage, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);

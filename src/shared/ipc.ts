@@ -16,6 +16,7 @@ export const IPC = {
   contactsList: 'contacts:list',
   contactsUpdate: 'contacts:update',
   contactsGet: 'contacts:get',
+  contactsChangeStage: 'contacts:changeStage',
 } as const;
 
 export interface ContactDraft {
@@ -31,4 +32,5 @@ export interface AppApi {
   updateContact(input: ContactDraft & { id: unknown }): Promise<Result<Contact>>;
   getContact(input: { id: unknown }): Promise<Result<Contact>>;
   listContacts(): Promise<Result<Contact[]>>;
+  changeContactStage(input: { id: unknown; stage: unknown }): Promise<Result<Contact>>;
 }
