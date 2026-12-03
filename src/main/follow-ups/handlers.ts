@@ -5,6 +5,7 @@ import { type IsoDate, parseIsoDate } from '../../shared/rules/date';
 import {
   type FollowUpInput,
   isFollowUpOverdue,
+  readOwnField,
   validateFollowUpInput,
 } from '../../shared/rules/follow-up';
 import { localToday } from '../clock';
@@ -31,11 +32,8 @@ const contactNotFound = () => fail('contact-not-found', 'No se encontró el cont
 const noPendingFollowUp = () =>
   fail('follow-up-no-pending', 'Este contacto no tiene un seguimiento pendiente para completar.');
 
-const readField = (input: unknown, field: string): unknown =>
-  typeof input === 'object' && input !== null ? Reflect.get(input, field) : undefined;
-
 function validateContactId(input: unknown): Result<number> {
-  const id = readField(input, 'contactId');
+  const id = readOwnField(input, 'contactId');
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
     return fail('contact-id-invalid', 'El identificador del contacto no es válido.');
   }
@@ -43,7 +41,7 @@ function validateContactId(input: unknown): Result<number> {
 }
 
 function validateNextFollowUp(input: unknown): Result<FollowUpInput | null> {
-  const next = readField(input, 'next');
+  const next = readOwnField(input, 'next');
   return next === undefined || next === null ? ok(null) : validateFollowUpInput(next);
 }
 

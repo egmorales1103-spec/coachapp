@@ -1,5 +1,5 @@
 import { fail, ok, type Result } from '../result';
-import { type ContactStage, trimBorderBlanks } from './contact';
+import { CONTACT_STAGES, type ContactStage, trimBorderBlanks } from './contact';
 import { type IsoDate, isBefore, parseIsoDate } from './date';
 
 export const FOLLOW_UP_NOTE_MAX_LENGTH = 200;
@@ -61,15 +61,24 @@ export function validateFollowUpDueDate(input: unknown): Result<IsoDate | null> 
 const isPlainObject = (input: unknown): input is Record<string, unknown> =>
   typeof input === 'object' && input !== null && !Array.isArray(input);
 
+export const readOwnField = (input: unknown, field: string): unknown =>
+  typeof input === 'object' && input !== null && Object.hasOwn(input, field)
+    ? Reflect.get(input, field)
+    : undefined;
+
+const STAGES_THAT_CAN_BE_OVERDUE: readonly string[] = CONTACT_STAGES.filter(
+  (stage) => stage !== 'perdido',
+);
+
 export function validateFollowUpInput(input: unknown): Result<FollowUpInput> {
   if (!isPlainObject(input)) {
     return fail('follow-up-not-object', 'Los datos del seguimiento no tienen el formato esperado.');
   }
-  const dueOn = validateFollowUpDueDate(input.dueOn);
+  const dueOn = validateFollowUpDueDate(readOwnField(input, 'dueOn'));
   if (!dueOn.ok) {
     return dueOn;
   }
-  const note = validateFollowUpNote(input.note);
+  const note = validateFollowUpNote(readOwnField(input, 'note'));
   if (!note.ok) {
     return note;
   }
@@ -81,7 +90,11 @@ export function isFollowUpOverdue(
   stage: ContactStage,
   today: IsoDate,
 ): boolean {
-  if (followUp.due_on === null || followUp.done_on !== null || stage === 'perdido') {
+  if (
+    followUp.due_on === null ||
+    followUp.done_on !== null ||
+    !STAGES_THAT_CAN_BE_OVERDUE.includes(stage)
+  ) {
     return false;
   }
   return isBefore(followUp.due_on, today);
