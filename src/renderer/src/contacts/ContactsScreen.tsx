@@ -1,54 +1,35 @@
-import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Contact } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
-import { SelectField } from '../components/SelectField';
 import { Table } from '../components/Table';
 import { Tag } from '../components/Tag';
-import { TextField } from '../components/TextField';
+import { ContactDetail } from './ContactDetail';
+import { ContactForm } from './ContactForm';
 import styles from './ContactsScreen.module.css';
 import {
-  type ContactField,
-  type ContactFormFeedback,
-  type ContactFormValues,
   contactCountLabel,
-  contactDraftFrom,
   EMPTY_CONTACT_FORM,
   EMPTY_LIST_DESCRIPTION,
   EMPTY_LIST_TITLE,
   failureMessage,
-  feedbackFromErrors,
-  fieldToFocusAfterSave,
   formatPhone,
   initialOf,
   LIST_ERROR_TITLE,
   LIST_UNEXPECTED_MESSAGE,
-  NAME_HINT,
-  NO_FEEDBACK,
-  ORIGIN_OPTIONS,
-  originFromOptionValue,
-  PHONE_HINT,
-  SAVE_UNEXPECTED_MESSAGE,
   stageLabel,
   stageTone,
 } from './contacts-view';
 
+type ContactsView = { view: 'list' } | { view: 'detail'; id: number };
+
 export function ContactsScreen() {
+  const [screen, setScreen] = useState<ContactsView>({ view: 'list' });
+  const [lastOpenedId, setLastOpenedId] = useState<number | null>(null);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const [form, setForm] = useState<ContactFormValues>(EMPTY_CONTACT_FORM);
-  const [feedback, setFeedback] = useState<ContactFormFeedback>(NO_FEEDBACK);
-  const [isSaving, setIsSaving] = useState(false);
-  const isSavingRef = useRef(false);
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  const phoneInputRef = useRef<HTMLInputElement>(null);
-  const originSelectRef = useRef<HTMLSelectElement>(null);
-  const fieldRefs: Record<ContactField, RefObject<HTMLInputElement | HTMLSelectElement | null>> = {
-    name: nameInputRef,
-    phone: phoneInputRef,
-    origin: originSelectRef,
-  };
+  const lastOpenedButtonRef = useRef<HTMLButtonElement>(null);
 
   const loadContacts = useCallback(async () => {
     try {
@@ -68,43 +49,22 @@ export function ContactsScreen() {
     void loadContacts();
   }, [loadContacts]);
 
-  function updateField<Field extends keyof ContactFormValues>(
-    field: Field,
-    value: ContactFormValues[Field],
-  ) {
-    setForm((current) => ({ ...current, [field]: value }));
-    if (field === 'phone') {
-      setFeedback((current) => ({ ...current, duplicateWarning: null }));
-    }
+  useEffect(() => {
+    if (screen.view === 'list') lastOpenedButtonRef.current?.focus();
+  }, [screen]);
+
+  function openDetail(id: number) {
+    setLastOpenedId(id);
+    setScreen({ view: 'detail', id });
   }
 
-  async function saveContact(confirmDuplicate: boolean) {
-    if (isSavingRef.current) return;
-    isSavingRef.current = true;
-    setIsSaving(true);
-    let nextFeedback = NO_FEEDBACK;
-    setFeedback(nextFeedback);
-    try {
-      const result = await window.api.createContact(contactDraftFrom(form, confirmDuplicate));
-      if (result.ok) {
-        setForm(EMPTY_CONTACT_FORM);
-        await loadContacts();
-      } else {
-        nextFeedback = feedbackFromErrors(result.errors, SAVE_UNEXPECTED_MESSAGE);
-      }
-    } catch {
-      nextFeedback = { ...NO_FEEDBACK, formError: SAVE_UNEXPECTED_MESSAGE };
-    } finally {
-      setFeedback(nextFeedback);
-      isSavingRef.current = false;
-      setIsSaving(false);
-      fieldRefs[fieldToFocusAfterSave(nextFeedback)].current?.focus();
-    }
+  function backToList() {
+    setScreen({ view: 'list' });
+    void loadContacts();
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void saveContact(false);
+  if (screen.view === 'detail') {
+    return <ContactDetail key={screen.id} id={screen.id} onBack={backToList} />;
   }
 
   let countLabel = 'Cargando…';
@@ -118,55 +78,12 @@ export function ContactsScreen() {
         <p className={styles.count}>{countLabel}</p>
       </header>
 
-      {feedback.formError && <Notice tone="error" title={feedback.formError} />}
-      {feedback.duplicateWarning && (
-        <Notice
-          tone="warning"
-          title={feedback.duplicateWarning}
-          action={<Button onClick={() => void saveContact(true)}>Guardar igual</Button>}
-        />
-      )}
-
-      <form className={styles.addForm} onSubmit={handleSubmit} noValidate>
-        <TextField
-          ref={nameInputRef}
-          label="Nombre del contacto"
-          placeholder="Ej.: Ana Pérez"
-          autoComplete="off"
-          hint={NAME_HINT}
-          error={feedback.fieldErrors.name}
-          value={form.name}
-          onChange={(event) => updateField('name', event.target.value)}
-        />
-        <TextField
-          ref={phoneInputRef}
-          label="Teléfono"
-          placeholder="Ej.: 8834 1201"
-          autoComplete="off"
-          inputMode="tel"
-          hint={PHONE_HINT}
-          error={feedback.fieldErrors.phone}
-          value={form.phone}
-          onChange={(event) => updateField('phone', event.target.value)}
-        />
-        <SelectField
-          ref={originSelectRef}
-          label="Origen"
-          options={ORIGIN_OPTIONS}
-          error={feedback.fieldErrors.origin}
-          value={form.origin}
-          onChange={(event) => updateField('origin', originFromOptionValue(event.target.value))}
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          icon="plus"
-          isLoading={isSaving}
-          loadingLabel="Guardando…"
-        >
-          Guardar
-        </Button>
-      </form>
+      <ContactForm
+        initialValues={EMPTY_CONTACT_FORM}
+        submit={(draft) => window.api.createContact(draft)}
+        onSaved={loadContacts}
+        submitIcon="plus"
+      />
 
       {listError && (
         <Notice
@@ -197,7 +114,14 @@ export function ContactsScreen() {
                     {initialOf(contact.name)}
                   </span>
                   <div>
-                    <span className={styles.name}>{contact.name}</span>
+                    <button
+                      ref={contact.id === lastOpenedId ? lastOpenedButtonRef : undefined}
+                      type="button"
+                      className={styles.name}
+                      onClick={() => openDetail(contact.id)}
+                    >
+                      {contact.name}
+                    </button>
                     {contact.phone && (
                       <span className={styles.phone}>{formatPhone(contact.phone)}</span>
                     )}

@@ -3,11 +3,15 @@ import {
   type ContactFormFeedback,
   contactCountLabel,
   contactDraftFrom,
+  contactFormValuesFrom,
+  DETAIL_UNEXPECTED_MESSAGE,
+  detailLoadFailure,
   EMPTY_CONTACT_FORM,
   failureMessage,
   feedbackFromErrors,
   fieldOfErrorCode,
   fieldToFocusAfterSave,
+  formatCreatedOn,
   formatPhone,
   initialOf,
   NAME_HINT,
@@ -19,7 +23,7 @@ import {
   stageLabel,
   stageTone,
 } from '../src/renderer/src/contacts/contacts-view';
-import { DUPLICATE_PHONE_CODE, duplicatePhone } from '../src/shared/contact';
+import { type Contact, DUPLICATE_PHONE_CODE, duplicatePhone } from '../src/shared/contact';
 import { fail, ok, type Result } from '../src/shared/result';
 import {
   CONTACT_NAME_MAX_LENGTH,
@@ -284,5 +288,105 @@ describe('fieldToFocusAfterSave', () => {
     expect(fieldToFocusAfterSave(withErrors({ origin: 'x' }))).toBe('origin');
     expect(fieldToFocusAfterSave(withErrors({ origin: 'x', phone: 'x' }))).toBe('phone');
     expect(fieldToFocusAfterSave(withErrors({ origin: 'x', name: 'x' }))).toBe('name');
+  });
+});
+
+const storedContact = (overrides: Partial<Contact>): Contact => ({
+  id: 7,
+  name: 'Ana Pérez',
+  stage: 'negociando',
+  created_on: '2026-12-01',
+  phone: '+50688341201',
+  origin: 'instagram',
+  ...overrides,
+});
+
+describe('contactFormValuesFrom', () => {
+  it('precarga el teléfono local con el formato de la lista', () => {
+    expect(contactFormValuesFrom(storedContact({}))).toEqual({
+      name: 'Ana Pérez',
+      phone: '8834 1201',
+      origin: 'instagram',
+    });
+  });
+
+  it('precarga el internacional tal como se guardó', () => {
+    expect(contactFormValuesFrom(storedContact({ phone: '+13055550142' })).phone).toBe(
+      '+13055550142',
+    );
+  });
+
+  it('deja vacíos el teléfono y el origen que no hay', () => {
+    expect(contactFormValuesFrom(storedContact({ phone: null, origin: null }))).toEqual({
+      name: 'Ana Pérez',
+      phone: '',
+      origin: '',
+    });
+  });
+
+  it('al guardar sin cambios manda los tres campos y el canal recibe el mismo teléfono', () => {
+    for (const phone of ['+50688341201', '+13055550142', null]) {
+      const contact = storedContact({ phone, origin: phone === null ? null : 'referido' });
+      const draft = contactDraftFrom(contactFormValuesFrom(contact), false);
+      expect(Object.keys(draft).sort()).toEqual(['name', 'origin', 'phone']);
+      const validated = validateContactInput(draft);
+      expect(validated.ok && validated.value).toEqual({
+        name: contact.name,
+        phone: contact.phone,
+        origin: contact.origin,
+      });
+    }
+  });
+});
+
+describe('formatCreatedOn', () => {
+  it('usa el formato de la guía', () => {
+    expect(formatCreatedOn('2026-12-01')).toBe('1 dic 2026');
+    expect(formatCreatedOn('2028-02-29')).toBe('29 feb 2028');
+  });
+
+  it('muestra el mismo día en cualquier zona horaria', () => {
+    const before = process.env.TZ;
+    try {
+      for (const zone of ['America/Costa_Rica', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+        process.env.TZ = zone;
+        expect(formatCreatedOn('2026-12-01')).toBe('1 dic 2026');
+        expect(formatCreatedOn('2027-01-01')).toBe('1 ene 2027');
+      }
+    } finally {
+      process.env.TZ = before;
+    }
+  });
+
+  it('devuelve tal cual una fecha que no se puede leer', () => {
+    expect(formatCreatedOn('2026-13-01')).toBe('2026-13-01');
+    expect(formatCreatedOn('')).toBe('');
+  });
+});
+
+describe('detailLoadFailure', () => {
+  it('no ofrece reintentar si el contacto no existe o el identificador no sirve', () => {
+    expect(
+      detailLoadFailure([{ code: 'contact-not-found', message: 'No se encontró el contacto.' }]),
+    ).toEqual({
+      message: 'No se encontró el contacto.',
+      canRetry: false,
+    });
+    expect(detailLoadFailure([{ code: 'contact-id-invalid', message: 'Inválido' }]).canRetry).toBe(
+      false,
+    );
+  });
+
+  it('ofrece reintentar si la base falló al leer', () => {
+    expect(
+      detailLoadFailure([{ code: 'contact-load-failed', message: 'No se pudo cargar' }]),
+    ).toEqual({
+      message: 'No se pudo cargar',
+      canRetry: true,
+    });
+  });
+
+  it('usa el mensaje genérico si el canal falló sin errores', () => {
+    expect(detailLoadFailure([])).toEqual({ message: DETAIL_UNEXPECTED_MESSAGE, canRetry: true });
   });
 });
