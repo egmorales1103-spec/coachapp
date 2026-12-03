@@ -175,6 +175,7 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 **Estado vacío**
 - Tarjeta centrada: ícono de 26 px en un cuadro de 56 px, título de 20 px y una frase que dice qué hacer.
 - Contactos: «Todavía no hay contactos» / «Escribí un nombre arriba para empezar. Cada contacto nuevo entra como lead.»
+- Puede llevar un botón secundario debajo de la frase. Búsqueda sin resultados: «Ningún contacto coincide con la búsqueda» / «Probá con otra parte del nombre o del teléfono.», con «Limpiar búsqueda».
 
 **Etiqueta de estado y de etapa**: ver sección 3.
 
