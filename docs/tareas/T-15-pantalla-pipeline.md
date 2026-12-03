@@ -52,7 +52,7 @@ Entra en T-15b (seguimientos):
 - **Sin pendiente:** «Sin seguimiento pendiente» y un botón «Fijar seguimiento».
 - **Con pendiente:** fecha con el formato de la guía («5 dic 2026») o «Sin fecha», la palabra «atrasado» en color aviso si `overdue` es `true` (lo calcula el proceso principal; la pantalla no calcula «hoy»), la nota, y los botones «Cambiar» y «Marcar como hecho».
 - **Formulario de seguimiento** (fijar y cambiar): fecha opcional y nota obligatoria de una línea, de 1 a 200 caracteres, con `maxLength` 200. Fecha con `<input type="date">` nativo dentro de `TextField` (decisión 4). Al cambiar, se precarga con el pendiente. «Cancelar» descarta sin preguntar (como T-12, decisión 6).
-- **Advertencia de datos de salud (D18)**, siempre visible como ayuda del campo nota, informativa y sin prohibir (decisión 9): «Ojo: los datos de salud tienen protección especial por ley.» *Suposición: texto para revisar en el PR.* No se intenta detectar palabras de salud en la nota ni se bloquea nada (decisión 5).
+- **Advertencia de datos de salud (D18)**, siempre visible como párrafo propio debajo del campo nota (también cuando la nota tiene un error; decisión 13), informativa y sin prohibir (decisión 9): «Ojo: los datos de salud tienen protección especial por ley.» *Suposición: texto para revisar en el PR.* No se intenta detectar palabras de salud en la nota ni se bloquea nada (decisión 5).
 - **Marcar como hecho:** abre en el mismo lugar «¿Fijar el próximo?» con el formulario vacío y dos botones: «Hecho y fijar el próximo» (llama a `followUps:complete` con `next`) y «Hecho, sin próximo» (sin `next`). Una sola llamada en los dos casos, así lo hecho y lo nuevo van en la misma transacción (T-14).
 - **Seguimientos hechos:** debajo, una lista «Hechos» del más reciente al más viejo, con fecha de hecho y nota. Sin hechos, no se muestra la lista. *Suposición: se muestran todos; un contacto tiene pocos.*
 - Errores por campo: los códigos de fecha van debajo de la fecha y los de nota debajo de la nota; los demás en un `Notice` arriba del formulario. Lo escrito no se borra.
@@ -119,11 +119,12 @@ Caso normal
 - Fecha de ayer con el contacto `negociando`: dice «atrasado». Con el contacto `perdido`: no lo dice (D23).
 - «Hecho y fijar el próximo»: el anterior pasa a «Hechos» con la fecha de hoy y el nuevo queda pendiente. «Hecho, sin próximo»: queda «Sin seguimiento pendiente».
 - La advertencia de datos de salud se ve junto a la nota, en fijar, cambiar y completar.
-- Mover de etapa en T-15a a `perdido` con un pendiente atrasado: la palabra «atrasado» desaparece al recargar la sección. *Suposición: la sección se recarga después de cada cambio de etapa.*
+- Mover de etapa en T-15a a `perdido` con un pendiente atrasado: la palabra «atrasado» desaparece, porque la sección se recarga después de cada cambio de etapa. Si el formulario de seguimiento estaba abierto, lo escrito se pierde (decisión 16).
 
 Dato inválido o faltante
 - Nota vacía, solo espacios o de más de 200 caracteres: error debajo de la nota con el mensaje del canal; la fecha conserva lo escrito.
-- Nota pegada con saltos de línea: el canal la rechaza (T-14, decisión 5) y el error aparece debajo de la nota. *Suposición: no se limpian los saltos de línea antes de enviar; ver decisión 8.*
+- Nota pegada con saltos de línea: el campo de una línea los quita al pegar y se guarda lo que se ve (decisión 15). Si igual llegara un salto de línea al canal, el error aparece debajo de la nota.
+- Fecha a medio escribir (por ejemplo, sin año): no se llama al canal y aparece «Completá la fecha o dejala vacía.» debajo de la fecha; lo escrito se conserva (decisión 14).
 - Fecha pasada: se acepta y queda «atrasado» (T-14, decisión 1).
 - Doble clic en «Guardar», «Hecho y fijar el próximo» o «Hecho, sin próximo»: una sola llamada.
 - Marcar como hecho cuando otra ventana ya lo completó (`follow-up-no-pending`): mensaje del canal y la sección se recarga.
@@ -199,6 +200,14 @@ Servicio externo caído
 10. **Sección «Seguimientos» en el MVP** (Gabriel, 3 dic 2026): entra como T-15d, con el canal de T-15c, sin canal nuevo. Los grupos se arman con `today` del canal, no con la fecha de la pantalla.
 11. **Historial de etapas:** no se muestra en el MVP (Gabriel, 3 dic 2026).
 12. **Clave del tablero:** CDESK-32.
+
+Decisiones de la verificación de T-15b (Gabriel, 3 dic 2026):
+
+13. **Advertencia de salud fuera del campo:** `TextField` muestra la ayuda o el error, nunca los dos. La advertencia va como párrafo propio debajo de la nota, para que se vea siempre, sin cambiar `TextField`, que usan las pantallas de contactos.
+14. **Fecha incompleta:** si el campo de fecha tiene una fecha a medio escribir, no se guarda «Sin fecha» en silencio: se muestra un error debajo de la fecha.
+15. **Saltos de línea al pegar:** el campo de una línea los quita solo y el coach ve lo que se guarda; se acepta así. Reemplaza el criterio anterior («el canal la rechaza»), que nunca se iba a ver.
+16. **Formulario abierto al cambiar de etapa:** la sección se recarga y lo escrito se pierde; se acepta, porque son dos acciones separadas y el caso es raro.
+17. **Sin librería para probar componentes de React** por ahora: el doble envío, la promesa rechazada y la recarga se verificaron leyendo el código. Se reconsidera cuando haya más pantallas (sería una dependencia nueva, con aprobación).
 
 ## Riesgos
 

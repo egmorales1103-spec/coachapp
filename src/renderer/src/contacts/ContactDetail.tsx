@@ -15,6 +15,7 @@ import {
   NO_PHONE_LABEL,
   originLabel,
 } from './contacts-view';
+import { FollowUpSection } from './FollowUpSection';
 import { StageSection } from './StageSection';
 
 type DetailState =
@@ -121,6 +122,7 @@ export function ContactDetail({ id, onBack }: ContactDetailProps) {
       </dl>
 
       <StageSection contact={contact} onChanged={showSaved} onReload={() => void loadContact()} />
+      <FollowUpSection key={contact.stage} contactId={contact.id} />
 
       {isEditing ? (
         <ContactForm
