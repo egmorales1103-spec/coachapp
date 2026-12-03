@@ -1,6 +1,6 @@
 # Ficha de tarea — T-14: reglas y canal de seguimientos
 
-Estado: **borrador para aprobar** · CRM: CDESK-31 · Entrega 1 · Tamaño S (media sesión) · Verificador independiente: **sí** · Revisión humana: **sí** (regla de negocio)
+Estado: **aprobada (2 dic 2026)** · CRM: CDESK-31 · Entrega 1 · Tamaño S (media sesión) · Verificador independiente: **sí** · Revisión humana: **sí** (regla de negocio)
 
 ## Objetivo
 
@@ -65,11 +65,13 @@ Servicio externo caído
 - PR de menos de 400 líneas, rama `feat/seguimientos`.
 - Antes del merge, Gabriel le explica el cambio a Claude. Apunte si hay conceptos nuevos.
 
-## Decisiones de diseño a confirmar antes de programar
+## Decisiones de diseño
 
-1. **¿Se acepta fecha pasada al fijar un seguimiento?** Recomendado **sí** (el coach puede anotar tarde), y queda atrasado de inmediato. *Suposición.*
-2. **Reemplazar el pendiente:** recomendado que `setNext` lo actualice (no lo marque hecho), porque el coach solo cambió de idea.
-3. **¿Un `ex_cliente` con seguimiento vencido cuenta como atrasado?** D23 solo excluye a los perdidos. Recomendado **sí** cuenta. *Suposición.*
+Aprobadas por Gabriel Morales el 2 dic 2026:
+
+1. **Fecha pasada al fijar un seguimiento:** se acepta (el coach puede anotar tarde) y queda atrasado de inmediato.
+2. **Reemplazar el pendiente:** `setNext` actualiza el pendiente existente (fecha y nota); no lo marca como hecho, porque el coach solo cambió de idea.
+3. **`ex_cliente` con seguimiento vencido:** sí cuenta como atrasado. Solo `perdido` se excluye (D23).
 
 ## Riesgos
 
