@@ -92,7 +92,7 @@ La tabla se consulta solo con propiedades propias (`Object.hasOwn`): una propied
 
 ## Acuerdos de cierre (2 dic 2026)
 
-- El PR queda en unas 603 líneas, de las cuales unas 125 son código y el resto pruebas (tabla 6 × 6 × motivos y casos de cada criterio). Gabriel acepta el tamaño así, sin dividir.
+- El PR queda en unas 750 líneas, de las cuales unas 133 son código y el resto pruebas (tabla 6 × 6 × motivos y casos de cada criterio). Gabriel acepta el tamaño así, sin dividir.
 - El registro de errores de la base (guardar la causa técnica de `stage-change-failed` sin datos personales) queda para T-47.
 
 ## Riesgos
