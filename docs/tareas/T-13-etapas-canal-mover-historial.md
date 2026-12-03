@@ -1,6 +1,6 @@
 # Ficha de tarea — T-13: regla pura de etapas y canal para mover, con historial
 
-Estado: **borrador para aprobar** · CRM: CDESK-30 · Entrega 1 · Tamaño M (una sesión) · Verificador independiente: **sí** · Revisión humana: **sí** (regla de negocio)
+Estado: **aprobada (2 dic 2026)** · CRM: CDESK-30 · Entrega 1 · Tamaño M (una sesión) · Verificador independiente: **sí** · Revisión humana: **sí** (regla de negocio)
 
 ## Objetivo
 
@@ -16,7 +16,7 @@ Una regla pura que diga **qué cambios de etapa se permiten** (D21, D10, D8) y u
 
 ## Punto de entrada
 
-- Regla pura nueva en `src/shared/rules/stage.ts`, exportada desde `src/shared/rules/index.ts`: `canChangeStage(from, to): Result<void>` y la lista de destinos permitidos desde cada etapa (para que la pantalla no muestre botones imposibles).
+- Regla pura nueva en `src/shared/rules/stage.ts`, exportada desde `src/shared/rules/index.ts`: `canChangeStage(from, to, reason): Result<void>` y la lista de destinos permitidos desde cada etapa (para que la pantalla no muestre botones imposibles).
 - Canal `contacts:changeStage` en `src/main/contacts/handlers.ts`.
 - Pruebas: `tests/rules-stage.test.ts` (tabla completa 6 × 6) y `tests/contacts-stage.test.ts`.
 
@@ -69,11 +69,31 @@ Servicio externo caído
 - PR de menos de 400 líneas, rama `feat/etapas-contacto`.
 - Antes del merge, Gabriel le explica el cambio a Claude. Apunte si hay conceptos nuevos (máquina de estados, transacción con dos escrituras).
 
-## Decisiones de diseño a confirmar antes de programar
+## Decisiones de diseño
 
-1. **¿Desde dónde se pasa a `perdido`?** Recomendado desde `lead`, `contactado` y `negociando`. ¿Y un `cliente` o `ex_cliente` a `perdido`? Recomendado **no**. *Suposición: no está escrito en D21.* **Decide Gabriel.**
-2. **Cómo T-19 y T-29 usan la regla:** recomendado que `canChangeStage` reciba un motivo (`'manual' | 'conversion' | 'membership-closed'`), y que solo `conversion` permita `→ cliente` y solo `membership-closed` permita `cliente → ex_cliente`.
-3. **Seguimiento pendiente al pasar a perdido:** D23 dice que los perdidos no cuentan como atrasados, así que no hace falta cerrarlo. Recomendado dejarlo como está. *Suposición.*
+Aprobadas por Gabriel el 2 dic 2026:
+
+1. **A `perdido` solo desde `lead`, `contactado` y `negociando`.** `cliente` y `ex_cliente` nunca pasan a `perdido`; el canal lo rechaza con `stage-client-cannot-be-lost` («Un cliente o ex cliente no pasa a perdido.»).
+2. **`canChangeStage(from, to, reason)` recibe un motivo `'manual' | 'conversion' | 'membership-closed'`.** Cada motivo habilita **solo** su transición: `conversion` permite únicamente `→ cliente` (desde `lead`, `contactado` o `negociando`), `membership-closed` permite únicamente `cliente → ex_cliente`, y `manual` permite el resto de la tabla. Ningún motivo habilita las transiciones de otro (confirmado por Gabriel el 2 dic 2026). El canal `contacts:changeStage` usa siempre `manual`. Hay una única tabla de transiciones exportada (`STAGE_TRANSITIONS`), de la que también sale la lista de destinos permitidos (`allowedNextStages`).
+3. **Al pasar a `perdido` el seguimiento pendiente queda como está** (D23: los perdidos no cuentan como atrasados).
+
+Tabla resultante (fila = desde, columna = hacia; M = manual, C = conversión, E = cierre de membresía, — = rechazado):
+
+| desde \ hacia | lead | contactado | negociando | cliente | ex_cliente | perdido |
+|---|---|---|---|---|---|---|
+| lead | — | M | M | C | — | M |
+| contactado | M | — | M | C | — | M |
+| negociando | M | M | — | C | — | M |
+| cliente | — | — | — | — | E | — |
+| ex_cliente | — | M | M | — | — | — |
+| perdido | — | M | M | — | — | — |
+
+La tabla se consulta solo con propiedades propias (`Object.hasOwn`): una propiedad agregada a `Object.prototype` no habilita transiciones.
+
+## Acuerdos de cierre (2 dic 2026)
+
+- El PR queda en unas 750 líneas, de las cuales unas 133 son código y el resto pruebas (tabla 6 × 6 × motivos y casos de cada criterio). Gabriel acepta el tamaño así, sin dividir.
+- El registro de errores de la base (guardar la causa técnica de `stage-change-failed` sin datos personales) queda para T-47.
 
 ## Riesgos
 

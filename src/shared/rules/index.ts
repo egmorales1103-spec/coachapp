@@ -6,3 +6,4 @@ export * from './contact';
 export * from './date';
 export * from './membership';
 export * from './money';
+export * from './stage';
