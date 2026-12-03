@@ -218,6 +218,14 @@ Decisiones de T-15c (Gabriel, 3 dic 2026):
 22. **El canal no devuelve la etapa:** la pantalla la toma de `contacts:list`, para no tener dos fuentes. No recibe entrada, como `contacts:list`; que el renderer no le pase nada se comprueba en los tipos y leyendo `src/main/index.ts`.
 23. **Foco y navegación:** al volver del detalle, el foco va a la tarjeta del contacto o, si cambió a una columna plegada o no está, al título del tablero. Pulsar una sección de la barra lateral con un detalle abierto vuelve al tablero o a la lista. Una respuesta vieja nunca pisa a una nueva.
 
+Decisiones de T-15d (Gabriel, 3 dic 2026):
+
+24. **Regla de grupos de «Seguimientos»**, en este orden: etapa `perdido` (de `contacts:list`) → «Perdidos»; `overdue` del canal → «Atrasados»; sin fecha → «Sin fecha»; fecha igual a `today` del canal → «Hoy»; el resto → «Próximos». Dentro de cada grupo, por fecha ascendente.
+25. **Caso raro aceptado:** si las dos lecturas no coinciden (por ejemplo, un perdido reingresado entre una y otra), un pendiente con fecha pasada puede aparecer primero en «Próximos» sin «atrasado» hasta la siguiente recarga. Evitarlo obligaría a calcular «atrasado» en la pantalla.
+26. **Si fallan los dos canales**, el aviso muestra el mensaje de `contacts:list`.
+27. **Filas alineadas** con columnas de ancho fijo, como la tabla de contactos, y «atrasado» en la misma línea que la fecha.
+28. **Tamaño de T-15d:** unas 650 líneas, de las cuales unas 265 son pruebas; se acepta.
+
 ## Riesgos
 
 - **Botones que no coinciden con la regla:** si la pantalla arma su propia lista, el coach ve un botón que el canal rechaza. Se mitiga con `allowedNextStages` y la prueba de las seis etapas.

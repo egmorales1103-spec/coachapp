@@ -1,0 +1,85 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.count {
+  margin: var(--esp-1) 0 0;
+  color: var(--color-texto-2);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.groupHeader {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+}
+
+.groupTitle {
+  font-size: var(--texto-s);
+}
+
+.groupCount {
+  font-size: var(--texto-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-2);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(112px, 1fr) 104px 152px minmax(0, 2fr);
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+  padding: var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-1);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--color-superficie-2);
+}
+
+.name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.stage {
+  display: flex;
+}
+
+.due {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.overdue {
+  color: var(--color-aviso);
+}
+
+.note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-texto-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

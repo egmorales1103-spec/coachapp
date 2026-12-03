@@ -1,8 +1,8 @@
 import type { PendingFollowUp } from '../../../shared/follow-up';
 import { OVERDUE_LABEL } from '../contacts/follow-up-view';
+import type { FollowUpsLoad } from './load-states';
 import styles from './NextFollowUp.module.css';
 import { FOLLOW_UP_NOT_LOADED_LABEL, nextFollowUpLabel } from './next-follow-up-view';
-import type { FollowUpsLoad } from './use-contacts-with-follow-ups';
 
 type NextFollowUpProps = {
   load: FollowUpsLoad;

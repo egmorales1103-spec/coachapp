@@ -5,13 +5,15 @@ import type { IconName } from './assets/icons/lucide-icons';
 import { Icon } from './components/Icon';
 import { Tag } from './components/Tag';
 import { ContactsScreen } from './contacts/ContactsScreen';
+import { FollowUpsScreen } from './follow-ups/FollowUpsScreen';
 import { PipelineScreen } from './pipeline/PipelineScreen';
 
-type Section = 'contacts' | 'pipeline';
+type Section = 'contacts' | 'pipeline' | 'followUps';
 
 const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
   { id: 'contacts', label: 'Contactos', icon: 'users' },
   { id: 'pipeline', label: 'Pipeline', icon: 'kanban' },
+  { id: 'followUps', label: 'Seguimientos', icon: 'calendar-check' },
 ];
 
 export function App() {
@@ -57,6 +59,9 @@ export function App() {
         {section === 'contacts' && <ContactsScreen key={navigationCount} />}
         {section === 'pipeline' && (
           <PipelineScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
+        )}
+        {section === 'followUps' && (
+          <FollowUpsScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
         )}
       </main>
     </div>
