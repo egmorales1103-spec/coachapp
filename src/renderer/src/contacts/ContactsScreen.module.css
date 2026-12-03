@@ -41,5 +41,12 @@
 }
 
 .name {
+  display: block;
   font-weight: 500;
+}
+
+.phone {
+  font-size: var(--texto-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-3);
 }
