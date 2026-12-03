@@ -170,3 +170,49 @@ describe('isFollowUpOverdue sin reloj ni zona horaria', () => {
     }
   });
 });
+
+describe('validateFollowUpInput: casos raros', () => {
+  it.each([
+    ['salto de línea', 'línea 1\nlínea 2'],
+    ['salto de línea de Windows', 'línea 1\r\nlínea 2'],
+  ])('rechaza una nota con %s: la nota es de una sola línea', (_label, note) => {
+    expect(errorCodeOf({ note })).toBe('follow-up-note-invalid-characters');
+  });
+
+  it('no lee la nota ni la fecha heredadas por prototipo', () => {
+    expect(errorCodeOf(Object.create({ dueOn: '2027-03-15', note: 'Heredada' }))).toBe(
+      'follow-up-note-not-text',
+    );
+  });
+
+  it.each([
+    '2026-02-29',
+    '2026-13-01',
+    '2026-00-10',
+    '2026-04-31',
+    ' 2026-03-01',
+    '2026-03-01 ',
+    '2026-03-01T00:00:00Z',
+    '  ',
+    new Date(2026, 2, 1),
+    '１９９９-01-01',
+  ])('rechaza la fecha %j', (dueOn) => {
+    expect(errorCodeOf({ dueOn, note: 'Llamar' })).toBe('follow-up-date-invalid');
+  });
+
+  it.each(['2028-02-29', '2026-12-31', '2027-01-01'])('acepta la fecha %s', (dueOn) => {
+    expect(validateFollowUpInput({ dueOn, note: 'Llamar' })).toEqual({
+      ok: true,
+      value: { dueOn, note: 'Llamar' },
+    });
+  });
+});
+
+describe('isFollowUpOverdue: etapa desconocida', () => {
+  it.each(['Perdido', 'cliente ', '', 'archivado'])(
+    'la etapa %j no cuenta como atrasado',
+    (stage) => {
+      expect(isFollowUpOverdue(pending(YESTERDAY), stage as ContactStage, TODAY)).toBe(false);
+    },
+  );
+});

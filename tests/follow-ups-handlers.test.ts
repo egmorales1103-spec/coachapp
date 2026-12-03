@@ -467,3 +467,196 @@ describe('followUps:listForContact', () => {
     });
   });
 });
+
+describe('nunca dos pendientes', () => {
+  it('setNext repetido muchas veces deja uno solo, con el último valor', () => {
+    const db = open();
+    const contactId = createContact(db);
+    for (let attempt = 1; attempt <= 20; attempt++) {
+      const result = setNextFollowUpHandler(db, { contactId, note: `Nota ${attempt}` }, today);
+      expect(result.ok).toBe(true);
+    }
+    expect(followUpRows(db)).toEqual([
+      expect.objectContaining({ id: 1, note: 'Nota 20', done_on: null }),
+    ]);
+  });
+
+  it('setNext idéntico dos veces da el mismo resultado y no duplica', () => {
+    const db = open();
+    const contactId = createContact(db);
+    const input = { contactId, dueOn: '2027-03-15', note: 'Llamar' };
+    const first = setNextFollowUpHandler(db, input, today);
+    expect(setNextFollowUpHandler(db, input, today)).toEqual(first);
+    expect(followUpRows(db)).toHaveLength(1);
+  });
+
+  it('completar y fijar el siguiente varias veces deja siempre uno pendiente', () => {
+    const db = open();
+    const contactId = createContact(db);
+    setNextFollowUpHandler(db, { contactId, note: 'Inicio' }, today);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const result = completeFollowUpHandler(
+        db,
+        { contactId, next: { dueOn: '2027-03-15', note: 'Siguiente' } },
+        today,
+      );
+      expect(result.ok).toBe(true);
+      expect(pendingCount(db, contactId)).toBe(1);
+    }
+    expect(followUpRows(db)).toHaveLength(6);
+  });
+
+  it('dos conexiones a la misma base no logran dos pendientes', () => {
+    const first = open();
+    const second = open();
+    const contactId = createContact(first);
+    setNextFollowUpHandler(first, { contactId, note: 'Uno' }, today);
+    setNextFollowUpHandler(second, { contactId, note: 'Dos' }, today);
+    completeFollowUpHandler(first, { contactId, next: { note: 'Tres' } }, today);
+    setNextFollowUpHandler(second, { contactId, note: 'Cuatro' }, today);
+    expect(pendingCount(first, contactId)).toBe(1);
+  });
+
+  it.each([
+    ['objeto vacío', {}],
+    ['arreglo', []],
+    ['texto', 'Llamar'],
+    ['cero', 0],
+    ['falso', false],
+    ['nota vacía', { note: '' }],
+    ['fecha inexistente', { note: 'Llamar', dueOn: '2027-02-30' }],
+  ])('completar con un siguiente inválido (%s) no marca nada', (_label, next) => {
+    const db = open();
+    const contactId = createContact(db);
+    setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
+    const before = followUpRows(db);
+    expect(completeFollowUpHandler(db, { contactId, next }, today).ok).toBe(false);
+    expect(followUpRows(db)).toEqual(before);
+  });
+
+  it('si la base rechaza el siguiente con un trigger, el pendiente no queda hecho', () => {
+    const db = open();
+    const contactId = createContact(db);
+    setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
+    db.exec(
+      "CREATE TRIGGER block_follow_up_insert BEFORE INSERT ON follow_ups BEGIN SELECT RAISE(ABORT, 'falla'); END",
+    );
+    const before = followUpRows(db);
+    const result = completeFollowUpHandler(db, { contactId, next: { note: 'Otra' } }, today);
+    expect(result).toEqual(SAVE_FAILED);
+    expect(followUpRows(db)).toEqual(before);
+  });
+});
+
+describe('identificadores raros', () => {
+  it.each([
+    ['texto', '1'],
+    ['negativo', -1],
+    ['null', null],
+    ['arreglo', [1]],
+    ['NaN', Number.NaN],
+    ['infinito', Number.POSITIVE_INFINITY],
+    ['más allá del entero seguro', 2 ** 60],
+  ])('contactId %s se rechaza en los tres canales', (_label, contactId) => {
+    const db = open();
+    createContact(db);
+    expect(errorCodeOf(setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today))).toBe(
+      'contact-id-invalid',
+    );
+    expect(errorCodeOf(completeFollowUpHandler(db, { contactId }, today))).toBe(
+      'contact-id-invalid',
+    );
+    expect(errorCodeOf(listFollowUpsForContactHandler(db, { contactId }, today))).toBe(
+      'contact-id-invalid',
+    );
+    expect(followUpRows(db)).toEqual([]);
+  });
+
+  it.each([null, undefined, 1, 'Llamar', []])(
+    'la entrada %j se rechaza en setNext y complete',
+    (input) => {
+      const db = open();
+      expect(errorCodeOf(setNextFollowUpHandler(db, input, today))).toBe('contact-id-invalid');
+      expect(errorCodeOf(completeFollowUpHandler(db, input, today))).toBe('contact-id-invalid');
+    },
+  );
+
+  it('rechaza un contactId heredado por prototipo y no guarda nada', () => {
+    const db = open();
+    const contactId = createContact(db);
+    const inherited = Object.create({ contactId, note: 'Heredada' });
+    expect(errorCodeOf(setNextFollowUpHandler(db, inherited, today))).toBe('contact-id-invalid');
+    expect(errorCodeOf(completeFollowUpHandler(db, inherited, today))).toBe('contact-id-invalid');
+    expect(errorCodeOf(listFollowUpsForContactHandler(db, inherited, today))).toBe(
+      'contact-id-invalid',
+    );
+    expect(followUpRows(db)).toEqual([]);
+  });
+
+  it('ignora un siguiente heredado por prototipo al completar', () => {
+    const db = open();
+    const contactId = createContact(db);
+    setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
+    const input = Object.assign(Object.create({ next: { note: 'Heredado' } }), { contactId });
+    const result = completeFollowUpHandler(db, input, today);
+    expect(result.ok && result.value.pending).toBeNull();
+  });
+});
+
+describe('contacto perdido por el canal', () => {
+  it('se le puede fijar un seguimiento con fecha pasada y nunca sale atrasado', () => {
+    const db = open();
+    const contactId = createContact(db);
+    moveToStage(db, contactId, 'perdido');
+    const result = setNextFollowUpHandler(
+      db,
+      { contactId, dueOn: '2020-01-01', note: 'Volver a intentar' },
+      today,
+    );
+    expect(result.ok && result.value.pending).toMatchObject({
+      due_on: '2020-01-01',
+      overdue: false,
+    });
+    moveToStage(db, contactId, 'ex_cliente');
+    const former = listFollowUpsForContactHandler(db, { contactId }, today);
+    expect(former.ok && former.value.pending?.overdue).toBe(true);
+  });
+});
+
+describe('fallas reales de la base', () => {
+  it('disco lleno real con max_page_count: la llamada que falla no cambia nada', () => {
+    const db = open();
+    const contactId = createContact(db);
+    setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
+    const pages = db.pragma('page_count', { simple: true }) as number;
+    db.pragma(`max_page_count = ${pages + 2}`);
+    let failure: unknown = null;
+    let before: unknown[] = [];
+    for (let attempt = 0; attempt < 2000 && failure === null; attempt++) {
+      before = followUpRows(db);
+      const result = completeFollowUpHandler(
+        db,
+        { contactId, next: { dueOn: '2027-03-15', note: `${attempt}`.padEnd(200, 'w') } },
+        today,
+      );
+      if (!result.ok) failure = result;
+    }
+    expect(failure).toEqual(SAVE_FAILED);
+    expect(followUpRows(db)).toEqual(before);
+    expect(pendingCount(db, contactId)).toBe(1);
+  });
+
+  it('archivo bloqueado por otra conexión: mensaje claro y nada cambia', () => {
+    const db = open();
+    const contactId = createContact(db);
+    setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
+    db.pragma('busy_timeout = 0');
+    const other = new Database(databasePath);
+    opened.push(other);
+    other.exec('BEGIN EXCLUSIVE');
+    const result = completeFollowUpHandler(db, { contactId, next: { note: 'Otra' } }, today);
+    other.exec('ROLLBACK');
+    expect(result).toEqual(SAVE_FAILED);
+    expect(followUpRows(db)).toEqual([expect.objectContaining({ note: 'Llamar', done_on: null })]);
+  });
+});
