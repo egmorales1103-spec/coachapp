@@ -23,7 +23,7 @@ Que el coach pueda **fijar el próximo seguimiento** de un contacto (fecha opcio
 ## Alcance
 
 Entra:
-- `followUps:setNext`: fija o reemplaza el seguimiento pendiente de un contacto, con fecha opcional (`AAAA-MM-DD`) y nota corta opcional. Uno próximo a la vez (D23).
+- `followUps:setNext`: fija o reemplaza el seguimiento pendiente de un contacto, con fecha opcional (`AAAA-MM-DD`) y nota corta **obligatoria** de una sola línea (1 a 200 caracteres). Uno próximo a la vez (D23).
 - `followUps:complete`: marca el pendiente como hecho con la fecha de hoy local; opcionalmente, en la misma transacción, fija el siguiente.
 - `followUps:listForContact`: el pendiente y los hechos de un contacto, del más reciente al más viejo.
 - Regla de atrasado: tiene fecha, no está hecho, su fecha es **anterior a hoy** y el contacto **no** está `perdido` (D23). Sin fecha nunca está atrasado. «Hoy» entra como parámetro (D20), como en T-16.
@@ -32,6 +32,7 @@ No entra:
 - Pantalla (T-15).
 - El conteo del dashboard (T-35); aquí solo la regla por seguimiento.
 - Recordatorios o notificaciones del sistema operativo. *Suposición: no están en el plan.*
+- El bloqueo de unos 5 s por `busy_timeout` cuando otro programa tiene el archivo bloqueado: va a una tarea aparte.
 
 ## Criterios de aceptación
 
@@ -72,6 +73,18 @@ Aprobadas por Gabriel Morales el 2 dic 2026:
 1. **Fecha pasada al fijar un seguimiento:** se acepta (el coach puede anotar tarde) y queda atrasado de inmediato.
 2. **Reemplazar el pendiente:** `setNext` actualiza el pendiente existente (fecha y nota); no lo marca como hecho, porque el coach solo cambió de idea.
 3. **`ex_cliente` con seguimiento vencido:** sí cuenta como atrasado. Solo `perdido` se excluye (D23).
+4. **Nota obligatoria:** de 1 a 200 caracteres, como exigen la migración de T-10 y D23. Sin nota no se guarda.
+5. **Nota de una sola línea:** se rechazan los saltos de línea (`
+` y `
+`) y demás caracteres de control.
+6. **Contacto `perdido`:** se le puede fijar un seguimiento, pero nunca cuenta como atrasado. Una etapa desconocida tampoco cuenta como atrasado.
+7. **Entradas del canal:** solo se leen propiedades propias del objeto recibido; las heredadas por prototipo se ignoran.
+
+## Acuerdos de cierre (2 dic 2026)
+
+- Gabriel acepta que el PR pase de 400 líneas: el código de producción está por debajo y el resto son pruebas.
+- El registro de errores de la base queda para T-47.
+- El bloqueo de unos 5 s por `busy_timeout` queda fuera de alcance (ver «No entra»).
 
 ## Riesgos
 
