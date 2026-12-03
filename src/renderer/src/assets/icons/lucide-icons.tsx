@@ -24,6 +24,13 @@ export const lucideIcons = {
       <path d="M12 6v6h4" />
     </>
   ),
+  kanban: (
+    <>
+      <path d="M5 3v14" />
+      <path d="M12 3v8" />
+      <path d="M19 3v18" />
+    </>
+  ),
   'loader-circle': <path d="M21 12a9 9 0 1 1-6.219-8.56" />,
   plus: (
     <>
@@ -58,6 +65,14 @@ export const lucideIcons = {
       <circle cx="10" cy="8" r="5" />
       <path d="M19 16v6" />
       <path d="M22 19h-6" />
+    </>
+  ),
+  users: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <path d="M16 3.128a4 4 0 0 1 0 7.744" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <circle cx="9" cy="7" r="4" />
     </>
   ),
 };

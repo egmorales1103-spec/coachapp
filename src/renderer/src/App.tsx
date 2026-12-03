@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react';
 import { APP_NAME } from '../../shared/app-config';
 import styles from './App.module.css';
+import type { IconName } from './assets/icons/lucide-icons';
+import { Icon } from './components/Icon';
 import { Tag } from './components/Tag';
 import { ContactsScreen } from './contacts/ContactsScreen';
+import { PipelineScreen } from './pipeline/PipelineScreen';
+
+type Section = 'contacts' | 'pipeline';
+
+const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
+  { id: 'contacts', label: 'Contactos', icon: 'users' },
+  { id: 'pipeline', label: 'Pipeline', icon: 'kanban' },
+];
 
 export function App() {
   const [isDevelopment, setIsDevelopment] = useState(false);
+  const [section, setSection] = useState<Section>('contacts');
+  const [navigationCount, setNavigationCount] = useState(0);
 
   useEffect(() => {
     window.api
@@ -14,14 +26,38 @@ export function App() {
       .catch(() => setIsDevelopment(false));
   }, []);
 
+  function goTo(target: Section) {
+    setSection(target);
+    setNavigationCount((count) => count + 1);
+  }
+
   return (
     <div className={styles.app}>
-      <header className={styles.brandBar}>
-        <span className={styles.brand}>{APP_NAME}</span>
-        {isDevelopment && <Tag>Modo desarrollo</Tag>}
-      </header>
+      <aside className={styles.sidebar}>
+        <div className={styles.brandBar}>
+          <span className={styles.brand}>{APP_NAME}</span>
+          {isDevelopment && <Tag>Modo desarrollo</Tag>}
+        </div>
+        <nav aria-label="Secciones" className={styles.nav}>
+          {SECTIONS.map(({ id, label, icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={styles.navItem}
+              aria-current={section === id ? 'page' : undefined}
+              onClick={() => goTo(id)}
+            >
+              <Icon name={icon} size={18} className={styles.navIcon} />
+              {label}
+            </button>
+          ))}
+        </nav>
+      </aside>
       <main className={styles.main}>
-        <ContactsScreen />
+        {section === 'contacts' && <ContactsScreen key={navigationCount} />}
+        {section === 'pipeline' && (
+          <PipelineScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
+        )}
       </main>
     </div>
   );

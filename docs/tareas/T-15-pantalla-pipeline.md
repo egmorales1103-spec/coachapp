@@ -209,6 +209,15 @@ Decisiones de la verificación de T-15b (Gabriel, 3 dic 2026):
 16. **Formulario abierto al cambiar de etapa:** la sección se recarga y lo escrito se pierde; se acepta, porque son dos acciones separadas y el caso es raro.
 17. **Sin librería para probar componentes de React** por ahora: el doble envío, la promesa rechazada y la recarga se verificaron leyendo el código. Se reconsidera cuando haya más pantallas (sería una dependencia nueva, con aprobación).
 
+Decisiones de T-15c (Gabriel, 3 dic 2026):
+
+18. **T-15c en un solo PR**, con el canal, la barra lateral, el tablero y la columna de la lista. La estimación de «División» quedó corta (el tablero solo pasa de 500 líneas de código); Gabriel acepta el tamaño en esta ocasión.
+19. **Columnas plegadas:** se pliegan solo las tarjetas; el título y la cantidad siempre se ven. Lo desplegado se conserva al volver del detalle y vuelve al estado inicial al cambiar de sección. El botón nombra la etapa («Mostrar Perdido»).
+20. **Orden dentro de cada columna:** atrasados (el más viejo primero), con fecha (la más cercana primero), sin fecha y, al final, sin seguimiento.
+21. **Falla parcial:** si solo falla `followUps:listPending`, el tablero y la lista se ven igual, con un aviso de advertencia (no de error) y «Reintentar».
+22. **El canal no devuelve la etapa:** la pantalla la toma de `contacts:list`, para no tener dos fuentes. No recibe entrada, como `contacts:list`; que el renderer no le pase nada se comprueba en los tipos y leyendo `src/main/index.ts`.
+23. **Foco y navegación:** al volver del detalle, el foco va a la tarjeta del contacto o, si cambió a una columna plegada o no está, al título del tablero. Pulsar una sección de la barra lateral con un detalle abierto vuelve al tablero o a la lista. Una respuesta vieja nunca pisa a una nueva.
+
 ## Riesgos
 
 - **Botones que no coinciden con la regla:** si la pantalla arma su propia lista, el coach ve un botón que el canal rechaza. Se mitiga con `allowedNextStages` y la prueba de las seis etapas.

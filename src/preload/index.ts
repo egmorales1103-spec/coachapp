@@ -12,6 +12,7 @@ const api: AppApi = {
   setNextFollowUp: (input) => ipcRenderer.invoke(IPC.followUpsSetNext, input),
   completeFollowUp: (input) => ipcRenderer.invoke(IPC.followUpsComplete, input),
   listFollowUpsForContact: (input) => ipcRenderer.invoke(IPC.followUpsListForContact, input),
+  listPendingFollowUps: () => ipcRenderer.invoke(IPC.followUpsListPending),
 };
 
 contextBridge.exposeInMainWorld('api', api);

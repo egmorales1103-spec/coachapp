@@ -16,3 +16,8 @@ export interface ContactFollowUps {
   pending: PendingFollowUp | null;
   done: FollowUp[];
 }
+
+export interface PendingFollowUps {
+  today: IsoDate;
+  items: PendingFollowUp[];
+}

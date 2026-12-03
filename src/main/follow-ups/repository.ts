@@ -29,6 +29,23 @@ export function listDoneFollowUps(db: AppDatabase, contactId: number): FollowUp[
     .all(contactId);
 }
 
+export interface PendingFollowUpWithStage extends FollowUp {
+  stage: ContactStage;
+}
+
+export function listPendingFollowUpsWithStage(db: AppDatabase): PendingFollowUpWithStage[] {
+  return db
+    .prepare<[], PendingFollowUpWithStage>(
+      `SELECT follow_ups.id, follow_ups.contact_id, follow_ups.due_on, follow_ups.note,
+              follow_ups.done_on, contacts.stage
+       FROM follow_ups
+       JOIN contacts ON contacts.id = follow_ups.contact_id
+       WHERE follow_ups.done_on IS NULL
+       ORDER BY follow_ups.contact_id`,
+    )
+    .all();
+}
+
 export function upsertPendingFollowUp(
   db: AppDatabase,
   contactId: number,

@@ -26,9 +26,14 @@ type DetailState =
 type ContactDetailProps = {
   id: number;
   onBack: () => void;
+  backLabel?: string;
 };
 
-export function ContactDetail({ id, onBack }: ContactDetailProps) {
+export function ContactDetail({
+  id,
+  onBack,
+  backLabel = 'Volver a contactos',
+}: ContactDetailProps) {
   const [state, setState] = useState<DetailState>({ status: 'loading' });
   const [isEditing, setIsEditing] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -58,7 +63,7 @@ export function ContactDetail({ id, onBack }: ContactDetailProps) {
     if (state.status === 'loaded' && !isEditing) titleRef.current?.focus();
   }, [state.status, isEditing]);
 
-  const backButton = <Button onClick={onBack}>Volver a contactos</Button>;
+  const backButton = <Button onClick={onBack}>{backLabel}</Button>;
 
   if (state.status === 'failed') {
     return (
