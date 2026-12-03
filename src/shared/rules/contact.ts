@@ -1,3 +1,4 @@
+import { readOwnField } from '../own-field';
 import { fail, ok, type Result } from '../result';
 
 export const CONTACT_NAME_MAX_LENGTH = 100;
@@ -164,15 +165,15 @@ export function validateContactInput(input: unknown): Result<ContactInput> {
   if (!isPlainObject(input)) {
     return fail('contact-not-object', 'Los datos del contacto no tienen el formato esperado.');
   }
-  const name = validateContactName(input.name);
+  const name = validateContactName(readOwnField(input, 'name'));
   if (!name.ok) {
     return name;
   }
-  const phone = normalizePhone(input.phone);
+  const phone = normalizePhone(readOwnField(input, 'phone'));
   if (!phone.ok) {
     return phone;
   }
-  const origin = validateOrigin(input.origin);
+  const origin = validateOrigin(readOwnField(input, 'origin'));
   if (!origin.ok) {
     return origin;
   }

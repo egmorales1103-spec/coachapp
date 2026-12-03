@@ -439,6 +439,66 @@ describe('contacts:get', () => {
   });
 });
 
+describe('canales de contacto con propiedades heredadas', () => {
+  const inheriting = (inherited: object, own: object = {}) =>
+    Object.assign(Object.create(inherited), own);
+
+  it('contacts:create rechaza un nombre heredado igual que uno ausente y no inserta', () => {
+    const db = open();
+    const inherited = inheriting({ name: 'Ana Pérez', phone: PHONE, origin: 'instagram' });
+    expect(createContactHandler(db, inherited, today)).toEqual(createContactHandler(db, {}, today));
+    expect(countContacts(db)).toBe(0);
+  });
+
+  it('contacts:create ignora teléfono y origen heredados', () => {
+    const result = createContactHandler(
+      open(),
+      inheriting({ phone: PHONE, origin: 'instagram' }, { name: 'Ana' }),
+      today,
+    );
+    expect(result.ok && [result.value.phone, result.value.origin]).toEqual([null, null]);
+  });
+
+  it('contacts:update rechaza id o nombre heredados y no cambia nada', () => {
+    const db = open();
+    const id = createdId(db);
+    const before = rowsOf(db);
+    expect(errorCodeOf(updateContactHandler(db, inheriting({ id, name: 'Beto' })))).toBe(
+      'contact-id-invalid',
+    );
+    expect(updateContactHandler(db, inheriting({ name: 'Beto' }, { id }))).toEqual(
+      updateContactHandler(db, { id }),
+    );
+    expect(rowsOf(db)).toEqual(before);
+  });
+
+  it('contacts:get rechaza un id heredado', () => {
+    const db = open();
+    const id = createdId(db);
+    expect(errorCodeOf(getContactHandler(db, inheriting({ id })))).toBe('contact-id-invalid');
+  });
+
+  it('un confirmDuplicate heredado no salta el aviso al crear ni al editar', () => {
+    const db = open();
+    const firstId = createdId(db, { phone: PHONE });
+    const secondId = createdId(db, { name: 'Beto' });
+    const before = rowsOf(db);
+    const confirmation = { confirmDuplicate: true };
+    const created = createContactHandler(
+      db,
+      inheriting(confirmation, { name: 'Caro', phone: PHONE }),
+      today,
+    );
+    expect(duplicateIdOf(created)).toBe(firstId);
+    const updated = updateContactHandler(
+      db,
+      inheriting(confirmation, { id: secondId, name: 'Beto', phone: PHONE }),
+    );
+    expect(duplicateIdOf(updated)).toBe(firstId);
+    expect(rowsOf(db)).toEqual(before);
+  });
+});
+
 describe('mensajes de los canales de contacto', () => {
   it('ningún mensaje contiene el teléfono ni el nombre', () => {
     const db = open();

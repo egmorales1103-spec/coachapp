@@ -235,6 +235,21 @@ describe('contacts:changeStage, dato inválido o faltante', () => {
     },
   );
 
+  it('un id o una etapa heredados se rechazan sin escribir', () => {
+    const db = open();
+    const id = createdId(db);
+    const withInheritedId = Object.create({ id, stage: 'contactado' });
+    const withInheritedStage = Object.assign(Object.create({ stage: 'contactado' }), { id });
+    expect(errorCodeOf(changeContactStageHandler(db, withInheritedId, today))).toBe(
+      'contact-id-invalid',
+    );
+    expect(errorCodeOf(changeContactStageHandler(db, withInheritedStage, today))).toBe(
+      'stage-invalid',
+    );
+    expect(stageOf(db, id)).toBe('lead');
+    expect(historyOf(db)).toEqual([]);
+  });
+
   it.each([[null], [undefined], ['contactado'], [7], [[1, 'contactado']]])(
     'una entrada %j que no es objeto devuelve ok: false',
     (input) => {
