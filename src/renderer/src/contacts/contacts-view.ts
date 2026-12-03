@@ -1,4 +1,5 @@
 import {
+  type Contact,
   type ContactOrigin,
   type ContactStage,
   isDuplicatePhoneError,
@@ -11,6 +12,7 @@ import {
   LOCAL_COUNTRY_CODE,
   LOCAL_PHONE_DIGITS,
 } from '../../../shared/rules/contact';
+import { dateParts, parseIsoDate } from '../../../shared/rules/date';
 
 export const NAME_HINT = `Hasta ${CONTACT_NAME_MAX_LENGTH} caracteres. Enter también guarda.`;
 export const EMPTY_LIST_TITLE = 'Todavía no hay contactos';
@@ -153,4 +155,37 @@ export function feedbackFromErrors(
 
 export function fieldToFocusAfterSave(feedback: ContactFormFeedback): ContactField {
   return CONTACT_FIELDS.find((field) => feedback.fieldErrors[field] !== undefined) ?? 'name';
+}
+
+export const NO_PHONE_LABEL = 'Sin teléfono: no se podrán enviar recordatorios por WhatsApp';
+export const DETAIL_UNEXPECTED_MESSAGE = 'No se pudo cargar el contacto. Intentá de nuevo.';
+
+export function contactFormValuesFrom(contact: Contact): ContactFormValues {
+  return {
+    name: contact.name,
+    phone: formatPhone(contact.phone),
+    origin: contact.origin ?? '',
+  };
+}
+
+const createdOnFormat = new Intl.DateTimeFormat('es-CR', { dateStyle: 'medium', timeZone: 'UTC' });
+
+export function formatCreatedOn(createdOn: string): string {
+  const parsed = parseIsoDate(createdOn);
+  if (!parsed.ok) return createdOn;
+  const { year, month, day } = dateParts(parsed.value);
+  return createdOnFormat.format(Date.UTC(year, month - 1, day));
+}
+
+export type DetailLoadFailure = { message: string; canRetry: boolean };
+
+const PERMANENT_DETAIL_ERRORS: readonly string[] = ['contact-not-found', 'contact-id-invalid'];
+
+export function detailLoadFailure(errors: readonly RuleError[]): DetailLoadFailure {
+  const [firstError] = errors;
+  if (firstError === undefined) return { message: DETAIL_UNEXPECTED_MESSAGE, canRetry: true };
+  return {
+    message: firstError.message,
+    canRetry: !PERMANENT_DETAIL_ERRORS.includes(firstError.code),
+  };
 }
