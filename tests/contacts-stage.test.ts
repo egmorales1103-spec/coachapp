@@ -350,21 +350,24 @@ describe('contacts:changeStage, servicio externo caído', () => {
     },
   );
 
-  it('con el archivo bloqueado por otra conexión devuelve un mensaje claro y nada cambia', () => {
-    const db = open();
-    const id = createdId(db);
-    const other = new Database(databasePath);
-    opened.push(other);
-    other.exec('BEGIN IMMEDIATE');
-    const result = move(db, id, 'contactado');
-    expect(result).toEqual({
-      ok: false,
-      errors: [{ code: 'stage-change-failed', message: SAVE_FAILED_MESSAGE }],
-    });
-    other.exec('ROLLBACK');
-    expect(stageOf(db, id)).toBe('lead');
-    expect(historyOf(db)).toEqual([]);
-  });
+  it.each([['IMMEDIATE'], ['EXCLUSIVE']])(
+    'con otra conexión en BEGIN %s devuelve un mensaje claro y nada cambia',
+    (mode) => {
+      const db = open();
+      const id = createdId(db);
+      const other = new Database(databasePath);
+      opened.push(other);
+      other.exec(`BEGIN ${mode}`);
+      const result = move(db, id, 'contactado');
+      expect(result).toEqual({
+        ok: false,
+        errors: [{ code: 'stage-change-failed', message: SAVE_FAILED_MESSAGE }],
+      });
+      other.exec('ROLLBACK');
+      expect(stageOf(db, id)).toBe('lead');
+      expect(historyOf(db)).toEqual([]);
+    },
+  );
 
   it('con la base de solo lectura devuelve un mensaje claro sin ruta y nada cambia', () => {
     const writable = open();

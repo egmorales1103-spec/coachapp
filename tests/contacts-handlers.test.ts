@@ -11,13 +11,18 @@ import {
 } from '../src/main/contacts/handlers';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { isDuplicatePhoneError } from '../src/shared/contact';
+import { type LockHolder, type LockMode, startLockHolder } from './support/lock-holder';
 
 const TODAY = '2027-03-10';
+const LOCK_MODES: LockMode[] = ['IMMEDIATE', 'EXCLUSIVE'];
+const CONTACT_SAVE_FAILED_MESSAGE =
+  'No se pudo guardar el contacto. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.';
 const today = () => TODAY;
 
 let folder: string;
 let databasePath: string;
 let opened: Database.Database[];
+let lockHolders: LockHolder[];
 
 const open = (): AppDatabase => {
   const db = openDatabase(databasePath);
@@ -35,9 +40,11 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'coachdesk-handlers-'));
   databasePath = join(folder, 'datos.db');
   opened = [];
+  lockHolders = [];
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await Promise.all(lockHolders.map((holder) => holder.stop()));
   vi.restoreAllMocks();
   for (const db of opened) if (db.open) db.close();
   rmSync(folder, { recursive: true, force: true });
@@ -119,24 +126,37 @@ describe('contacts:create', () => {
     expect(countContacts(readOnly)).toBe(0);
   });
 
-  it('con el archivo bloqueado por otra conexión devuelve el mensaje de siempre y no inserta', () => {
+  it.each(LOCK_MODES)(
+    'con otra conexión en BEGIN %s devuelve el mensaje de siempre y no inserta',
+    (mode) => {
+      const db = open();
+      const other = new Database(databasePath);
+      opened.push(other);
+      other.exec(`BEGIN ${mode}`);
+      const result = createContactHandler(db, { name: 'Ana' }, today);
+      other.exec('ROLLBACK');
+      expect(result).toEqual({
+        ok: false,
+        errors: [
+          {
+            code: 'contact-save-failed',
+            message: CONTACT_SAVE_FAILED_MESSAGE,
+          },
+        ],
+      });
+      expect(countContacts(db)).toBe(0);
+    },
+  );
+
+  it('un escritor externo que suelta el archivo a los 50 ms no impide crear el contacto', async () => {
     const db = open();
-    const other = new Database(databasePath);
-    opened.push(other);
-    other.exec('BEGIN IMMEDIATE');
+    const holder = startLockHolder(databasePath, 'IMMEDIATE', 50);
+    lockHolders.push(holder);
+    await holder.locked;
     const result = createContactHandler(db, { name: 'Ana' }, today);
-    other.exec('ROLLBACK');
-    expect(result).toEqual({
-      ok: false,
-      errors: [
-        {
-          code: 'contact-save-failed',
-          message:
-            'No se pudo guardar el contacto. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
-        },
-      ],
-    });
-    expect(countContacts(db)).toBe(0);
+    expect(await holder.exitCode).toBe(0);
+    expect(result.ok).toBe(true);
+    expect(countContacts(db)).toBe(1);
   });
 
   it('si el reloj falla devuelve el error genérico y no inserta', () => {
@@ -440,6 +460,25 @@ describe('contacts:update', () => {
     expect(errorCodeOf(result)).toBe('contact-save-failed');
     expect(rowsOf(readOnly)).toEqual(before);
   });
+
+  it.each(LOCK_MODES)(
+    'con otra conexión en BEGIN %s devuelve el mensaje de siempre y el contacto queda igual',
+    (mode) => {
+      const db = open();
+      const id = createdId(db, { phone: PHONE });
+      const before = rowsOf(db);
+      const other = new Database(databasePath);
+      opened.push(other);
+      other.exec(`BEGIN ${mode}`);
+      const result = updateContactHandler(db, { id, name: 'Beto' });
+      other.exec('ROLLBACK');
+      expect(result).toEqual({
+        ok: false,
+        errors: [{ code: 'contact-save-failed', message: CONTACT_SAVE_FAILED_MESSAGE }],
+      });
+      expect(rowsOf(db)).toEqual(before);
+    },
+  );
 });
 
 describe('contacts:get', () => {

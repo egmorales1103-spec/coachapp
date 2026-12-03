@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Migration, MigrationError } from '../src/main/db/migrate';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { describeStartupError } from '../src/main/db/startup-error';
+import { type LockHolder, startLockHolder } from './support/lock-holder';
 
 // Las tablas son inventadas: la primera migración real es T-07.
 const createNote: Migration = {
@@ -21,6 +22,7 @@ const addColor: Migration = {
 
 let folder: string;
 let opened: AppDatabase[];
+let lockHolders: LockHolder[];
 
 function open(migrations: readonly Migration[], name = 'datos.db'): AppDatabase {
   const db = openDatabase(join(folder, name), migrations);
@@ -44,9 +46,11 @@ function catchError(fn: () => unknown): unknown {
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'coachapp-'));
   opened = [];
+  lockHolders = [];
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await Promise.all(lockHolders.map((holder) => holder.stop()));
   for (const db of opened) db.close();
   rmSync(folder, { recursive: true, force: true });
 });
@@ -207,6 +211,42 @@ describe('archivo con problemas', () => {
 
     locker.exec('ROLLBACK');
     expect(version(locker)).toBe(0);
+  });
+
+  it('con un lector activo al pasar a WAL, falla claro, no cambia los datos y el siguiente arranque queda en WAL', () => {
+    const path = join(folder, 'datos.db');
+    const seed = open([createNote]);
+    seed.prepare('INSERT INTO nota (texto) VALUES (?)').run('guardada');
+    seed.pragma('journal_mode = DELETE');
+    seed.close();
+    const reader = new Database(path);
+    opened.push(reader);
+    reader.exec('BEGIN');
+    reader.prepare('SELECT COUNT(*) FROM nota').get();
+
+    const message = describeStartupError(catchError(() => open([createNote])));
+    expect(message).toMatch(/otro programa/);
+    expect(message).not.toContain(folder);
+
+    reader.exec('ROLLBACK');
+    expect(reader.pragma('journal_mode', { simple: true })).toBe('delete');
+    reader.close();
+    const db = open([createNote]);
+    expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
+    expect(version(db)).toBe(1);
+    expect(db.prepare('SELECT texto FROM nota').pluck().all()).toEqual(['guardada']);
+  });
+
+  it('un bloqueo exclusivo que otro programa suelta a los 50 ms no impide arrancar con una migración pendiente', async () => {
+    const path = join(folder, 'datos.db');
+    new Database(path).close();
+    const holder = startLockHolder(path, 'EXCLUSIVE', 50);
+    lockHolders.push(holder);
+    await holder.locked;
+    const db = open([createNote, addColor]);
+    expect(await holder.exitCode).toBe(0);
+    expect(version(db)).toBe(2);
+    expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
   });
 
   it('con el archivo de solo lectura, falla claro y no cambia la versión', () => {
