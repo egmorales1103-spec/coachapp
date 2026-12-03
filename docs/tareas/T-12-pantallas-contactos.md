@@ -171,4 +171,4 @@ Servicio externo caído
 
 1. ¿El historial de etapas se muestra en algún lado del MVP? Si sí, hace falta un canal de lectura (T-13 o T-15).
 2. ¿La clave del tablero de T-12 es CDESK-29?
-3. Detalles de la búsqueda marcados como *suposición* («ñ» como «n», búsqueda que se conserva al volver, se limpia al crear, texto mezclado solo por nombre, umbral de 50 ms): se confirman en la revisión de T-12c.
+3. Detalles de la búsqueda marcados como *suposición* (búsqueda que se conserva al volver, se limpia al crear, texto mezclado solo por nombre, umbral de 50 ms): se confirman en la revisión de T-12c.
