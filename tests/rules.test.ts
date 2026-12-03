@@ -26,7 +26,7 @@ describe('fecha límite (D4, D26)', () => {
   it('día 31 se ajusta al último día de meses cortos y de febrero', () => {
     expect(dueDateOf(p('2027-04'), 31)).toBe('2027-04-30');
     expect(dueDateOf(p('2027-02'), 31)).toBe('2027-02-28');
-    expect(dueDateOf(p('2028-02'), 31)).toBe('2028-02-29'); // bisiesto
+    expect(dueDateOf(p('2028-02'), 31)).toBe('2028-02-29');
     expect(dueDateOf(p('2027-01'), 31)).toBe('2027-01-31');
   });
   it('días 29 y 30 se ajustan solo cuando el mes no los tiene', () => {
@@ -67,7 +67,7 @@ describe('generar cobros (D2, D5, D20, D25)', () => {
     expect(r.charges.map((c) => c.dueDate)).toEqual(['2027-02-28', '2027-03-31', '2027-04-30']);
   });
   it('inicio pasado: la vista previa cuenta todos los cobros', () => {
-    expect(previewChargeCount(membership('2027-01-15'), d('2027-03-10'))).toBe(3); // ene, feb y mar (nace el 8)
+    expect(previewChargeCount(membership('2027-01-15'), d('2027-03-10'))).toBe(3);
   });
   it('abrir dos veces el mismo día no crea cobros nuevos', () => {
     const m = membership('2027-01-31');
@@ -92,6 +92,17 @@ describe('generar cobros (D2, D5, D20, D25)', () => {
   it('día editado aplica a los siguientes; el primer mes vence el día de inicio (D5)', () => {
     const r = generateCharges(membership('2027-01-15', 10), [], d('2027-02-20'), null);
     expect(r.charges.map((c) => c.dueDate)).toEqual(['2027-01-15', '2027-02-10']);
+  });
+  it('día editado antes del inicio no agrega un cobro extra en el primer mes', () => {
+    const r = generateCharges(membership('2027-01-20', 10), [], d('2027-02-20'), null);
+    expect(r.charges.map((c) => c.period)).toEqual(['2027-01', '2027-02']);
+    expect(r.charges.map((c) => c.dueDate)).toEqual(['2027-01-20', '2027-02-10']);
+  });
+  it('primer mes aún sin cobro y día editado: igual vence el día de inicio', () => {
+    const m = membership('2027-03-20', 5);
+    expect(generateCharges(m, [], d('2027-03-01'), null).charges).toEqual([]);
+    const r = generateCharges(m, [], d('2027-03-13'), null);
+    expect(r.charges.map((c) => c.dueDate)).toEqual(['2027-03-20']);
   });
   it('reloj retrocedido: sin cobros y con aviso (D20)', () => {
     const r = generateCharges(membership('2027-01-10'), [], d('2027-02-01'), d('2027-02-05'));
@@ -147,6 +158,14 @@ describe('datos inválidos o faltantes', () => {
   it('moneda faltante o mal escrita se rechaza', () => {
     for (const bad of [undefined, '', 'crc', 'COLONES', 5])
       expect(parseMoney(100, bad).ok).toBe(false);
+  });
+  it('solo se aceptan colones (CRC); otras monedas válidas se rechazan', () => {
+    for (const other of ['USD', 'EUR', 'CRX']) {
+      const r = parseMoney(100, other);
+      expect(r.ok ? [] : r.errors.map((e) => e.code)).toEqual(['currency-invalid']);
+    }
+    const crc = parseMoney(100, 'CRC');
+    expect(crc.ok && crc.value.currency).toBe('CRC');
   });
   it('fechas inexistentes o mal escritas se rechazan', () => {
     for (const bad of [
