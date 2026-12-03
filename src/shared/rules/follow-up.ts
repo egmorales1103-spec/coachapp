@@ -1,3 +1,4 @@
+import { readOwnField } from '../own-field';
 import { fail, ok, type Result } from '../result';
 import { CONTACT_STAGES, type ContactStage, trimBorderBlanks } from './contact';
 import { type IsoDate, isBefore, parseIsoDate } from './date';
@@ -60,11 +61,6 @@ export function validateFollowUpDueDate(input: unknown): Result<IsoDate | null> 
 
 const isPlainObject = (input: unknown): input is Record<string, unknown> =>
   typeof input === 'object' && input !== null && !Array.isArray(input);
-
-export const readOwnField = (input: unknown, field: string): unknown =>
-  typeof input === 'object' && input !== null && Object.hasOwn(input, field)
-    ? Reflect.get(input, field)
-    : undefined;
 
 const STAGES_THAT_CAN_BE_OVERDUE: readonly string[] = CONTACT_STAGES.filter(
   (stage) => stage !== 'perdido',

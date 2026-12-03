@@ -1,11 +1,11 @@
 import type { ContactFollowUps } from '../../shared/follow-up';
+import { readOwnField } from '../../shared/own-field';
 import { fail, ok, type Result } from '../../shared/result';
 import type { ContactStage } from '../../shared/rules/contact';
 import { type IsoDate, parseIsoDate } from '../../shared/rules/date';
 import {
   type FollowUpInput,
   isFollowUpOverdue,
-  readOwnField,
   validateFollowUpInput,
 } from '../../shared/rules/follow-up';
 import { localToday } from '../clock';

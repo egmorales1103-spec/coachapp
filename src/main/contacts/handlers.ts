@@ -1,4 +1,5 @@
 import { type Contact, duplicatePhone } from '../../shared/contact';
+import { readOwnField } from '../../shared/own-field';
 import { fail, ok, type Result } from '../../shared/result';
 import { validateContactInput } from '../../shared/rules/contact';
 import { canChangeStage, isContactStage } from '../../shared/rules/stage';
@@ -22,14 +23,11 @@ const saveFailed = () =>
 
 const contactNotFound = () => fail('contact-not-found', 'No se encontró el contacto.');
 
-const readField = (input: unknown, field: string): unknown =>
-  typeof input === 'object' && input !== null ? Reflect.get(input, field) : undefined;
-
 const confirmsDuplicate = (input: unknown): boolean =>
-  readField(input, 'confirmDuplicate') === true;
+  readOwnField(input, 'confirmDuplicate') === true;
 
 function validateContactId(input: unknown): Result<number> {
-  const id = readField(input, 'id');
+  const id = readOwnField(input, 'id');
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
     return fail('contact-id-invalid', 'El identificador del contacto no es válido.');
   }
@@ -113,7 +111,7 @@ export function changeContactStageHandler(
   try {
     const id = validateContactId(input);
     if (!id.ok) return id;
-    const stage = readField(input, 'stage');
+    const stage = readOwnField(input, 'stage');
     if (!isContactStage(stage)) {
       return fail('stage-invalid', 'La etapa elegida no existe.');
     }
