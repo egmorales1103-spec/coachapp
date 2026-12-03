@@ -54,7 +54,7 @@ Entra en T-12b:
 Entra en T-12c (decisión 8):
 - **Dónde se filtra:** en el renderer, sobre la lista que ya devuelve `contacts:list`, con una función pura `matchesContactSearch(contact, query)` (o `filterContacts`). Sin canal nuevo y sin SQL nuevo.
 - **Buscador** en la cabecera de la lista, como en la maqueta: campo en forma de píldora (`superficie-2`, guía, secciones 3 y 5) con etiqueta accesible «Buscar por nombre o teléfono», ícono `search` (ya está en la lista de la guía, sección 7; se copia de `lucide-static` 1.85.0 como los demás) y un largo máximo de 100 caracteres.
-- **Regla de coincidencia por nombre:** sin distinguir mayúsculas ni tildes, y sin los espacios de los bordes. Se compara el texto normalizado (descomposición Unicode sin marcas diacríticas y minúsculas `es-CR`) y basta con que el nombre **contenga** lo buscado. *Suposición:* «ñ» se trata como «n» (así «munoz» encuentra «Muñoz»).
+- **Regla de coincidencia por nombre:** sin distinguir mayúsculas ni tildes, y sin los espacios de los bordes. Se compara el texto normalizado (descomposición Unicode sin marcas diacríticas y minúsculas `es-CR`) y basta con que el nombre **contenga** lo buscado. «ñ» se trata como «n»: «munoz» encuentra «Muñoz» y «pena» encuentra «Peña» (decisión 10).
 - **Regla de coincidencia por teléfono:** si lo buscado tiene solo caracteres de teléfono (dígitos, espacios, guiones, paréntesis, puntos y un `+` al inicio) y al menos un dígito, se quitan los separadores y el `+`, y coincide si esos dígitos están **dentro** de los dígitos del teléfono guardado. Así `8834 1201`, `88341201`, `+506 8834 1201`, `50688341201` y `1201` encuentran `+50688341201`.
 - Un contacto aparece si coincide por nombre **o** por teléfono. Búsqueda vacía o solo de espacios: la lista completa.
 - **Conteo:** con búsqueda activa, «3 de 7 contactos». **Sin resultados:** `EmptyState` con «Ningún contacto coincide con la búsqueda» y un botón «Limpiar búsqueda». *Suposición:* el texto buscado no se repite en el mensaje, para no mostrar un teléfono en pantalla dos veces.
@@ -156,6 +156,8 @@ Servicio externo caído
    - Quitar tildes es más simple y confiable en JavaScript (normalización Unicode) que en SQLite, que no compara sin tildes sin una extensión.
    - La regla de coincidencia queda en una función pura, fácil de probar con una tabla de casos.
 9. **Clave del CRM:** queda como suposición (CDESK-29), sin cambiar.
+10. **«ñ» en la búsqueda (2 dic 2026):** se trata como «n». El coach encuentra aunque escriba sin «ñ»; un resultado de más en una lista de cientos no molesta.
+11. **Texto sin resultados (2 dic 2026):** «Probá con otra parte del nombre o del teléfono.»
 
 ## Riesgos
 
