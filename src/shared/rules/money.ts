@@ -1,12 +1,18 @@
 import { ok, type Result } from '../result';
 
-// Dinero en enteros (céntimos) con su moneda; nunca decimales (CLAUDE.md, D12).
+export const ACCEPTED_CURRENCIES = ['CRC'] as const;
+
+export type Currency = (typeof ACCEPTED_CURRENCIES)[number];
+
 export interface Money {
   amountCents: number;
-  currency: string; // código de 3 letras mayúsculas, p. ej. 'CRC' o 'USD'
+  currency: Currency;
 }
 
-// Recibe `unknown` porque el dato llega de la interfaz y no es confiable.
+function isAcceptedCurrency(currency: unknown): currency is Currency {
+  return ACCEPTED_CURRENCIES.some((accepted) => accepted === currency);
+}
+
 export function parseMoney(amountCents: unknown, currency: unknown): Result<Money> {
   const errors = [];
   if (typeof amountCents !== 'number' || !Number.isSafeInteger(amountCents)) {
@@ -17,12 +23,12 @@ export function parseMoney(amountCents: unknown, currency: unknown): Result<Mone
   } else if (amountCents <= 0) {
     errors.push({ code: 'price-not-positive', message: 'El precio debe ser mayor que cero.' });
   }
-  if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) {
+  if (!isAcceptedCurrency(currency)) {
     errors.push({
       code: 'currency-invalid',
-      message: 'Falta la moneda (3 letras, por ejemplo CRC).',
+      message: 'La moneda debe ser colones (CRC).',
     });
   }
-  if (errors.length > 0) return { ok: false, errors };
-  return ok({ amountCents: amountCents as number, currency: currency as string });
+  if (errors.length > 0 || !isAcceptedCurrency(currency)) return { ok: false, errors };
+  return ok({ amountCents: amountCents as number, currency });
 }

@@ -4,12 +4,10 @@ import { type Money, parseMoney } from './money';
 
 export interface Membership {
   startDate: IsoDate;
-  dayOfMonth: number; // día de la fecha límite (D26); editable, 1 a 31
-  price: Money; // se conserva con el precio con que se creó
+  dayOfMonth: number;
+  price: Money;
 }
 
-// D26: una membresía es incompleta si su fecha o su precio no son válidos.
-// `dayOfMonth` opcional: por defecto es el día de inicio (D4).
 export function validateMembership(
   rawInput:
     | {
@@ -21,7 +19,6 @@ export function validateMembership(
     | null
     | undefined,
 ): Result<Membership> {
-  // La entrada viene de la interfaz: puede faltar entera, y eso es «incompleta», no un fallo.
   const input = rawInput ?? { startDate: undefined, amountCents: undefined, currency: undefined };
   const errors: RuleError[] = [];
   const start = parseIsoDate(input.startDate);
