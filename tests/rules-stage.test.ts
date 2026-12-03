@@ -106,14 +106,28 @@ describe('canChangeStage: mensajes', () => {
     ['perdido', 'cliente'],
     ['ex_cliente', 'lead'],
     ['ex_cliente', 'cliente'],
-    ['ex_cliente', 'perdido'],
   ] as const)('%s → %s pide reingresar', (from, to) => {
     expect(errorCodeOf(canChangeStage(from, to, 'manual'))).toBe('stage-reentry-required');
   });
 
+  it.each(['cliente', 'ex_cliente'] as const)(
+    '%s → perdido explica que no pasa a perdido',
+    (from) => {
+      expect(canChangeStage(from, 'perdido', 'manual')).toEqual({
+        ok: false,
+        errors: [
+          {
+            code: 'stage-client-cannot-be-lost',
+            message: 'Un cliente o ex cliente no pasa a perdido.',
+          },
+        ],
+      });
+    },
+  );
+
   it.each([
-    ['cliente', 'perdido'],
     ['cliente', 'lead'],
+    ['cliente', 'negociando'],
   ] as const)('%s → %s no está permitido', (from, to) => {
     expect(errorCodeOf(canChangeStage(from, to, 'manual'))).toBe('stage-change-not-allowed');
   });
@@ -123,6 +137,25 @@ describe('canChangeStage: mensajes', () => {
       const result = canChangeStage(from, to, reason);
       if (!result.ok) expect(result.errors[0]?.message).toMatch(/^[A-ZÁÉÍÓÚÑ].+\.$/u);
     }
+  });
+});
+
+describe('tabla protegida del prototipo', () => {
+  it('una propiedad agregada a Object.prototype no habilita transiciones', () => {
+    Object.defineProperty(Object.prototype, 'lead', {
+      value: 'manual',
+      configurable: true,
+      enumerable: false,
+      writable: true,
+    });
+    try {
+      expect(Reflect.get(STAGE_TRANSITIONS.perdido, 'lead')).toBe('manual');
+      expect(canChangeStage('perdido', 'lead', 'manual').ok).toBe(false);
+      expect(allowedNextStages('perdido', 'manual')).toEqual(['contactado', 'negociando']);
+    } finally {
+      Reflect.deleteProperty(Object.prototype, 'lead');
+    }
+    expect(Reflect.get({}, 'lead')).toBeUndefined();
   });
 });
 

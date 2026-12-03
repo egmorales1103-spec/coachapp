@@ -19,8 +19,13 @@ export const STAGE_TRANSITIONS: Readonly<Record<ContactStage, TransitionsFrom>> 
 export const isContactStage = (value: unknown): value is ContactStage =>
   typeof value === 'string' && (CONTACT_STAGES as readonly string[]).includes(value);
 
+function reasonRequiredFor(from: ContactStage, to: ContactStage): StageChangeReason | undefined {
+  const transitionsFrom = STAGE_TRANSITIONS[from];
+  return Object.hasOwn(transitionsFrom, to) ? transitionsFrom[to] : undefined;
+}
+
 export function allowedNextStages(from: ContactStage, reason: StageChangeReason): ContactStage[] {
-  return CONTACT_STAGES.filter((to) => STAGE_TRANSITIONS[from][to] === reason);
+  return CONTACT_STAGES.filter((to) => reasonRequiredFor(from, to) === reason);
 }
 
 export function canChangeStage(
@@ -31,7 +36,7 @@ export function canChangeStage(
   if (from === to) {
     return fail('stage-unchanged', 'El contacto ya está en esa etapa.');
   }
-  const requiredReason = STAGE_TRANSITIONS[from][to];
+  const requiredReason = reasonRequiredFor(from, to);
   if (requiredReason === reason) return ok(undefined);
   if (requiredReason === 'conversion') {
     return fail(
@@ -44,6 +49,9 @@ export function canChangeStage(
       'stage-requires-membership-closed',
       'Un cliente pasa a ex cliente solo al cerrar su última membresía.',
     );
+  }
+  if (to === 'perdido' && (from === 'cliente' || from === 'ex_cliente')) {
+    return fail('stage-client-cannot-be-lost', 'Un cliente o ex cliente no pasa a perdido.');
   }
   if (from === 'perdido' || from === 'ex_cliente') {
     return fail(
