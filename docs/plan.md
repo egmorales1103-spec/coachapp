@@ -28,8 +28,8 @@ Aprobadas por el PM tal como las recomendó el planificador y anotadas en la fic
 | **D23 Seguimientos y leads nuevos** | Fecha opcional y nota corta, uno próximo a la vez; los perdidos no cuentan como atrasados; un reingreso no es lead nuevo | T-10, T-14, T-35 |
 | **D24 Planes** | Nombre y precio mayor que cero; un plan usado se desactiva y no se borra; sin descuentos en el MVP | T-17, T-18 |
 | **D25 Inicio y membresías repetidas** | Se acepta fecha de inicio pasada o futura, mostrando antes cuántos cobros se crearán; «membresía igual» = misma persona y mismo plan | T-16, T-17, T-19 |
-| **D26 Periodo y fecha límite editable** | Mes calendario; se edita el día de la membresía y solo afecta periodos sin cobro; es incompleta si su fecha o precio no son válidos | T-16, T-17, T-25, T-30 |
-| **D27 Pagos y anulaciones** | Anular un pago devuelve el cobro a pendiente o vencido; un cobro pagado no se anula sin anular antes su pago; un anulado ocupa su periodo y no se vuelve a generar; se corrige deshaciendo la anulación con motivo; sin fecha de pago futura | T-23, T-26, T-27 |
+| **D26 Periodo y fecha límite editable** | Mes calendario; se edita el día de la membresía y solo afecta periodos sin cobro, salvo el primer mes, que vence el día de inicio; es incompleta si su fecha o precio no son válidos | T-16, T-17, T-25, T-30 |
+| **D27 Pagos y anulaciones** | Anular un pago devuelve el cobro a pendiente o vencido; un cobro pagado no se anula sin anular antes su pago, y la base no acepta un cobro pagado y anulado a la vez; un anulado ocupa su periodo y no se vuelve a generar; se corrige deshaciendo la anulación con motivo; sin fecha de pago futura | T-23, T-26, T-27 |
 | **D28 Cierre de membresía** | Se cierra hoy o antes; se genera lo que falte hasta el cierre; se muestran los cobros posteriores y el coach decide cuáles anula; se puede pasar a ex cliente después; una cerrada no se reabre, se abre otra | T-23, T-29 |
 | **D29 Mensaje de WhatsApp** | Un solo texto fijo, con nombre, monto y fecha límite; el coach no lo edita | T-32 |
 | **D30 Copias** | No cuentan entre las 10; en la carpeta de datos, las últimas 3 de cada tipo; si la carpeta no está, avisar y reintentar al abrir. En desarrollo no se borra ninguna | T-37, T-40 |
@@ -86,7 +86,7 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 
 ### Entrega 2
 
-- [ ] T-23 Migración 4: pagos, anulaciones con motivo y cierre de membresía · S · depende de: T-17, D27, D28 · verificador: sí
+- [ ] T-23 Migración 4: pagos, anulaciones con motivo y cierre de membresía; una restricción impide guardar un cobro pagado y anulado a la vez · S · depende de: T-17, D27, D28 · verificador: sí
 - [ ] T-24 Generar al abrir los cobros que falten, en una transacción y sin duplicar · M · depende de: T-19, T-23, D20 · verificador: sí
 - [ ] T-25 Generar también al cambiar el día con la app abierta y avisar qué membresías se omitieron · S · depende de: T-24, D26 · verificador: sí
 - [ ] T-26 Registrar un pago; rechazarlo sin fecha o si el cobro ya está pagado · S · depende de: T-23, D27 · verificador: sí
@@ -207,3 +207,4 @@ Ninguna abierta. El respaldo queda después del dashboard, como en la ficha.
 | 2026-12-02 | T-12 incluye la búsqueda por nombre o teléfono (tercer PR, T-12c). La advertencia de datos de salud pasa de T-12 a T-15, junto a la nota del seguimiento, porque el contacto no tiene notas (T-10, decisión 3) | Decisiones de la ficha de T-12 | Gabriel Morales |
 | 2026-12-02 | Se agrega T-57 (`busy_timeout` corto al abrir la base) a la Entrega 1 | Hallazgo del verificador de T-14; queda fuera de T-14 | Gabriel Morales |
 | 2026-12-02 | Se marcan como integradas, en este archivo y en `plan_crm.json`, las tareas que ya están en `main`: T-02, T-03, T-05 a T-14, T-16, T-55, T-56 y T-57. Se agrega T-57 a `plan_crm.json` | El plan no reflejaba el estado real | Gabriel Morales |
+| 2026-12-03 | Preguntas abiertas de T-16 decididas: el primer mes vence el día de inicio aunque se edite el día (D26), solo CRC (D12), pagado y anulado a la vez es un error y T-23 lo impide en la base (D27), y un día editado anterior al inicio no agrega cobro | Respuesta del PM en el hilo de T-16 | Gabriel Morales |

@@ -1,6 +1,6 @@
 # Ficha de tarea — T-16: reglas puras de dinero y calendario
 
-Estado: **en revisión** · Entrega 1 · Tamaño M (una sesión) · Verificador independiente: **sí** · Revisión humana: **sí** (dinero y reglas de cobro)
+Estado: **integrada (#5, 30 nov 2026); preguntas abiertas decididas el 3 dic 2026** · Entrega 1 · Tamaño M (una sesión) · Verificador independiente: **sí** · Revisión humana: **sí** (dinero y reglas de cobro)
 
 ## Objetivo
 
@@ -65,7 +65,7 @@ Servicio externo caído
 - `npm run verificar` con la salida real adjunta en el PR.
 - Verificador independiente: otra sesión recibe solo esta ficha y la lista de archivos, busca fechas que rompan el cálculo y compara contra un cálculo a mano.
 
-## Preguntas abiertas (reglas no escritas; implementé solo lo no ambiguo)
+## Preguntas abiertas (decididas por Gabriel el 3 dic 2026; ver «Decisiones»)
 
 1. **Primer periodo con el día de la membresía editado.** D5 dice que el primer cobro vence el día de inicio; D26 dice que editar el día solo afecta periodos sin cobro. Si el primer periodo aún no tiene cobro y el coach edita el día, ¿vence el 1.º mes el día de inicio o el día editado? Hoy: **siempre el día de inicio** en el primer periodo.
 2. **Moneda permitida.** Hoy acepta cualquier código de 3 letras mayúsculas. ¿Solo CRC y USD?
@@ -75,8 +75,18 @@ Servicio externo caído
 
 ## Riesgos
 
-- Que T-17/T-24 pasen `existingPeriods` sin incluir los anulados: se regenerarían (D27). Está documentado en `generateCharges`.
+- Que T-17/T-24 pasen `existingPeriods` sin incluir los anulados: se regenerarían (D27). La regla vive en esta ficha y en la prueba «un periodo anulado ocupa su lugar»; el código ya no lleva comentarios.
 - Que alguien use `new Date()` en lugar de pasar «hoy»: rompería la prueba de repetibilidad.
+
+## Decisiones (3 dic 2026)
+
+1. **Primer mes con el día editado: opción A.** El primer mes siempre vence el día de inicio, aunque el día de la membresía se edite antes de que exista ese cobro. El día editado vale desde el segundo mes. Si el coach quiere otra fecha para el primer cobro, cambia la fecha de inicio. Se agrega a D26 en `ficha_arranque.md`.
+2. **Moneda: opción B, solo CRC.** `parseMoney` rechaza cualquier otra moneda con `currency-invalid`. Cada monto sigue guardando su moneda (D12), así que sumar otra después es cambiar `ACCEPTED_CURRENCIES` y su regla, sin migración. Evita que el dashboard (T-35) sume monedas distintas.
+3. **Pagado y anulado a la vez: opción A.** `chargeStatus` lo sigue tratando como dato inconsistente (error). Además, T-23 agrega una restricción en la base para que ese estado no pueda guardarse.
+4. **Cierre de membresía:** sin cambio, queda en T-29.
+5. **Día editado antes del inicio en el primer mes: opción A.** No se crea un cobro extra para ese mes; un periodo tiene un solo cobro (D26).
+
+Cambio de código: `money.ts` (solo CRC), pruebas nuevas para las decisiones 1, 2 y 5, y se quitan los comentarios de los archivos de T-16 por la regla del 30 nov.
 
 ## Entrega
 

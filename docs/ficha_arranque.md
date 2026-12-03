@@ -53,7 +53,7 @@ El recordatorio de WhatsApp es lo único que necesita internet.
 | D9 | Deuda de un ex cliente | Se mantiene hasta que se pague o se anule | Cobros |
 | D10 | Reingreso | El coach elige «contactado» o «negociando»; se conserva el historial | Pipeline |
 | D11 | Pagos parciales y errores | Sin parciales. Un pago o cobro equivocado se anula con motivo, nunca se borra | Cobros |
-| D12 | Moneda | La pantalla usa colones, pero cada monto guarda su moneda desde el inicio. Montos en enteros (céntimos) | Modelo de datos |
+| D12 | Moneda | La pantalla usa colones, pero cada monto guarda su moneda desde el inicio. Montos en enteros (céntimos). Por ahora solo se acepta CRC (3 dic 2026, T-16) | Modelo de datos |
 | D13 | Periodo del dashboard | Ingresos (por fecha de pago) y leads nuevos: mes actual. Lo demás: situación de hoy | Dashboard |
 | D14 | Recordatorio | Botón manual en cobros pendientes y vencidos, con una plantilla de mensaje | Recordatorio |
 | D15 | Protección de datos | Sin cifrado durante el desarrollo con datos ficticios; cifrado con contraseña y código de recuperación antes de un coach real ([ADR 0002](adr/0002-proteccion-de-datos.md)) | Entrega a un coach real |
@@ -69,8 +69,8 @@ El recordatorio de WhatsApp es lo único que necesita internet.
 | D23 | Seguimientos y leads nuevos | Fecha opcional y nota corta; uno próximo a la vez. Los perdidos no cuentan como atrasados. Un reingreso no es lead nuevo | Seguimientos, dashboard |
 | D24 | Planes | Nombre y precio mayor que cero. Un plan usado se desactiva, no se borra. Sin descuentos en el MVP | Planes |
 | D25 | Inicio y membresías repetidas | Se acepta fecha de inicio pasada o futura; antes de confirmar se muestra cuántos cobros se crearán. «Membresía igual» = misma persona y mismo plan | Membresías |
-| D26 | Periodo y fecha límite editable | Periodo = mes calendario. Se edita el día de la membresía y solo afecta periodos sin cobro. Es incompleta si su fecha o precio no son válidos | Membresías, cobros |
-| D27 | Pagos y anulaciones | Anular un pago devuelve el cobro a pendiente o vencido. Un cobro pagado no se anula sin anular antes su pago. Un anulado ocupa su periodo; la app no lo vuelve a generar. Se corrige deshaciendo la anulación con motivo. No se acepta fecha de pago futura | Cobros, pagos |
+| D26 | Periodo y fecha límite editable | Periodo = mes calendario. Se edita el día de la membresía y solo afecta periodos sin cobro, salvo el primer mes, que siempre vence el día de inicio (D5); un día editado anterior al inicio no agrega cobro en ese mes (3 dic 2026, T-16). Es incompleta si su fecha o precio no son válidos | Membresías, cobros |
+| D27 | Pagos y anulaciones | Anular un pago devuelve el cobro a pendiente o vencido. Un cobro pagado no se anula sin anular antes su pago; pagado y anulado a la vez es un dato inconsistente que la base no acepta (3 dic 2026, T-16 y T-23). Un anulado ocupa su periodo; la app no lo vuelve a generar. Se corrige deshaciendo la anulación con motivo. No se acepta fecha de pago futura | Cobros, pagos |
 | D28 | Cierre de membresía | Se cierra hoy o antes; se generan los cobros que falten hasta el cierre. Los posteriores se muestran y el coach decide cuáles anular. Sí se puede pasar a ex cliente después. Una cerrada no se reabre; se abre otra | Membresías |
 | D29 | Mensaje de WhatsApp | Un solo texto fijo, con nombre, monto y fecha límite. El coach no lo edita | Recordatorio |
 | D30 | Copias | Las copias previas a migrar o restaurar no cuentan entre las 10. Se guardan en la carpeta de datos, las últimas 3 de cada tipo. Si la carpeta no está, avisar y reintentar. En desarrollo no se borra ninguna copia | Respaldo |
