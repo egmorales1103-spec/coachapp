@@ -74,7 +74,7 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 - [x] T-12 Pantallas de contactos: lista, detalle, alta, edición y búsqueda por nombre o teléfono, en tres PR (T-12a, T-12b y T-12c) · M · depende de: T-11, T-56 · verificador: no
 - [x] T-13 Regla pura de etapas y canal para mover, con historial; sin membresía no se pasa a cliente · M · depende de: T-10, D21 · verificador: sí
 - [x] T-14 Reglas y canal de seguimientos: registrar, fijar el próximo y detectar atrasados · S · depende de: T-10, D20, D23 · verificador: sí
-- [ ] T-15 Pantalla del pipeline: etapas, movimientos, seguimientos y reingreso; junto a la nota del seguimiento, advertir que no se escriban datos de salud (D18) · M · depende de: T-13, T-14 · verificador: no
+- [ ] T-15 Pantalla del pipeline: etapas, movimientos, seguimientos y reingreso, en cuatro PR (T-15a etapa, T-15b seguimientos del contacto, T-15c tablero, T-15d sección «Seguimientos»); junto a la nota del seguimiento, una advertencia informativa sobre datos de salud (D18) · M · depende de: T-13, T-14 · verificador: no
 - [x] T-16 Reglas puras de dinero y calendario: céntimos con moneda, fecha límite, día 31, periodos faltantes y estado del cobro · M · depende de: T-02, D20, D25, D26 · verificador: sí
 - [ ] T-17 Migración 3: planes, membresías y cobros, con un solo cobro por membresía y periodo · M · depende de: T-10, T-16, D24, D25, D26 · verificador: sí
 - [ ] T-18 Reglas y canales de planes: crear, editar y lo que D24 defina para los planes en uso · S · depende de: T-17, D24 · verificador: sí
@@ -100,6 +100,7 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 - [ ] T-34 Ampliar el conjunto ficticio: cobros en cada estado, meses sin abrir y totales calculados a mano · S · depende de: T-21, T-24, T-27 · verificador: sí
 - [ ] T-35 Calcular los cinco datos del dashboard y su canal de solo lectura · M · depende de: T-14, T-34, D23 · verificador: sí
 - [ ] T-36 Pantalla del dashboard, con estado vacío y error sin montos a medias · S · depende de: T-35 · verificador: no
+- [ ] T-58 Arrastrar tarjetas en el pipeline para mover de etapa, con la regla de T-13, alternativa con teclado y la confirmación de perdido · S · depende de: T-15 · verificador: no
 
 ### Entrega 3
 
@@ -207,4 +208,5 @@ Ninguna abierta. El respaldo queda después del dashboard, como en la ficha.
 | 2026-12-02 | T-12 incluye la búsqueda por nombre o teléfono (tercer PR, T-12c). La advertencia de datos de salud pasa de T-12 a T-15, junto a la nota del seguimiento, porque el contacto no tiene notas (T-10, decisión 3) | Decisiones de la ficha de T-12 | Gabriel Morales |
 | 2026-12-02 | Se agrega T-57 (`busy_timeout` corto al abrir la base) a la Entrega 1 | Hallazgo del verificador de T-14; queda fuera de T-14 | Gabriel Morales |
 | 2026-12-02 | Se marcan como integradas, en este archivo y en `plan_crm.json`, las tareas que ya están en `main`: T-02, T-03, T-05 a T-14, T-16, T-55, T-56 y T-57. Se agrega T-57 a `plan_crm.json` | El plan no reflejaba el estado real | Gabriel Morales |
+| 2026-12-03 | T-15 se divide en cuatro PR y suma la sección «Seguimientos» (T-15d); el historial de etapas no se muestra en el MVP; la advertencia de salud es informativa, sin prohibir. Se agrega T-58 (arrastrar tarjetas) a la Entrega 2, en este archivo y en `plan_crm.json` | Decisiones de la ficha de T-15 | Gabriel Morales |
 | 2026-12-03 | Preguntas abiertas de T-16 decididas: el primer mes vence el día de inicio aunque se edite el día (D26), solo CRC (D12), pagado y anulado a la vez es un error y T-23 lo impide en la base (D27), y un día editado anterior al inicio no agrega cobro | Respuesta del PM en el hilo de T-16 | Gabriel Morales |
