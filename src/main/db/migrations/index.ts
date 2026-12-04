@@ -1,9 +1,14 @@
 import type { Migration } from '../migrate';
 import { createContacts } from './001-contacts';
 import { addContactDetails } from './002-contact-details';
+import { addPlansMembershipsCharges } from './003-plans-memberships-charges';
 
 /**
  * Lista oficial de migraciones, en orden. La primera (tablas del negocio) llega en T-07.
  * Regla: una migración ya entregada nunca se edita; los cambios van en una nueva.
  */
-export const MIGRATIONS: readonly Migration[] = [createContacts, addContactDetails];
+export const MIGRATIONS: readonly Migration[] = [
+  createContacts,
+  addContactDetails,
+  addPlansMembershipsCharges,
+];

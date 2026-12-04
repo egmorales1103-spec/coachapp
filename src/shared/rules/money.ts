@@ -2,6 +2,8 @@ import { ok, type Result } from '../result';
 
 export const ACCEPTED_CURRENCIES = ['CRC'] as const;
 
+export const MAX_AMOUNT_CENTS = Number.MAX_SAFE_INTEGER;
+
 export type Currency = (typeof ACCEPTED_CURRENCIES)[number];
 
 export interface Money {
