@@ -58,12 +58,22 @@ export function App() {
         </nav>
       </aside>
       <main className={styles.main}>
-        {section === 'contacts' && <ContactsScreen key={navigationCount} />}
+        {section === 'contacts' && (
+          <ContactsScreen key={navigationCount} onGoToPlans={() => goTo('plans')} />
+        )}
         {section === 'pipeline' && (
-          <PipelineScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
+          <PipelineScreen
+            key={navigationCount}
+            onGoToContacts={() => goTo('contacts')}
+            onGoToPlans={() => goTo('plans')}
+          />
         )}
         {section === 'followUps' && (
-          <FollowUpsScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
+          <FollowUpsScreen
+            key={navigationCount}
+            onGoToContacts={() => goTo('contacts')}
+            onGoToPlans={() => goTo('plans')}
+          />
         )}
         {section === 'plans' && <PlansScreen key={navigationCount} />}
       </main>

@@ -28,19 +28,20 @@ type ContactDetailProps = {
   id: number;
   onBack: () => void;
   backLabel?: string;
+  onGoToPlans: () => void;
 };
 
 export function ContactDetail({
   id,
   onBack,
   backLabel = 'Volver a contactos',
+  onGoToPlans,
 }: ContactDetailProps) {
   const [state, setState] = useState<DetailState>({ status: 'loading' });
   const [isEditing, setIsEditing] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
-  const loadContact = useCallback(async () => {
-    setState({ status: 'loading' });
+  const fetchContact = useCallback(async () => {
     try {
       const result = await window.api.getContact({ id });
       setState(
@@ -55,6 +56,13 @@ export function ContactDetail({
       });
     }
   }, [id]);
+
+  const loadContact = useCallback(async () => {
+    setState({ status: 'loading' });
+    await fetchContact();
+  }, [fetchContact]);
+
+  const refreshContact = useCallback(() => void fetchContact(), [fetchContact]);
 
   useEffect(() => {
     void loadContact();
@@ -129,7 +137,13 @@ export function ContactDetail({
         <dd>{formatCreatedOn(contact.created_on)}</dd>
       </dl>
 
-      <StageSection contact={contact} onChanged={showSaved} onReload={() => void loadContact()} />
+      <StageSection
+        contact={contact}
+        onChanged={showSaved}
+        onReload={() => void loadContact()}
+        onRefresh={refreshContact}
+        onGoToPlans={onGoToPlans}
+      />
       <MembershipsSection
         key={`memberships-${contact.stage}`}
         contactId={contact.id}
