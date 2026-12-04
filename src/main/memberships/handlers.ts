@@ -1,9 +1,14 @@
 import type { Contact } from '../../shared/contact';
-import type { Conversion, ConversionPreview } from '../../shared/membership';
+import type {
+  ContactCharge,
+  ContactMemberships,
+  Conversion,
+  ConversionPreview,
+} from '../../shared/membership';
 import { readOwnField } from '../../shared/own-field';
 import type { Plan } from '../../shared/plan';
 import { fail, ok, type Result, type RuleError } from '../../shared/result';
-import { generateCharges, type PlannedCharge } from '../../shared/rules/billing';
+import { chargeStatus, generateCharges, type PlannedCharge } from '../../shared/rules/billing';
 import { type IsoDate, parseIsoDate } from '../../shared/rules/date';
 import {
   type Membership as MembershipTerms,
@@ -14,7 +19,13 @@ import { localToday } from '../clock';
 import { findContactById, insertStageChange, updateContactStage } from '../contacts/repository';
 import type { AppDatabase } from '../db/open';
 import { findPlanById } from '../plans/repository';
-import { hasMembershipForPlan, insertCharge, insertMembership } from './repository';
+import {
+  hasMembershipForPlan,
+  insertCharge,
+  insertMembership,
+  listChargesOfContact,
+  listMembershipsOfContact,
+} from './repository';
 
 interface ConversionRequest {
   contactId: number;
@@ -37,6 +48,17 @@ const conversionFailed = () =>
     'No se pudo convertir a cliente; no se guardó nada. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
   );
 
+const membershipsLoadFailed = () =>
+  fail(
+    'memberships-load-failed',
+    'No se pudieron cargar las membresías y los cobros. Intentá de nuevo; si sigue pasando, revisá que el archivo no esté abierto en otro programa.',
+  );
+
+const INVALID_CONTACT_ID: RuleError = {
+  code: 'contact-id-invalid',
+  message: 'El identificador del contacto no es válido.',
+};
+
 const isPositiveId = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
@@ -52,7 +74,7 @@ function validateConversionRequest(input: unknown): Result<ConversionRequest> {
     input,
     'contactId',
     { code: 'contact-id-invalid', message: 'Falta el contacto que se va a convertir.' },
-    { code: 'contact-id-invalid', message: 'El identificador del contacto no es válido.' },
+    INVALID_CONTACT_ID,
   );
   if (contact.error) errors.push(contact.error);
   const plan = readId(
@@ -180,5 +202,47 @@ export function convertToClientHandler(
       .immediate();
   } catch {
     return conversionFailed();
+  }
+}
+
+function chargesByMembership(
+  db: AppDatabase,
+  contactId: number,
+  todayDate: IsoDate,
+): Result<Map<number, ContactCharge[]>> {
+  const grouped = new Map<number, ContactCharge[]>();
+  for (const charge of listChargesOfContact(db, contactId)) {
+    const status = chargeStatus(
+      { dueDate: charge.due_on as IsoDate, paidOn: null, voided: false },
+      todayDate,
+    );
+    if (!status.ok) return status;
+    const charges = grouped.get(charge.membership_id) ?? [];
+    charges.push({ ...charge, status: status.value });
+    grouped.set(charge.membership_id, charges);
+  }
+  return ok(grouped);
+}
+
+export function listMembershipsForContactHandler(
+  db: AppDatabase,
+  input: unknown,
+  today: () => string = localToday,
+): Result<ContactMemberships> {
+  try {
+    const contactId = readId(input, 'contactId', INVALID_CONTACT_ID, INVALID_CONTACT_ID);
+    if (contactId.value === undefined) return { ok: false, errors: [contactId.error] };
+    const todayDate = readToday(today);
+    if (!todayDate.ok) return todayDate;
+    if (findContactById(db, contactId.value) === undefined) return contactNotFound();
+    const charges = chargesByMembership(db, contactId.value, todayDate.value);
+    if (!charges.ok) return charges;
+    const memberships = listMembershipsOfContact(db, contactId.value).map((membership) => ({
+      ...membership,
+      charges: charges.value.get(membership.id) ?? [],
+    }));
+    return ok({ today: todayDate.value, memberships });
+  } catch {
+    return membershipsLoadFailed();
   }
 }

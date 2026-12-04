@@ -18,7 +18,11 @@ import {
   listPendingFollowUpsHandler,
   setNextFollowUpHandler,
 } from './follow-ups/handlers';
-import { convertToClientHandler, previewConversionHandler } from './memberships/handlers';
+import {
+  convertToClientHandler,
+  listMembershipsForContactHandler,
+  previewConversionHandler,
+} from './memberships/handlers';
 import {
   createPlanHandler,
   deactivatePlanHandler,
@@ -95,6 +99,9 @@ function registerHandlers(db: AppDatabase): void {
   );
   ipcMain.handle(IPC.membershipsConvert, (_event, input: unknown) =>
     convertToClientHandler(db, input),
+  );
+  ipcMain.handle(IPC.membershipsListForContact, (_event, input: unknown) =>
+    listMembershipsForContactHandler(db, input),
   );
 }
 

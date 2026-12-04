@@ -1,5 +1,6 @@
 import type { Contact } from './contact';
-import type { PlannedCharge } from './rules/billing';
+import type { ChargeStatus, PlannedCharge } from './rules/billing';
+import type { IsoDate } from './rules/date';
 import type { Currency, Money } from './rules/money';
 
 export interface Membership {
@@ -33,4 +34,18 @@ export interface Conversion {
   contact: Contact;
   membership: Membership;
   charges: Charge[];
+}
+
+export interface ContactCharge extends Charge {
+  status: ChargeStatus;
+}
+
+export interface ContactMembership extends Membership {
+  plan_name: string;
+  charges: ContactCharge[];
+}
+
+export interface ContactMemberships {
+  today: IsoDate;
+  memberships: ContactMembership[];
 }

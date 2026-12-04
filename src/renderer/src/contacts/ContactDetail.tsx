@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Contact } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
+import { MembershipsSection } from '../memberships/MembershipsSection';
 import styles from './ContactDetail.module.css';
 import { ContactForm } from './ContactForm';
 import {
@@ -127,6 +128,11 @@ export function ContactDetail({
       </dl>
 
       <StageSection contact={contact} onChanged={showSaved} onReload={() => void loadContact()} />
+      <MembershipsSection
+        key={`memberships-${contact.stage}`}
+        contactId={contact.id}
+        stage={contact.stage}
+      />
       <FollowUpSection key={contact.stage} contactId={contact.id} />
 
       {isEditing ? (
