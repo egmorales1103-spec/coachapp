@@ -1926,7 +1926,7 @@
       "workstream": "entrega_1",
       "jornada": null,
       "title": "T-19 Convertir a cliente en una sola transacción",
-      "description": "Convertir a cliente en una sola transacción: membresía, primer cobro y etapa; avisar si ya hay una igual. Depende de: T-13, T-18, D25. Sin fecha propia: se entrega con E1 Flujo principal (referencia 2026-12-13).",
+      "description": "Convertir a cliente en una sola transacción: membresía, los cobros que ya tocan (desde el inicio hasta hoy) y etapa; avisar si ya hay una igual. Depende de: T-13, T-18, D25. Sin fecha propia: se entrega con E1 Flujo principal (referencia 2026-12-13).",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",

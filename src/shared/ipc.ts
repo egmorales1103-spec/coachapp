@@ -1,5 +1,6 @@
 import type { Contact } from './contact';
 import type { ContactFollowUps, PendingFollowUps } from './follow-up';
+import type { Conversion, ConversionPreview } from './membership';
 import type { Plan } from './plan';
 import type { Result } from './result';
 
@@ -28,6 +29,8 @@ export const IPC = {
   plansList: 'plans:list',
   plansDeactivate: 'plans:deactivate',
   plansReactivate: 'plans:reactivate',
+  membershipsPreviewConversion: 'memberships:previewConversion',
+  membershipsConvert: 'memberships:convert',
 } as const;
 
 export interface ContactDraft {
@@ -46,6 +49,12 @@ export interface PlanDraft {
   name: unknown;
   amountCents: unknown;
   currency: unknown;
+}
+
+export interface ConversionDraft {
+  contactId: unknown;
+  planId: unknown;
+  startOn: unknown;
 }
 
 export interface AppApi {
@@ -67,4 +76,8 @@ export interface AppApi {
   listPlans(): Promise<Result<Plan[]>>;
   deactivatePlan(input: { id: unknown }): Promise<Result<Plan>>;
   reactivatePlan(input: { id: unknown }): Promise<Result<Plan>>;
+  previewConversion(input: ConversionDraft): Promise<Result<ConversionPreview>>;
+  convertToClient(
+    input: ConversionDraft & { expectedChargeCount: unknown },
+  ): Promise<Result<Conversion>>;
 }

@@ -18,6 +18,7 @@ import {
   listPendingFollowUpsHandler,
   setNextFollowUpHandler,
 } from './follow-ups/handlers';
+import { convertToClientHandler, previewConversionHandler } from './memberships/handlers';
 import {
   createPlanHandler,
   deactivatePlanHandler,
@@ -89,6 +90,12 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.plansList, () => listPlansHandler(db));
   ipcMain.handle(IPC.plansDeactivate, (_event, input: unknown) => deactivatePlanHandler(db, input));
   ipcMain.handle(IPC.plansReactivate, (_event, input: unknown) => reactivatePlanHandler(db, input));
+  ipcMain.handle(IPC.membershipsPreviewConversion, (_event, input: unknown) =>
+    previewConversionHandler(db, input),
+  );
+  ipcMain.handle(IPC.membershipsConvert, (_event, input: unknown) =>
+    convertToClientHandler(db, input),
+  );
 }
 
 // Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.
