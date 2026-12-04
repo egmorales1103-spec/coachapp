@@ -64,6 +64,8 @@ export function ContactDetail({
     if (state.status === 'loaded' && !isEditing) titleRef.current?.focus();
   }, [state.status, isEditing]);
 
+  const focusTitle = useCallback(() => titleRef.current?.focus(), []);
+
   const backButton = <Button onClick={onBack}>{backLabel}</Button>;
 
   if (state.status === 'failed') {
@@ -132,6 +134,7 @@ export function ContactDetail({
         key={`memberships-${contact.stage}`}
         contactId={contact.id}
         stage={contact.stage}
+        onHiddenAfterRetry={focusTitle}
       />
       <FollowUpSection key={contact.stage} contactId={contact.id} />
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ContactStage } from '../../../shared/contact';
 import type { ContactMembership, ContactMemberships } from '../../../shared/membership';
 import { Button } from '../components/Button';
@@ -11,6 +11,7 @@ import {
   CHARGE_TABLE_HEADERS,
   chargeStatusView,
   chargesTableLabel,
+  focusTargetAfterRetry,
   formatDayOfMonth,
   formatDueOn,
   formatPeriod,
@@ -25,17 +26,23 @@ import {
   NO_MEMBERSHIPS_LABEL,
 } from './memberships-view';
 
-type MembershipsSectionProps = { contactId: number; stage: ContactStage };
+type MembershipsSectionProps = {
+  contactId: number;
+  stage: ContactStage;
+  onHiddenAfterRetry: () => void;
+};
 
 type LoadState =
-  | { status: 'loading' }
+  | { status: 'loading'; isRetry: boolean }
   | { status: 'failed'; message: string }
   | { status: 'loaded'; data: ContactMemberships };
 
 function visibilityLoad(load: LoadState): MembershipsLoad {
   return load.status === 'loaded'
     ? { status: 'loaded', membershipCount: load.data.memberships.length }
-    : { status: load.status };
+    : load.status === 'loading'
+      ? { status: 'loading', isRetry: load.isRetry }
+      : { status: 'failed' };
 }
 
 function MembershipCard({ membership, today }: { membership: ContactMembership; today: string }) {
@@ -78,26 +85,52 @@ function MembershipCard({ membership, today }: { membership: ContactMembership; 
   );
 }
 
-export function MembershipsSection({ contactId, stage }: MembershipsSectionProps) {
-  const [load, setLoad] = useState<LoadState>({ status: 'loading' });
+export function MembershipsSection({
+  contactId,
+  stage,
+  onHiddenAfterRetry,
+}: MembershipsSectionProps) {
+  const [load, setLoad] = useState<LoadState>({ status: 'loading', isRetry: false });
+  const isFocusPendingAfterRetryRef = useRef(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const retryButtonRef = useRef<HTMLButtonElement>(null);
 
-  const loadMemberships = useCallback(async () => {
-    setLoad({ status: 'loading' });
-    try {
-      const result = await window.api.listMembershipsForContact({ contactId });
-      setLoad(
-        result.ok
-          ? { status: 'loaded', data: result.value }
-          : { status: 'failed', message: membershipsLoadFailureMessage(result.errors) },
-      );
-    } catch {
-      setLoad({ status: 'failed', message: MEMBERSHIPS_LOAD_UNEXPECTED_MESSAGE });
-    }
-  }, [contactId]);
+  const loadMemberships = useCallback(
+    async (isRetry: boolean) => {
+      setLoad({ status: 'loading', isRetry });
+      try {
+        const result = await window.api.listMembershipsForContact({ contactId });
+        setLoad(
+          result.ok
+            ? { status: 'loaded', data: result.value }
+            : { status: 'failed', message: membershipsLoadFailureMessage(result.errors) },
+        );
+      } catch {
+        setLoad({ status: 'failed', message: MEMBERSHIPS_LOAD_UNEXPECTED_MESSAGE });
+      }
+    },
+    [contactId],
+  );
 
   useEffect(() => {
-    void loadMemberships();
+    void loadMemberships(false);
   }, [loadMemberships]);
+
+  useEffect(() => {
+    if (!isFocusPendingAfterRetryRef.current) return;
+    const target = focusTargetAfterRetry(stage, visibilityLoad(load));
+    if (target === null) return;
+    isFocusPendingAfterRetryRef.current = false;
+    if (target === 'retry-button') retryButtonRef.current?.focus();
+    else if (target === 'section-title') titleRef.current?.focus();
+    else onHiddenAfterRetry();
+  }, [load, stage, onHiddenAfterRetry]);
+
+  function retry() {
+    isFocusPendingAfterRetryRef.current = true;
+    titleRef.current?.focus();
+    void loadMemberships(true);
+  }
 
   if (!isMembershipsSectionVisible(stage, visibilityLoad(load))) return null;
 
@@ -107,7 +140,9 @@ export function MembershipsSection({ contactId, stage }: MembershipsSectionProps
       aria-labelledby="contact-memberships-title"
       aria-busy={load.status === 'loading'}
     >
-      <h2 id="contact-memberships-title">{MEMBERSHIPS_SECTION_TITLE}</h2>
+      <h2 id="contact-memberships-title" ref={titleRef} tabIndex={-1}>
+        {MEMBERSHIPS_SECTION_TITLE}
+      </h2>
 
       {load.status === 'loading' && <p className={styles.muted}>Cargando…</p>}
 
@@ -116,7 +151,7 @@ export function MembershipsSection({ contactId, stage }: MembershipsSectionProps
           tone="error"
           title={load.message}
           action={
-            <Button icon="refresh-cw" onClick={() => void loadMemberships()}>
+            <Button ref={retryButtonRef} icon="refresh-cw" onClick={retry}>
               Reintentar
             </Button>
           }

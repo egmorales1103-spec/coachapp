@@ -3,6 +3,7 @@ import {
   CHARGE_TABLE_HEADERS,
   chargeStatusView,
   chargesTableLabel,
+  focusTargetAfterRetry,
   formatDayOfMonth,
   formatDueOn,
   formatPeriod,
@@ -98,7 +99,7 @@ describe('isMembershipsSectionVisible', () => {
   });
 
   it.each(neverClient)('no parpadea para %s mientras carga', (stage) => {
-    expect(isMembershipsSectionVisible(stage, { status: 'loading' })).toBe(false);
+    expect(isMembershipsSectionVisible(stage, { status: 'loading', isRetry: false })).toBe(false);
   });
 
   it.each(['contactado', 'negociando'] as const)(
@@ -116,9 +117,14 @@ describe('isMembershipsSectionVisible', () => {
       expect(isMembershipsSectionVisible(stage, { status: 'loaded', membershipCount: 0 })).toBe(
         true,
       );
-      expect(isMembershipsSectionVisible(stage, { status: 'loading' })).toBe(true);
+      expect(isMembershipsSectionVisible(stage, { status: 'loading', isRetry: false })).toBe(true);
     },
   );
+
+  it.each(neverClient)('sigue visible para %s mientras reintenta después de un error', (stage) => {
+    expect(isMembershipsSectionVisible(stage, { status: 'failed' })).toBe(true);
+    expect(isMembershipsSectionVisible(stage, { status: 'loading', isRetry: true })).toBe(true);
+  });
 
   it('muestra el error de lectura en cualquier etapa', () => {
     expect(isMembershipsSectionVisible('lead', { status: 'failed' })).toBe(true);
@@ -136,5 +142,30 @@ describe('membershipsLoadFailureMessage', () => {
 
   it('sin errores usa el mensaje genérico', () => {
     expect(membershipsLoadFailureMessage([])).toBe(MEMBERSHIPS_LOAD_UNEXPECTED_MESSAGE);
+  });
+});
+
+describe('focusTargetAfterRetry', () => {
+  it('mientras carga no mueve el foco', () => {
+    expect(focusTargetAfterRetry('lead', { status: 'loading', isRetry: true })).toBeNull();
+  });
+
+  it('si vuelve a fallar deja el foco en «Reintentar»', () => {
+    expect(focusTargetAfterRetry('lead', { status: 'failed' })).toBe('retry-button');
+  });
+
+  it('si carga y la sección sigue visible deja el foco en su título', () => {
+    expect(focusTargetAfterRetry('cliente', { status: 'loaded', membershipCount: 0 })).toBe(
+      'section-title',
+    );
+    expect(focusTargetAfterRetry('lead', { status: 'loaded', membershipCount: 1 })).toBe(
+      'section-title',
+    );
+  });
+
+  it('si carga y la sección se oculta lleva el foco al título del contacto', () => {
+    expect(focusTargetAfterRetry('lead', { status: 'loaded', membershipCount: 0 })).toBe(
+      'contact-title',
+    );
   });
 });

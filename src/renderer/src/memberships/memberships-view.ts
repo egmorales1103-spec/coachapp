@@ -48,14 +48,26 @@ export function chargeStatusView(status: ChargeStatus): ChargeStatusView {
 }
 
 export type MembershipsLoad =
-  | { status: 'loading' }
+  | { status: 'loading'; isRetry: boolean }
   | { status: 'failed' }
   | { status: 'loaded'; membershipCount: number };
 
 export function isMembershipsSectionVisible(stage: ContactStage, load: MembershipsLoad): boolean {
   if (STAGES_THAT_WERE_CLIENTS.includes(stage)) return true;
   if (load.status === 'failed') return true;
-  return load.status === 'loaded' && load.membershipCount > 0;
+  if (load.status === 'loading') return load.isRetry;
+  return load.membershipCount > 0;
+}
+
+export type RetryFocusTarget = 'retry-button' | 'section-title' | 'contact-title';
+
+export function focusTargetAfterRetry(
+  stage: ContactStage,
+  load: MembershipsLoad,
+): RetryFocusTarget | null {
+  if (load.status === 'loading') return null;
+  if (load.status === 'failed') return 'retry-button';
+  return isMembershipsSectionVisible(stage, load) ? 'section-title' : 'contact-title';
 }
 
 export function membershipsLoadFailureMessage(errors: readonly RuleError[]): string {
