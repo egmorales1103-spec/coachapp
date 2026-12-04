@@ -1943,7 +1943,7 @@
       "independent_verifier": true,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "integrada",
       "tags": [
         "coachdesk",
         "entrega-1",
@@ -3030,6 +3030,58 @@
       ],
       "depends_on": [
         "CD-T-11"
+      ],
+      "blocks": [],
+      "blocked_by_decisions": [],
+      "manual_section": null,
+      "deliverable": "PR integrado con el CI en verde, la salida real de las pruebas y apunte si hubo conceptos nuevos.",
+      "checklist": [
+        "Ficha de tarea con objetivo, criterios de aceptación y verificación antes de empezar",
+        "Pruebas y lint en verde, con la salida real en el PR",
+        "Tres casos probados: normal, dato inválido o faltante, y falla externa",
+        "Sin secretos ni datos reales en el diff",
+        "Gabriel explica el cambio antes del merge"
+      ],
+      "condition": null,
+      "fallback": null,
+      "optional": false,
+      "counts_toward_plan_hours": false
+    },
+    {
+      "external_id": "CD-T-60",
+      "plan_id": "T-60",
+      "group_id": null,
+      "project_ref": "MS-CD-2026-11",
+      "phase": "E1 Flujo principal",
+      "workstream": "entrega_1",
+      "jornada": null,
+      "title": "T-60 Causa técnica de las fallas inesperadas",
+      "description": "Guardar la causa técnica de las fallas inesperadas de los canales (sin datos personales), en todos los módulos a la vez: contactos, seguimientos, planes y membresías (hallazgo del verificador de T-19, decisión 12 de su ficha). Depende de: T-19. Sin fecha propia: se entrega con E1 Flujo principal (referencia 2026-12-13).",
+      "type": "tarea",
+      "assignee": "gabriel",
+      "assignee_name": "Gabriel Morales",
+      "date": null,
+      "weekday": null,
+      "start_time": null,
+      "end_time": null,
+      "duration_min": null,
+      "estimated_hours": null,
+      "date_is_target": null,
+      "delivery": "1",
+      "delivery_reference_date": "2026-12-13",
+      "size": "S",
+      "independent_verifier": true,
+      "requires_prior_approval": false,
+      "priority": "media",
+      "status": "por_definir",
+      "tags": [
+        "coachdesk",
+        "entrega-1",
+        "tamano-s",
+        "verificador"
+      ],
+      "depends_on": [
+        "CD-T-19"
       ],
       "blocks": [],
       "blocked_by_decisions": [],

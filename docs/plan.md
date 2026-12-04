@@ -78,12 +78,13 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 - [x] T-16 Reglas puras de dinero y calendario: céntimos con moneda, fecha límite, día 31, periodos faltantes y estado del cobro · M · depende de: T-02, D20, D25, D26 · verificador: sí
 - [x] T-17 Migración 3: planes, membresías y cobros, con un solo cobro por membresía y periodo · M · depende de: T-10, T-16, D24, D25, D26 · verificador: sí
 - [x] T-18 Reglas y canales de planes: crear, editar y lo que D24 defina para los planes en uso · S · depende de: T-17, D24 · verificador: sí
-- [ ] T-19 Convertir a cliente en una sola transacción: membresía, los cobros que ya tocan (desde el inicio hasta hoy) y etapa; avisar si ya hay una igual · M · depende de: T-13, T-18, D25 · verificador: sí
+- [x] T-19 Convertir a cliente en una sola transacción: membresía, los cobros que ya tocan (desde el inicio hasta hoy) y etapa; avisar si ya hay una igual · M · depende de: T-13, T-18, D25 · verificador: sí
 - [ ] T-20 Pantallas de planes y de conversión, con los cobros de la persona · M · depende de: T-12, T-19 · verificador: no
 - [ ] T-21 Cargar un conjunto ficticio repetible, solo en desarrollo: un lead en cada etapa y una membresía del día 31 · S · depende de: T-14, T-19 · verificador: sí
 - [ ] T-22 Prueba corta: abrir WhatsApp con un texto y ver qué se detecta sin internet y sin WhatsApp · S · depende de: T-02 · verificador: no
 - [x] T-57 Fijar un `busy_timeout` corto al abrir la base, para que un archivo bloqueado por otro programa dé el mensaje de error enseguida en vez de congelar la app unos 5 s (hallazgo del verificador de T-14) · S · depende de: T-05 · verificador: sí
 - [ ] T-59 Rechazar como vacío el nombre de un contacto formado solo por marcas invisibles (U+034F, selectores de variación), como el nombre del plan en T-18 (hallazgo del verificador de T-18) · S · depende de: T-11 · verificador: sí
+- [ ] T-60 Guardar la causa técnica de las fallas inesperadas de los canales (sin datos personales), en todos los módulos a la vez: contactos, seguimientos, planes y membresías (hallazgo del verificador de T-19) · S · depende de: T-19 · verificador: sí
 
 ### Entrega 2
 
@@ -209,6 +210,7 @@ Ninguna abierta. El respaldo queda después del dashboard, como en la ficha.
 | 2026-12-02 | T-12 incluye la búsqueda por nombre o teléfono (tercer PR, T-12c). La advertencia de datos de salud pasa de T-12 a T-15, junto a la nota del seguimiento, porque el contacto no tiene notas (T-10, decisión 3) | Decisiones de la ficha de T-12 | Gabriel Morales |
 | 2026-12-02 | Se agrega T-57 (`busy_timeout` corto al abrir la base) a la Entrega 1 | Hallazgo del verificador de T-14; queda fuera de T-14 | Gabriel Morales |
 | 2026-12-02 | Se marcan como integradas, en este archivo y en `plan_crm.json`, las tareas que ya están en `main`: T-02, T-03, T-05 a T-14, T-16, T-55, T-56 y T-57. Se agrega T-57 a `plan_crm.json` | El plan no reflejaba el estado real | Gabriel Morales |
+| 2026-12-04 | Se marca T-19 como integrada (PR #42), en este archivo y en `plan_crm.json`; su texto dice «los cobros que ya tocan (desde el inicio hasta hoy)» en vez de «primer cobro» (decisión 2 de su ficha). Se agrega T-60 (causa técnica de las fallas inesperadas, sin datos personales) a la Entrega 1, en este archivo y en `plan_crm.json`. Decisión de la ficha que toca otra tarea: T-23 debe hacer que «membresía igual» cuente solo las abiertas | Cierre de T-19; hallazgo de su verificador | Gabriel Morales |
 | 2026-12-04 | Se marca T-18 como integrada (PR #40), en este archivo y en `plan_crm.json`. Se agrega T-59 (nombre de contacto con solo marcas invisibles) a la Entrega 1, en este archivo y en `plan_crm.json` | Cierre de T-18; hallazgo de su verificador | Gabriel Morales |
 | 2026-12-04 | Se marca T-17 como integrada (PR #38), en este archivo y en `plan_crm.json`. Decisiones de la ficha que tocan otras tareas: T-18 frena en el proceso principal los nombres de plan repetidos con tildes o eñes (la base solo ignora mayúsculas en letras sin tilde); T-23 agrega `closed_on` con el índice único de «membresía igual activa» y la última fecha de apertura (D20); T-24 no usa `INSERT OR REPLACE` | Cierre de T-17 | Gabriel Morales |
 | 2026-12-03 | Se marca T-15 como integrada (PR #33, #34, #35 y #36), en este archivo y en `plan_crm.json`. T-15c fue en un solo PR de unas 1150 líneas y T-15d de unas 660, por decisión del PM | Cierre de T-15 | Gabriel Morales |
