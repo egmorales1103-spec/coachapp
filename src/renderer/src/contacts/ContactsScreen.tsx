@@ -37,7 +37,9 @@ import {
 
 type ContactsView = { view: 'list' } | { view: 'detail'; id: number };
 
-export function ContactsScreen() {
+type ContactsScreenProps = { onGoToPlans: () => void };
+
+export function ContactsScreen({ onGoToPlans }: ContactsScreenProps) {
   const [screen, setScreen] = useState<ContactsView>({ view: 'list' });
   const [lastOpenedId, setLastOpenedId] = useState<number | null>(null);
   const { contactsLoad, followUpsLoad, reloadAll, reloadFollowUps } = useContactsWithFollowUps();
@@ -82,7 +84,9 @@ export function ContactsScreen() {
   }
 
   if (screen.view === 'detail') {
-    return <ContactDetail key={screen.id} id={screen.id} onBack={backToList} />;
+    return (
+      <ContactDetail key={screen.id} id={screen.id} onBack={backToList} onGoToPlans={onGoToPlans} />
+    );
   }
 
   let countLabel = 'Cargando…';

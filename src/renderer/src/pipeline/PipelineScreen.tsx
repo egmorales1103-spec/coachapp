@@ -28,9 +28,9 @@ type PipelineView = { view: 'board' } | { view: 'detail'; id: number };
 
 type FocusRequest = { contactId: number; afterLoadCount: number };
 
-type PipelineScreenProps = { onGoToContacts: () => void };
+type PipelineScreenProps = { onGoToContacts: () => void; onGoToPlans: () => void };
 
-export function PipelineScreen({ onGoToContacts }: PipelineScreenProps) {
+export function PipelineScreen({ onGoToContacts, onGoToPlans }: PipelineScreenProps) {
   const { contactsLoad, followUpsLoad, appliedLoadCount, reloadAll, reloadFollowUps } =
     useContactsWithFollowUps();
   const [screen, setScreen] = useState<PipelineView>({ view: 'board' });
@@ -86,6 +86,7 @@ export function PipelineScreen({ onGoToContacts }: PipelineScreenProps) {
         id={contactId}
         onBack={() => backToBoard(contactId)}
         backLabel={BACK_TO_PIPELINE_LABEL}
+        onGoToPlans={onGoToPlans}
       />
     );
   }

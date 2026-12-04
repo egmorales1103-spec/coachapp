@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Contact, ContactStage } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
 import { Tag } from '../components/Tag';
+import { ConversionForm } from '../memberships/ConversionForm';
+import {
+  CONVERT_TO_CLIENT_LABEL,
+  CONVERTED_MESSAGE,
+  canStartConversion,
+} from '../memberships/conversion-view';
 import { stageLabel, stageTone } from './contacts-view';
 import styles from './StageSection.module.css';
 import {
@@ -21,23 +27,41 @@ type StageSectionProps = {
   contact: Contact;
   onChanged: (contact: Contact) => void;
   onReload: () => void;
+  onRefresh: () => void;
+  onGoToPlans: () => void;
 };
 
 type StageFeedback =
   | { status: 'idle' }
   | { status: 'moved'; message: string }
-  | { status: 'failed'; message: string };
+  | { status: 'failed'; message: string }
+  | { status: 'conversion-failed'; message: string };
 
-export function StageSection({ contact, onChanged, onReload }: StageSectionProps) {
+export function StageSection({
+  contact,
+  onChanged,
+  onReload,
+  onRefresh,
+  onGoToPlans,
+}: StageSectionProps) {
   const [movingTo, setMovingTo] = useState<ContactStage | null>(null);
   const [isConfirmingLoss, setIsConfirmingLoss] = useState(false);
   const [feedback, setFeedback] = useState<StageFeedback>({ status: 'idle' });
   const isMovingRef = useRef(false);
   const cancelLossRef = useRef<HTMLButtonElement>(null);
+  const [isConverting, setIsConverting] = useState(false);
+  const convertButtonRef = useRef<HTMLButtonElement>(null);
+  const isReturningFocusToConvertRef = useRef(false);
 
   useEffect(() => {
     if (isConfirmingLoss) cancelLossRef.current?.focus();
   }, [isConfirmingLoss]);
+
+  useEffect(() => {
+    if (isConverting || !isReturningFocusToConvertRef.current) return;
+    isReturningFocusToConvertRef.current = false;
+    convertButtonRef.current?.focus();
+  }, [isConverting]);
 
   async function moveTo(stage: ContactStage) {
     if (isMovingRef.current) return;
@@ -66,7 +90,34 @@ export function StageSection({ contact, onChanged, onReload }: StageSectionProps
     }
   }
 
+  function openConversion() {
+    setFeedback({ status: 'idle' });
+    setIsConfirmingLoss(false);
+    setIsConverting(true);
+  }
+
+  function cancelConversion() {
+    isReturningFocusToConvertRef.current = true;
+    setIsConverting(false);
+  }
+
+  function finishConversion(converted: Contact) {
+    setIsConverting(false);
+    setFeedback({ status: 'moved', message: CONVERTED_MESSAGE });
+    onChanged(converted);
+  }
+
+  const showStaleConversion = useCallback(
+    (message: string) => {
+      setIsConverting(false);
+      setFeedback({ status: 'conversion-failed', message });
+      onRefresh();
+    },
+    [onRefresh],
+  );
+
   const actions = stageActionsFor(contact.stage);
+  const canConvert = canStartConversion(contact.stage);
   const hint = stageSectionHint(contact.stage);
   const isMoving = movingTo !== null;
 
@@ -79,7 +130,7 @@ export function StageSection({ contact, onChanged, onReload }: StageSectionProps
 
       {hint && <p className={styles.hint}>{hint}</p>}
 
-      {actions.length > 0 && !isConfirmingLoss && (
+      {actions.length > 0 && !isConfirmingLoss && !isConverting && (
         <div className={styles.actions}>
           {actions.map((action) => (
             <Button
@@ -98,6 +149,29 @@ export function StageSection({ contact, onChanged, onReload }: StageSectionProps
             </Button>
           ))}
         </div>
+      )}
+
+      {canConvert && !isConfirmingLoss && !isConverting && (
+        <div className={styles.actions}>
+          <Button
+            ref={convertButtonRef}
+            variant="primary"
+            disabled={isMoving}
+            onClick={openConversion}
+          >
+            {CONVERT_TO_CLIENT_LABEL}
+          </Button>
+        </div>
+      )}
+
+      {canConvert && isConverting && (
+        <ConversionForm
+          contactId={contact.id}
+          onConverted={finishConversion}
+          onContactStale={showStaleConversion}
+          onCancel={cancelConversion}
+          onGoToPlans={onGoToPlans}
+        />
       )}
 
       {isConfirmingLoss && (
@@ -127,6 +201,7 @@ export function StageSection({ contact, onChanged, onReload }: StageSectionProps
       )}
 
       {feedback.status === 'moved' && <Notice tone="success" title={feedback.message} />}
+      {feedback.status === 'conversion-failed' && <Notice tone="error" title={feedback.message} />}
       {feedback.status === 'failed' && (
         <Notice
           tone="error"

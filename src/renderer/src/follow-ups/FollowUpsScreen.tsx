@@ -25,9 +25,9 @@ type FollowUpsView = { view: 'list' } | { view: 'detail'; id: number };
 
 type FocusRequest = { contactId: number; afterLoadCount: number };
 
-type FollowUpsScreenProps = { onGoToContacts: () => void };
+type FollowUpsScreenProps = { onGoToContacts: () => void; onGoToPlans: () => void };
 
-export function FollowUpsScreen({ onGoToContacts }: FollowUpsScreenProps) {
+export function FollowUpsScreen({ onGoToContacts, onGoToPlans }: FollowUpsScreenProps) {
   const { contactsLoad, followUpsLoad, appliedLoadCount, reloadAll } = useContactsWithFollowUps(
     FOLLOW_UPS_SCREEN_UNEXPECTED_MESSAGE,
   );
@@ -68,6 +68,7 @@ export function FollowUpsScreen({ onGoToContacts }: FollowUpsScreenProps) {
         id={contactId}
         onBack={() => backToList(contactId)}
         backLabel={BACK_TO_FOLLOW_UPS_LABEL}
+        onGoToPlans={onGoToPlans}
       />
     );
   }
