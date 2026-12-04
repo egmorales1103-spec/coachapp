@@ -1,0 +1,8 @@
+.amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cents {
+  color: var(--color-texto-3);
+}
