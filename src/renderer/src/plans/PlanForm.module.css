@@ -1,0 +1,24 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--texto-m);
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+
+.form > button {
+  margin-top: calc(var(--texto-xs) * 1.5 + var(--esp-1));
+}
