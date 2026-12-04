@@ -1889,7 +1889,7 @@
       "independent_verifier": true,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "integrada",
       "tags": [
         "coachdesk",
         "entrega-1",
@@ -2978,6 +2978,58 @@
       ],
       "depends_on": [
         "CD-T-15"
+      ],
+      "blocks": [],
+      "blocked_by_decisions": [],
+      "manual_section": null,
+      "deliverable": "PR integrado con el CI en verde, la salida real de las pruebas y apunte si hubo conceptos nuevos.",
+      "checklist": [
+        "Ficha de tarea con objetivo, criterios de aceptación y verificación antes de empezar",
+        "Pruebas y lint en verde, con la salida real en el PR",
+        "Tres casos probados: normal, dato inválido o faltante, y falla externa",
+        "Sin secretos ni datos reales en el diff",
+        "Gabriel explica el cambio antes del merge"
+      ],
+      "condition": null,
+      "fallback": null,
+      "optional": false,
+      "counts_toward_plan_hours": false
+    },
+    {
+      "external_id": "CD-T-59",
+      "plan_id": "T-59",
+      "group_id": null,
+      "project_ref": "MS-CD-2026-11",
+      "phase": "E1 Flujo principal",
+      "workstream": "entrega_1",
+      "jornada": null,
+      "title": "T-59 Nombre de contacto con solo marcas invisibles",
+      "description": "Rechazar como vacío el nombre de un contacto formado solo por marcas invisibles (U+034F, selectores de variación y similares), igual que el nombre del plan en T-18, decisión 9 (hallazgo del verificador de T-18). Depende de: T-11. Sin fecha propia: se entrega con E1 Flujo principal (referencia 2026-12-13).",
+      "type": "tarea",
+      "assignee": "gabriel",
+      "assignee_name": "Gabriel Morales",
+      "date": null,
+      "weekday": null,
+      "start_time": null,
+      "end_time": null,
+      "duration_min": null,
+      "estimated_hours": null,
+      "date_is_target": null,
+      "delivery": "1",
+      "delivery_reference_date": "2026-12-13",
+      "size": "S",
+      "independent_verifier": true,
+      "requires_prior_approval": false,
+      "priority": "media",
+      "status": "por_definir",
+      "tags": [
+        "coachdesk",
+        "entrega-1",
+        "tamano-s",
+        "verificador"
+      ],
+      "depends_on": [
+        "CD-T-11"
       ],
       "blocks": [],
       "blocked_by_decisions": [],
