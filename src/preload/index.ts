@@ -18,6 +18,8 @@ const api: AppApi = {
   listPlans: () => ipcRenderer.invoke(IPC.plansList),
   deactivatePlan: (input) => ipcRenderer.invoke(IPC.plansDeactivate, input),
   reactivatePlan: (input) => ipcRenderer.invoke(IPC.plansReactivate, input),
+  previewConversion: (input) => ipcRenderer.invoke(IPC.membershipsPreviewConversion, input),
+  convertToClient: (input) => ipcRenderer.invoke(IPC.membershipsConvert, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);
