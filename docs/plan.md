@@ -78,7 +78,7 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 - [x] T-16 Reglas puras de dinero y calendario: céntimos con moneda, fecha límite, día 31, periodos faltantes y estado del cobro · M · depende de: T-02, D20, D25, D26 · verificador: sí
 - [x] T-17 Migración 3: planes, membresías y cobros, con un solo cobro por membresía y periodo · M · depende de: T-10, T-16, D24, D25, D26 · verificador: sí
 - [x] T-18 Reglas y canales de planes: crear, editar y lo que D24 defina para los planes en uso · S · depende de: T-17, D24 · verificador: sí
-- [ ] T-19 Convertir a cliente en una sola transacción: membresía, primer cobro y etapa; avisar si ya hay una igual · M · depende de: T-13, T-18, D25 · verificador: sí
+- [ ] T-19 Convertir a cliente en una sola transacción: membresía, los cobros que ya tocan (desde el inicio hasta hoy) y etapa; avisar si ya hay una igual · M · depende de: T-13, T-18, D25 · verificador: sí
 - [ ] T-20 Pantallas de planes y de conversión, con los cobros de la persona · M · depende de: T-12, T-19 · verificador: no
 - [ ] T-21 Cargar un conjunto ficticio repetible, solo en desarrollo: un lead en cada etapa y una membresía del día 31 · S · depende de: T-14, T-19 · verificador: sí
 - [ ] T-22 Prueba corta: abrir WhatsApp con un texto y ver qué se detecta sin internet y sin WhatsApp · S · depende de: T-02 · verificador: no
