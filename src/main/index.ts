@@ -18,6 +18,13 @@ import {
   listPendingFollowUpsHandler,
   setNextFollowUpHandler,
 } from './follow-ups/handlers';
+import {
+  createPlanHandler,
+  deactivatePlanHandler,
+  listPlansHandler,
+  reactivatePlanHandler,
+  updatePlanHandler,
+} from './plans/handlers';
 
 const isDevelopment = !app.isPackaged;
 
@@ -77,6 +84,11 @@ function registerHandlers(db: AppDatabase): void {
     listFollowUpsForContactHandler(db, input),
   );
   ipcMain.handle(IPC.followUpsListPending, () => listPendingFollowUpsHandler(db));
+  ipcMain.handle(IPC.plansCreate, (_event, input: unknown) => createPlanHandler(db, input));
+  ipcMain.handle(IPC.plansUpdate, (_event, input: unknown) => updatePlanHandler(db, input));
+  ipcMain.handle(IPC.plansList, () => listPlansHandler(db));
+  ipcMain.handle(IPC.plansDeactivate, (_event, input: unknown) => deactivatePlanHandler(db, input));
+  ipcMain.handle(IPC.plansReactivate, (_event, input: unknown) => reactivatePlanHandler(db, input));
 }
 
 // Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.

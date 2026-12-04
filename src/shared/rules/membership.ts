@@ -38,7 +38,7 @@ export function validateMembership(
     ) {
       errors.push({
         code: 'day-invalid',
-        message: 'El día de la membresía debe ser un entero entre 1 y 31.',
+        message: `El día de la membresía debe ser un entero entre 1 y ${MEMBERSHIP_DAY_MAX}.`,
       });
     } else {
       dayOfMonth = input.dayOfMonth;
