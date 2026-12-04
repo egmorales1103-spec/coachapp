@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Contact } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
+import { MembershipsSection } from '../memberships/MembershipsSection';
 import styles from './ContactDetail.module.css';
 import { ContactForm } from './ContactForm';
 import {
@@ -62,6 +63,8 @@ export function ContactDetail({
   useEffect(() => {
     if (state.status === 'loaded' && !isEditing) titleRef.current?.focus();
   }, [state.status, isEditing]);
+
+  const focusTitle = useCallback(() => titleRef.current?.focus(), []);
 
   const backButton = <Button onClick={onBack}>{backLabel}</Button>;
 
@@ -127,6 +130,12 @@ export function ContactDetail({
       </dl>
 
       <StageSection contact={contact} onChanged={showSaved} onReload={() => void loadContact()} />
+      <MembershipsSection
+        key={`memberships-${contact.stage}`}
+        contactId={contact.id}
+        stage={contact.stage}
+        onHiddenAfterRetry={focusTitle}
+      />
       <FollowUpSection key={contact.stage} contactId={contact.id} />
 
       {isEditing ? (

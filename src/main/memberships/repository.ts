@@ -8,6 +8,12 @@ const MEMBERSHIP_COLUMNS =
 
 const CHARGE_COLUMNS = 'id, membership_id, period, due_on, amount_cents, currency, created_on';
 
+const prefixed = (alias: string, columns: string) =>
+  columns
+    .split(', ')
+    .map((column) => `${alias}.${column}`)
+    .join(', ');
+
 export function insertMembership(
   db: AppDatabase,
   contactId: number,
@@ -59,4 +65,25 @@ export function hasMembershipForPlan(db: AppDatabase, contactId: number, planId:
       .pluck()
       .get(contactId, planId) !== undefined
   );
+}
+
+export type MembershipWithPlanName = Membership & { plan_name: string };
+
+export function listMembershipsOfContact(
+  db: AppDatabase,
+  contactId: number,
+): MembershipWithPlanName[] {
+  return db
+    .prepare<[number], MembershipWithPlanName>(
+      `SELECT ${prefixed('m', MEMBERSHIP_COLUMNS)}, p.name AS plan_name FROM memberships m JOIN plans p ON p.id = m.plan_id WHERE m.contact_id = ? ORDER BY m.start_on DESC, m.id DESC`,
+    )
+    .all(contactId);
+}
+
+export function listChargesOfContact(db: AppDatabase, contactId: number): Charge[] {
+  return db
+    .prepare<[number], Charge>(
+      `SELECT ${prefixed('c', CHARGE_COLUMNS)} FROM charges c JOIN memberships m ON m.id = c.membership_id WHERE m.contact_id = ? ORDER BY c.period DESC, c.id DESC`,
+    )
+    .all(contactId);
 }
