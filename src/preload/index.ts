@@ -13,6 +13,11 @@ const api: AppApi = {
   completeFollowUp: (input) => ipcRenderer.invoke(IPC.followUpsComplete, input),
   listFollowUpsForContact: (input) => ipcRenderer.invoke(IPC.followUpsListForContact, input),
   listPendingFollowUps: () => ipcRenderer.invoke(IPC.followUpsListPending),
+  createPlan: (input) => ipcRenderer.invoke(IPC.plansCreate, input),
+  updatePlan: (input) => ipcRenderer.invoke(IPC.plansUpdate, input),
+  listPlans: () => ipcRenderer.invoke(IPC.plansList),
+  deactivatePlan: (input) => ipcRenderer.invoke(IPC.plansDeactivate, input),
+  reactivatePlan: (input) => ipcRenderer.invoke(IPC.plansReactivate, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);

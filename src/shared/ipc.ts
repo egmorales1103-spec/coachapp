@@ -1,5 +1,6 @@
 import type { Contact } from './contact';
 import type { ContactFollowUps, PendingFollowUps } from './follow-up';
+import type { Plan } from './plan';
 import type { Result } from './result';
 
 /**
@@ -22,6 +23,11 @@ export const IPC = {
   followUpsComplete: 'followUps:complete',
   followUpsListForContact: 'followUps:listForContact',
   followUpsListPending: 'followUps:listPending',
+  plansCreate: 'plans:create',
+  plansUpdate: 'plans:update',
+  plansList: 'plans:list',
+  plansDeactivate: 'plans:deactivate',
+  plansReactivate: 'plans:reactivate',
 } as const;
 
 export interface ContactDraft {
@@ -34,6 +40,12 @@ export interface ContactDraft {
 export interface FollowUpDraft {
   dueOn?: unknown;
   note: unknown;
+}
+
+export interface PlanDraft {
+  name: unknown;
+  amountCents: unknown;
+  currency: unknown;
 }
 
 export interface AppApi {
@@ -50,4 +62,9 @@ export interface AppApi {
   }): Promise<Result<ContactFollowUps>>;
   listFollowUpsForContact(input: { contactId: unknown }): Promise<Result<ContactFollowUps>>;
   listPendingFollowUps(): Promise<Result<PendingFollowUps>>;
+  createPlan(input: PlanDraft): Promise<Result<Plan>>;
+  updatePlan(input: PlanDraft & { id: unknown }): Promise<Result<Plan>>;
+  listPlans(): Promise<Result<Plan[]>>;
+  deactivatePlan(input: { id: unknown }): Promise<Result<Plan>>;
+  reactivatePlan(input: { id: unknown }): Promise<Result<Plan>>;
 }
