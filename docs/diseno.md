@@ -186,6 +186,7 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 - Licencia: ISC. Copyright (c) 2026 Lucide Icons and Contributors. Origen: paquete npm `lucide-static`.
 - Se copian a la app solo los SVG que se usan, con el `LICENSE` al lado. No se agrega la librería completa.
 - Usados en la maqueta: `users`, `layout-dashboard`, `kanban`, `wallet`, `calendar-check`, `hard-drive-download`, `search`, `plus`, `user-round-plus`, `circle-check`, `clock-3`, `circle-alert`, `circle-slash`, `triangle-alert`, `loader-circle`, `refresh-cw`.
+- Agregados por las tareas: `tag` (sección «Planes», T-20a).
 - Un ícono nunca va solo: siempre lleva texto visible o `aria-label`.
 
 ## 8. Ícono de la app
