@@ -1,6 +1,6 @@
 # Ficha de tarea — T-19: convertir a cliente
 
-Estado: **aprobada (4 dic 2026): decisiones 1 a 9 como se propusieron** · CRM: CD-T-19 en `docs/plan_crm.json` · Entrega 1 · Tamaño M (una sesión) · Verificador independiente: **sí** · Revisión humana: **sí** (cobros, regla de negocio y dinero)
+Estado: **aprobada (4 dic 2026): decisiones 1 a 9 como se propusieron; decisiones 10 a 12 tras la verificación, el mismo día** · CRM: CD-T-19 en `docs/plan_crm.json` · Entrega 1 · Tamaño M (una sesión) · Verificador independiente: **sí** · Revisión humana: **sí** (cobros, regla de negocio y dinero)
 
 ## Objetivo
 
@@ -87,6 +87,9 @@ Servicio externo caído
 7. **Reloj retrocedido (D20).** La última fecha de apertura llega en T-23. Recomendado: T-19 llama a `generateCharges` con `lastSeenOn = null` y no avisa; T-24 conecta el control. Es un hueco conocido hasta T-23, solo con datos ficticios.
 8. **Fecha de inicio muy lejana.** D25 acepta pasada o futura, y `parseIsoDate` ya limita a 2000–2100. Recomendado: **ningún tope de negocio** más; la vista previa muestra la cantidad (por ejemplo, 80 cobros) y el coach decide. Alternativa: frenar inicios de más de 12 meses atrás.
 9. **Tamaño del PR.** Como en T-11 y T-18, se acepta un PR de hasta unas 750 líneas si cerca del 60 % son pruebas.
+10. **Tamaño real (aprobado el 4 dic 2026).** El PR quedó en unas 1044 líneas: unas 300 de código y unas 640 de pruebas. Se acepta así, porque la tabla de fechas de inicio cubre febrero, bisiestos y los días 29, 30 y 31.
+11. **Cantidad nueva en `charge-count-changed` (hallazgo del verificador, aprobado el 4 dic 2026).** Va solo dentro del mensaje («ahora se crearían N»), no como campo aparte. T-20 vuelve a pedir la vista previa, que de todos modos necesita para mostrar los cobros nuevos.
+12. **Causa de las fallas inesperadas (hallazgo del verificador, aprobado el 4 dic 2026).** `conversion-failed` y `conversion-preview-failed` muestran un mensaje claro pero no guardan la causa técnica, igual que contactos y planes. Se resuelve en una tarea aparte (T-60), para todos los módulos a la vez y sin datos personales; se agrega al plan al cerrar T-19.
 
 ## Riesgos
 
