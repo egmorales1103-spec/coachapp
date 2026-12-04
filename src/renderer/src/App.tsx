@@ -7,13 +7,15 @@ import { Tag } from './components/Tag';
 import { ContactsScreen } from './contacts/ContactsScreen';
 import { FollowUpsScreen } from './follow-ups/FollowUpsScreen';
 import { PipelineScreen } from './pipeline/PipelineScreen';
+import { PlansScreen } from './plans/PlansScreen';
 
-type Section = 'contacts' | 'pipeline' | 'followUps';
+type Section = 'contacts' | 'pipeline' | 'followUps' | 'plans';
 
 const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
   { id: 'contacts', label: 'Contactos', icon: 'users' },
   { id: 'pipeline', label: 'Pipeline', icon: 'kanban' },
   { id: 'followUps', label: 'Seguimientos', icon: 'calendar-check' },
+  { id: 'plans', label: 'Planes', icon: 'tag' },
 ];
 
 export function App() {
@@ -63,6 +65,7 @@ export function App() {
         {section === 'followUps' && (
           <FollowUpsScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
         )}
+        {section === 'plans' && <PlansScreen key={navigationCount} />}
       </main>
     </div>
   );
