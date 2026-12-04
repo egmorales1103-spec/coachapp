@@ -2,6 +2,8 @@ import type { Result, RuleError } from '../result';
 import { dateParts, type IsoDate, parseIsoDate } from './date';
 import { type Money, parseMoney } from './money';
 
+export const MEMBERSHIP_DAY_MAX = 31;
+
 export interface Membership {
   startDate: IsoDate;
   dayOfMonth: number;
@@ -32,7 +34,7 @@ export function validateMembership(
       typeof input.dayOfMonth !== 'number' ||
       !Number.isInteger(input.dayOfMonth) ||
       input.dayOfMonth < 1 ||
-      input.dayOfMonth > 31
+      input.dayOfMonth > MEMBERSHIP_DAY_MAX
     ) {
       errors.push({
         code: 'day-invalid',

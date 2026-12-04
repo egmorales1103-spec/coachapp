@@ -16,6 +16,7 @@ import { describeStartupError } from '../src/main/db/startup-error';
 import { CONTACT_STAGES } from '../src/shared/rules';
 
 const VALID_DATE = '2027-01-15';
+const UP_TO_TWO = [createContacts, addContactDetails];
 
 let folder: string;
 let opened: AppDatabase[];
@@ -115,7 +116,7 @@ describe('migración 2: caso normal', () => {
 
   it('lleva una base en versión 1 con contactos a la versión 2 sin perder nada', () => {
     seedVersionOne();
-    const db = open();
+    const db = open(UP_TO_TWO);
     expect(version(db)).toBe(2);
     expect(db.prepare('SELECT name, stage, created_on, phone, origin FROM contacts').all()).toEqual(
       [
@@ -145,7 +146,7 @@ describe('migración 2: caso normal', () => {
   });
 
   it('una base nueva llega a la versión 2 sin copia previa', () => {
-    const db = open();
+    const db = open(UP_TO_TWO);
     expect(version(db)).toBe(2);
     expect(copies()).toEqual([]);
   });
@@ -398,7 +399,7 @@ describe('migración 2: fallas al migrar', () => {
   });
 
   it('una base en versión 2 abierta solo con la migración 1 se frena sin tocarla', () => {
-    open().close();
+    open(UP_TO_TWO).close();
     const error = catchError(() => open([createContacts]));
     expect((error as MigrationError).kind).toBe('newer-database');
     expect(version(inspect(path()))).toBe(2);

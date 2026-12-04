@@ -5,4 +5,5 @@ export * from './date';
 export * from './follow-up';
 export * from './membership';
 export * from './money';
+export * from './plan';
 export * from './stage';
