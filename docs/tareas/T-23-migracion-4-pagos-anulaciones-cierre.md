@@ -117,6 +117,7 @@ Servicio externo caído
 11. **La fila de `app_state` no se borra** (hallazgo del verificador, aprobado el 7 dic 2026). Un trigger lo impide, así T-24 siempre la encuentra.
 12. **Largo del motivo** (hallazgo del verificador, aprobado el 7 dic 2026). Los 200 caracteres se cuentan en caracteres Unicode, como SQLite; T-27 no debe usar `.length` de JavaScript, que cuenta unidades UTF-16 (un emoji vale 2).
 13. **Ids de eventos positivos** (hallazgo del verificador, aprobado el 7 dic 2026). `charge_events` exige `id > 0` y el trigger de la decisión 10 solo mira ids positivos, porque en un `BEFORE INSERT` SQLite ve como -1 el id que todavía no asignó; con un evento de id -1 la base habría rechazado todos los eventos siguientes.
+14. **Ids explícitos extremos: riesgo aceptado** (hallazgo del verificador, aprobado el 7 dic 2026). Un evento con un id explícito igual al máximo entero de 64 bits deja a `AUTOINCREMENT` sin id siguiente y traba los eventos nuevos; pasa igual en todas las tablas de las migraciones 1 a 3. No se corrige: un tope en el `CHECK` solo mueve el problema y rechazar todo id explícito depende de un comportamiento no documentado de SQLite. La base defiende contra errores plausibles del código, no contra SQL armado a mano, y los repositorios nunca envían ids.
 
 ## Riesgos
 
