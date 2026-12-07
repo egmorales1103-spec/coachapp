@@ -1,7 +1,18 @@
 import { MigrationError } from './migrate';
 import { PremigrationCopyError } from './premigration-copy';
 
-const FILE_PROBLEM_CODES = ['SQLITE_BUSY', 'SQLITE_LOCKED', 'SQLITE_READONLY', 'SQLITE_FULL'];
+const FILE_PROBLEM_CODES = [
+  'SQLITE_BUSY',
+  'SQLITE_LOCKED',
+  'SQLITE_READONLY',
+  'SQLITE_FULL',
+  'SQLITE_CANTOPEN',
+  'EBUSY',
+  'EPERM',
+  'EACCES',
+  'EROFS',
+  'ENOSPC',
+];
 
 function errorCode(error: unknown): string | undefined {
   if (error instanceof Error) {

@@ -13,6 +13,11 @@ import {
 import { type AppDatabase, getSqliteVersion, openDatabase } from './db/open';
 import { describeStartupError } from './db/startup-error';
 import {
+  FictitiousDataError,
+  openFictitiousDatabase,
+  shouldLoadFictitiousData,
+} from './dev/fictitious-data';
+import {
   completeFollowUpHandler,
   listFollowUpsForContactHandler,
   listPendingFollowUpsHandler,
@@ -32,6 +37,11 @@ import {
 } from './plans/handlers';
 
 const isDevelopment = !app.isPackaged;
+const usesFictitiousData = shouldLoadFictitiousData({
+  isPackaged: app.isPackaged,
+  env: process.env,
+});
+const windowTitle = usesFictitiousData ? `${APP_NAME} (datos ficticios)` : APP_NAME;
 
 // Desarrollo y producción nunca comparten carpeta de datos (regla 2 del manual).
 const dataPath = join(app.getPath('appData'), isDevelopment ? `${DATA_FOLDER}-dev` : DATA_FOLDER);
@@ -44,7 +54,7 @@ function createWindow(): void {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
-    title: APP_NAME,
+    title: windowTitle,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -58,6 +68,7 @@ function createWindow(): void {
   // La app no navega a otras páginas ni abre ventanas nuevas.
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
+  if (usesFictitiousData) window.on('page-title-updated', (event) => event.preventDefault());
 
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
   if (isDevelopment && devServerUrl) {
@@ -112,10 +123,14 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     let db: AppDatabase;
     try {
-      db = openDatabase(join(dataPath, 'datos.db'));
+      db = usesFictitiousData
+        ? openFictitiousDatabase(dataPath)
+        : openDatabase(join(dataPath, 'datos.db'));
     } catch (error) {
       // Sin base no se abre la ventana principal: se explica el problema y se cierra.
-      dialog.showErrorBox(`${APP_NAME}: no se pudo iniciar`, describeStartupError(error));
+      const startupMessage =
+        error instanceof FictitiousDataError ? error.message : describeStartupError(error);
+      dialog.showErrorBox(`${APP_NAME}: no se pudo iniciar`, startupMessage);
       app.exit(1);
       return;
     }
