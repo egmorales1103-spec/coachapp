@@ -129,6 +129,8 @@ describe('memberships:convert, caso normal', () => {
               amount_cents: MONTHLY_PRICE,
               currency: 'CRC',
               created_on: TODAY,
+              paid_on: null,
+              voided_on: null,
             },
           ],
         },
@@ -528,6 +530,17 @@ describe('dato inválido o faltante', () => {
     expect(codeOf(preview(db, input))).toBe('duplicate-membership');
     expect(codeOf(convert(db, { ...input, expectedChargeCount: 1 }))).toBe('duplicate-membership');
     expect(snapshot(db)).toEqual(before);
+  });
+
+  it('si la membresía del mismo contacto y plan está cerrada, crea una nueva', () => {
+    const db = open();
+    const { contactId, planId } = seed(db);
+    db.prepare(
+      "INSERT INTO memberships (contact_id, plan_id, start_on, day_of_month, price_cents, currency, created_on, closed_on) VALUES (?, ?, '2026-01-10', 10, 100, 'CRC', '2026-01-10', '2026-06-30')",
+    ).run(contactId, planId);
+    const result = convertWithPreview(db, { contactId, planId, startOn: TODAY });
+    expect(result.ok).toBe(true);
+    expect(snapshot(db).memberships).toHaveLength(2);
   });
 
   it('una membresía de otro plan o de otra persona no cuenta como igual', () => {

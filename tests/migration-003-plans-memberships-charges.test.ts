@@ -15,6 +15,7 @@ import { MAX_AMOUNT_CENTS, PLAN_NAME_MAX_LENGTH } from '../src/shared/rules';
 
 const VALID_DATE = '2027-01-15';
 const UP_TO_TWO = [createContacts, addContactDetails];
+const UP_TO_THREE = [...UP_TO_TWO, addPlansMembershipsCharges];
 const NEW_TABLES_SQL =
   "SELECT name FROM sqlite_master WHERE name IN ('plans', 'memberships', 'charges')";
 
@@ -128,7 +129,7 @@ describe('migración 3: caso normal', () => {
     expect(addPlansMembershipsCharges.version).toBe(3);
     seedVersionTwo();
     const before = snapshotVersionTwo(inspect(path()));
-    const db = open();
+    const db = open(UP_TO_THREE);
     expect(version(db)).toBe(3);
     expect(snapshotVersionTwo(db)).toEqual(before);
     expect(db.prepare(NEW_TABLES_SQL).pluck().all()).toHaveLength(3);

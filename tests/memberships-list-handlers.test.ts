@@ -102,6 +102,8 @@ describe('memberships:listForContact, caso normal', () => {
       amount_cents: MONTHLY_PRICE,
       currency: 'CRC',
       created_on: TODAY,
+      paid_on: null,
+      voided_on: null,
       status: 'vencido',
     });
     expect(list(db, { contactId })).toEqual({
@@ -136,6 +138,21 @@ describe('memberships:listForContact, caso normal', () => {
     convert(db, contactId, seedPlan(db), '2026-12-10');
     expect(chargeSummary(db, contactId)).toEqual([
       [{ period: '2026-12', due_on: '2026-12-10', status: 'pendiente' }],
+    ]);
+  });
+
+  it('muestra «pagado» y «anulado» según paid_on y voided_on, y el resto como antes', () => {
+    const db = open();
+    const contactId = seedContact(db);
+    convert(db, contactId, seedPlan(db), '2026-09-15');
+    db.prepare("UPDATE charges SET paid_on = '2026-09-20' WHERE period = '2026-09'").run();
+    db.prepare("UPDATE charges SET voided_on = '2026-10-02' WHERE period = '2026-10'").run();
+    expect(chargeSummary(db, contactId)).toEqual([
+      [
+        { period: '2026-11', due_on: '2026-11-15', status: 'vencido' },
+        { period: '2026-10', due_on: '2026-10-15', status: 'anulado' },
+        { period: '2026-09', due_on: '2026-09-15', status: 'pagado' },
+      ],
     ]);
   });
 
