@@ -317,6 +317,27 @@ describe('migración 4: la base rechaza datos inválidos', () => {
     },
   );
 
+  it.each([-1, 0])('rechaza un evento con id %i y después guarda uno normal', (id) => {
+    const { db, chargeId } = openWithCharge();
+    expectConstraint(() => insertEvent(db, chargeId, { id }));
+    expect(count(db, 'charge_events')).toBe(0);
+    insertEvent(db, chargeId);
+    insertEvent(db, chargeId, { kind: 'payment_voided', reason: 'Error' });
+    expect(db.prepare('SELECT id FROM charge_events ORDER BY id').pluck().all()).toEqual([1, 2]);
+  });
+
+  it('un REPLACE con id NULL entra como evento nuevo', () => {
+    const { db, chargeId } = openWithCharge();
+    insertEvent(db, chargeId, { kind: 'charge_voided', reason: 'Vacaciones' });
+    db.prepare(
+      "REPLACE INTO charge_events (id, charge_id, kind, occurred_on, reason, created_on) VALUES (NULL, ?, 'charge_void_undone', '2026-09-21', 'Error', '2026-09-21')",
+    ).run(chargeId);
+    expect(db.prepare('SELECT id, kind FROM charge_events ORDER BY id').all()).toEqual([
+      { id: 1, kind: 'charge_voided' },
+      { id: 2, kind: 'charge_void_undone' },
+    ]);
+  });
+
   it('un evento nuevo sin id se sigue guardando después de otros', () => {
     const { db, chargeId } = openWithCharge();
     insertEvent(db, chargeId, { kind: 'charge_voided', reason: 'Vacaciones' });
