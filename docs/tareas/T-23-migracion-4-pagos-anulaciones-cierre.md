@@ -116,6 +116,7 @@ Servicio externo caído
 10. **Eventos reescritos con REPLACE** (hallazgo del verificador, aprobado el 7 dic 2026). Un trigger `BEFORE INSERT` rechaza un evento con un id que ya existe, porque `REPLACE` borra la fila vieja sin disparar el trigger de borrado. Se prefirió a activar `recursive_triggers`, que cambiaría el comportamiento de todas las tablas.
 11. **La fila de `app_state` no se borra** (hallazgo del verificador, aprobado el 7 dic 2026). Un trigger lo impide, así T-24 siempre la encuentra.
 12. **Largo del motivo** (hallazgo del verificador, aprobado el 7 dic 2026). Los 200 caracteres se cuentan en caracteres Unicode, como SQLite; T-27 no debe usar `.length` de JavaScript, que cuenta unidades UTF-16 (un emoji vale 2).
+13. **Ids de eventos positivos** (hallazgo del verificador, aprobado el 7 dic 2026). `charge_events` exige `id > 0` y el trigger de la decisión 10 solo mira ids positivos, porque en un `BEFORE INSERT` SQLite ve como -1 el id que todavía no asignó; con un evento de id -1 la base habría rechazado todos los eventos siguientes.
 
 ## Riesgos
 
