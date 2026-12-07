@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import type { Result } from '../../shared/result';
 import type { ContactStage } from '../../shared/rules/contact';
 import { addDays, type IsoDate, parseIsoDate } from '../../shared/rules/date';
@@ -160,13 +161,35 @@ export function loadFictitiousData(db: AppDatabase, today: () => string = localT
   }).immediate();
 }
 
+const fictitiousFileProblem = (cause: unknown) =>
+  new FictitiousDataError(
+    `No se pudo recrear ${FICTITIOUS_DATABASE_FILE}: el archivo está abierto en otro programa o la carpeta no deja escribir. No se tocó datos.db.`,
+    { cause },
+  );
+
+const isCantOpen = (error: unknown): boolean =>
+  error instanceof Database.SqliteError && error.code.startsWith('SQLITE_CANTOPEN');
+
+function openFictitiousFile(filePath: string): AppDatabase {
+  try {
+    return openDatabase(filePath);
+  } catch (error) {
+    if (isCantOpen(error)) throw fictitiousFileProblem(error);
+    throw error;
+  }
+}
+
 export function openFictitiousDatabase(
   folder: string,
   today: () => string = localToday,
 ): AppDatabase {
   const filePath = join(folder, FICTITIOUS_DATABASE_FILE);
-  rmSync(filePath, { force: true });
-  const db = openDatabase(filePath);
+  try {
+    rmSync(filePath, { force: true });
+  } catch (error) {
+    throw fictitiousFileProblem(error);
+  }
+  const db = openFictitiousFile(filePath);
   try {
     loadFictitiousData(db, today);
     return db;
