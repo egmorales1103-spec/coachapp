@@ -13,6 +13,8 @@ import type { Money } from './money';
 
 export const DAYS_BEFORE_DUE = 7;
 
+export const VOID_REASON_MAX_LENGTH = 200;
+
 export interface PlannedCharge {
   period: Period;
   dueDate: IsoDate;
