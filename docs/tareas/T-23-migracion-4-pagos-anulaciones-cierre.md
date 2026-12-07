@@ -113,6 +113,9 @@ Servicio externo caído
 7. **Monto del pago.** Recomendado: **no guardarlo**. Sin pagos parciales (D11), lo pagado es siempre el `amount_cents` del cobro, ya guardado y fijo. Guardarlo de nuevo abriría la puerta a que no coincidan.
 8. **Ajustes a canales existentes dentro de T-23.** Recomendado: sí, los dos (estado del cobro en `listForContact` y «membresía igual y activa» en la conversión), porque sin ellos la app mostraría «pendiente» un cobro pagado en cuanto T-26 exista, y la nota del 4 dic 2026 lo asignó a T-23. Son unas 15 líneas.
 9. **Motivo.** Recomendado: de 1 a 200 caracteres, que no sea solo espacios, con el largo en `src/shared/rules` (`VOID_REASON_MAX_LENGTH`) para que la base y la regla de T-27 no se separen. Alternativa: 500.
+10. **Eventos reescritos con REPLACE** (hallazgo del verificador, aprobado el 7 dic 2026). Un trigger `BEFORE INSERT` rechaza un evento con un id que ya existe, porque `REPLACE` borra la fila vieja sin disparar el trigger de borrado. Se prefirió a activar `recursive_triggers`, que cambiaría el comportamiento de todas las tablas.
+11. **La fila de `app_state` no se borra** (hallazgo del verificador, aprobado el 7 dic 2026). Un trigger lo impide, así T-24 siempre la encuentra.
+12. **Largo del motivo** (hallazgo del verificador, aprobado el 7 dic 2026). Los 200 caracteres se cuentan en caracteres Unicode, como SQLite; T-27 no debe usar `.length` de JavaScript, que cuenta unidades UTF-16 (un emoji vale 2).
 
 ## Riesgos
 
