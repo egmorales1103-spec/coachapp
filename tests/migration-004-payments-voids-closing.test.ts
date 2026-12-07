@@ -299,6 +299,31 @@ describe('migración 4: la base rechaza datos inválidos', () => {
     expect(db.prepare('SELECT reason FROM charge_events').pluck().all()).toEqual(['Vacaciones']);
   });
 
+  it.each(['REPLACE INTO', 'INSERT OR REPLACE INTO'])(
+    'no deja reescribir un evento con %s y su id',
+    (verb) => {
+      const { db, chargeId } = openWithCharge();
+      insertEvent(db, chargeId, { kind: 'charge_voided', reason: 'Vacaciones' });
+      const original = db.prepare('SELECT * FROM charge_events').all();
+      const error = expectConstraint(() =>
+        db
+          .prepare(
+            `${verb} charge_events (id, charge_id, kind, occurred_on, reason, created_on) VALUES (1, ?, 'payment', '2026-09-20', NULL, '2026-09-20')`,
+          )
+          .run(chargeId),
+      ) as Error;
+      expect(error.message).toMatch(/eventos de un cobro no se reemplazan/);
+      expect(db.prepare('SELECT * FROM charge_events').all()).toEqual(original);
+    },
+  );
+
+  it('un evento nuevo sin id se sigue guardando después de otros', () => {
+    const { db, chargeId } = openWithCharge();
+    insertEvent(db, chargeId, { kind: 'charge_voided', reason: 'Vacaciones' });
+    insertEvent(db, chargeId, { kind: 'charge_void_undone', reason: 'Error' });
+    expect(db.prepare('SELECT id FROM charge_events ORDER BY id').pluck().all()).toEqual([1, 2]);
+  });
+
   it('no deja borrar un cobro con eventos', () => {
     const { db, chargeId } = openWithCharge();
     insertEvent(db, chargeId);
@@ -313,6 +338,30 @@ describe('migración 4: la base rechaza datos inválidos', () => {
       expect(count(db, 'app_state')).toBe(1);
     },
   );
+
+  it('no deja borrar la fila de app_state', () => {
+    const db = open();
+    const error = expectConstraint(() => db.prepare('DELETE FROM app_state').run()) as Error;
+    expect(error.message).toMatch(/estado de la aplicación no se borra/);
+    expect(db.prepare('SELECT * FROM app_state').all()).toEqual([{ id: 1, last_seen_on: null }]);
+  });
+
+  it('un REPLACE de la fila de app_state la deja con id 1 y una fecha válida o rechaza', () => {
+    const db = open();
+    const replace = (lastSeenOn: unknown) =>
+      db.prepare('REPLACE INTO app_state (id, last_seen_on) VALUES (1, ?)').run(lastSeenOn);
+    replace('2026-12-07');
+    expect(db.prepare('SELECT * FROM app_state').all()).toEqual([
+      { id: 1, last_seen_on: '2026-12-07' },
+    ]);
+    expectConstraint(() => replace('2026-02-30'));
+    expectConstraint(() =>
+      db.prepare("REPLACE INTO app_state (id, last_seen_on) VALUES (2, '2026-12-07')").run(),
+    );
+    expect(db.prepare('SELECT * FROM app_state').all()).toEqual([
+      { id: 1, last_seen_on: '2026-12-07' },
+    ]);
+  });
 
   it('rechaza dos membresías activas del mismo contacto y plan', () => {
     const { db, membershipId } = openWithCharge();
