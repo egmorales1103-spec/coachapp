@@ -6,7 +6,6 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContactHandler } from '../src/main/contacts/handlers';
 import { openDatabase } from '../src/main/db/open';
-import { describeStartupError } from '../src/main/db/startup-error';
 import {
   FICTITIOUS_DATABASE_FILE,
   FictitiousDataError,
@@ -40,6 +39,9 @@ const track = <T extends Database.Database>(db: T): T => {
   opened.push(db);
   return db;
 };
+
+const FILE_PROBLEM_MESSAGE =
+  'No se pudo recrear datos-ficticios.db: el archivo está abierto en otro programa o la carpeta no deja escribir. No se tocó datos.db.';
 
 const fictitiousPath = () => join(folder, FICTITIOUS_DATABASE_FILE);
 
@@ -381,7 +383,8 @@ describe('loadFictitiousData, archivo o disco con problemas', () => {
     const otherInstance = track(new Database(fictitiousPath()));
     otherInstance.exec('BEGIN EXCLUSIVE');
     const error = catchError(() => loadInFolder());
-    expect(describeStartupError(error)).toMatch(/^No se pudo escribir en el archivo de datos/);
+    expect(error).toBeInstanceOf(FictitiousDataError);
+    expect((error as Error).message).toBe(FILE_PROBLEM_MESSAGE);
     otherInstance.exec('ROLLBACK');
     otherInstance.close();
     expect(countOf(readOnly(fictitiousPath()), 'contacts')).toBe(8);
@@ -398,7 +401,8 @@ describe('loadFictitiousData, archivo o disco con problemas', () => {
       });
       try {
         const error = catchError(() => loadInFolder());
-        expect(describeStartupError(error)).toMatch(/^No se pudo escribir en el archivo de datos/);
+        expect(error).toBeInstanceOf(FictitiousDataError);
+        expect((error as Error).message).toBe(FILE_PROBLEM_MESSAGE);
         expect(existsSync(fictitiousPath())).toBe(false);
       } finally {
         execFileSync('icacls', [folder, '/remove:d', everyone], { stdio: 'ignore' });
@@ -407,21 +411,20 @@ describe('loadFictitiousData, archivo o disco con problemas', () => {
     },
   );
 
-  it.each(['EBUSY', 'EPERM', 'EACCES', 'EROFS', 'ENOSPC', 'SQLITE_CANTOPEN'])(
-    'el error %s al recrear el archivo da el mensaje claro de archivo',
-    (code) => {
-      const error = Object.assign(new Error('falla simulada'), { code });
-      expect(describeStartupError(error)).toMatch(/^No se pudo escribir en el archivo de datos/);
-    },
-  );
-
-  it('un -wal que quedó de una sesión cortada no se mezcla con el conjunto nuevo', () => {
-    const interrupted = loadInFolder();
+  it('un -wal y un -shm de una sesión cortada con otro hoy no se mezclan con el conjunto nuevo', () => {
+    const interrupted = loadInFolder(folder, () => '2027-06-15');
     const staleWal = readFileSync(`${fictitiousPath()}-wal`);
+    const staleShm = readFileSync(`${fictitiousPath()}-shm`);
     interrupted.close();
     writeFileSync(`${fictitiousPath()}-wal`, staleWal);
-    const db = loadInFolder();
-    expect(countOf(db, 'contacts')).toBe(8);
-    expect(countOf(db, 'charges')).toBe(12);
+    writeFileSync(`${fictitiousPath()}-shm`, staleShm);
+    const reloaded = withoutIds(loadInFolder());
+    const cleanFolder = mkdtempSync(join(tmpdir(), 'coachdesk-ficticio-'));
+    try {
+      expect(reloaded).toEqual(withoutIds(loadInFolder(cleanFolder)));
+    } finally {
+      for (const db of opened) if (db.open) db.close();
+      rmSync(cleanFolder, { recursive: true, force: true });
+    }
   });
 });
