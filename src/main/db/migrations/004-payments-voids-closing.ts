@@ -67,6 +67,13 @@ BEGIN
   SELECT RAISE(ABORT, 'Los eventos de un cobro no se borran: se agrega uno nuevo.');
 END`;
 
+const FORBID_CHARGE_EVENT_REPLACE = `
+CREATE TRIGGER charge_events_no_replace BEFORE INSERT ON charge_events
+WHEN EXISTS (SELECT 1 FROM charge_events WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'Los eventos de un cobro no se reemplazan: se agrega uno nuevo.');
+END`;
+
 const ADD_CLOSED_ON = `
 ALTER TABLE memberships ADD COLUMN closed_on TEXT${dateChecks('closed_on', true)}`;
 
@@ -82,6 +89,12 @@ CREATE TABLE app_state (
 
 const INSERT_APP_STATE_ROW = `
 INSERT INTO app_state (id, last_seen_on) VALUES (1, NULL)`;
+
+const FORBID_APP_STATE_DELETE = `
+CREATE TRIGGER app_state_no_delete BEFORE DELETE ON app_state
+BEGIN
+  SELECT RAISE(ABORT, 'El estado de la aplicación no se borra.');
+END`;
 
 export const addPaymentsVoidsClosing: Migration = {
   version: 4,
@@ -100,9 +113,11 @@ export const addPaymentsVoidsClosing: Migration = {
     db.exec(CREATE_CHARGE_EVENTS_INDEX);
     db.exec(FORBID_CHARGE_EVENT_UPDATE);
     db.exec(FORBID_CHARGE_EVENT_DELETE);
+    db.exec(FORBID_CHARGE_EVENT_REPLACE);
     db.exec(ADD_CLOSED_ON);
     db.exec(CREATE_ONE_ACTIVE_MEMBERSHIP_PER_PLAN);
     db.exec(CREATE_APP_STATE);
     db.exec(INSERT_APP_STATE_ROW);
+    db.exec(FORBID_APP_STATE_DELETE);
   },
 };
