@@ -39,7 +39,7 @@ CREATE INDEX charges_by_paid_on ON charges (paid_on)`;
 
 const CREATE_CHARGE_EVENTS = `
 CREATE TABLE charge_events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id > 0),
   charge_id INTEGER NOT NULL REFERENCES charges(id) ON DELETE RESTRICT,
   kind TEXT NOT NULL CHECK (kind IN (${KINDS_SQL})),
   occurred_on TEXT NOT NULL${dateChecks('occurred_on', false)},
@@ -69,7 +69,7 @@ END`;
 
 const FORBID_CHARGE_EVENT_REPLACE = `
 CREATE TRIGGER charge_events_no_replace BEFORE INSERT ON charge_events
-WHEN EXISTS (SELECT 1 FROM charge_events WHERE id = NEW.id)
+WHEN NEW.id > 0 AND EXISTS (SELECT 1 FROM charge_events WHERE id = NEW.id)
 BEGIN
   SELECT RAISE(ABORT, 'Los eventos de un cobro no se reemplazan: se agrega uno nuevo.');
 END`;
