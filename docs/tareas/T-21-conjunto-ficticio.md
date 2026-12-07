@@ -99,6 +99,7 @@ Servicio externo caído
 6. **Teléfonos.** Un número inventado de 8 dígitos puede ser de alguien real, y con T-22 el enlace de WhatsApp le escribiría. Recomendado: números que en Costa Rica no se asignan a abonados, **`1000 0001` a `1000 0008`** (los que empiezan con 1 son códigos cortos), que la regla de D22 acepta y guarda como `+5061000000x`. Alternativa: dejar todos sin teléfono, pero entonces no se prueba el formato ni la búsqueda por teléfono.
 7. **Membresía del día 31.** Recomendado: **inicio fijo 2026-01-31**, que pasa por febrero (28) y por meses de 30 días, con un resultado fácil de calcular a mano. Alternativa: el último 31 de hace dos meses, que según el mes puede no pasar por ningún mes corto.
 8. **Aviso en la ventana.** Recomendado: el título dice «CoachDesk (datos ficticios)» mientras se usa ese archivo, para no confundirlo con `datos.db`. Cuesta una línea. Alternativa: sin aviso.
+9. **Mensajes de error de arranque (hallazgo del verificador, aprobado el 7 dic 2026).** La app instalada no cambia: los errores del archivo ficticio (borrar o abrir) se muestran con un FictitiousDataError propio del modo de desarrollo. Mejorar los mensajes de la app instalada, si hace falta, va en una tarea aparte.
 
 ## Riesgos
 
