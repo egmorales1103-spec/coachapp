@@ -6,7 +6,8 @@ import type { AppDatabase } from '../db/open';
 const MEMBERSHIP_COLUMNS =
   'id, contact_id, plan_id, start_on, day_of_month, price_cents, currency, created_on';
 
-const CHARGE_COLUMNS = 'id, membership_id, period, due_on, amount_cents, currency, created_on';
+const CHARGE_COLUMNS =
+  'id, membership_id, period, due_on, amount_cents, currency, created_on, paid_on, voided_on';
 
 const prefixed = (alias: string, columns: string) =>
   columns
@@ -56,11 +57,15 @@ export function insertCharge(
     ) as Charge;
 }
 
-export function hasMembershipForPlan(db: AppDatabase, contactId: number, planId: number): boolean {
+export function hasActiveMembershipForPlan(
+  db: AppDatabase,
+  contactId: number,
+  planId: number,
+): boolean {
   return (
     db
       .prepare<[number, number], number>(
-        'SELECT 1 FROM memberships WHERE contact_id = ? AND plan_id = ? LIMIT 1',
+        'SELECT 1 FROM memberships WHERE contact_id = ? AND plan_id = ? AND closed_on IS NULL LIMIT 1',
       )
       .pluck()
       .get(contactId, planId) !== undefined

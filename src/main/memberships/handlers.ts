@@ -20,7 +20,7 @@ import { findContactById, insertStageChange, updateContactStage } from '../conta
 import type { AppDatabase } from '../db/open';
 import { findPlanById } from '../plans/repository';
 import {
-  hasMembershipForPlan,
+  hasActiveMembershipForPlan,
   insertCharge,
   insertMembership,
   listChargesOfContact,
@@ -128,10 +128,10 @@ function planConversion(
   if (plan.deactivated_on !== null) {
     return fail('plan-inactive', 'El plan está desactivado. Elegí un plan activo o reactivalo.');
   }
-  if (hasMembershipForPlan(db, contact.id, plan.id)) {
+  if (hasActiveMembershipForPlan(db, contact.id, plan.id)) {
     return fail(
       'duplicate-membership',
-      'Esta persona ya tiene una membresía con este plan. No se creó otra.',
+      'Esta persona ya tiene una membresía activa con este plan. No se creó otra.',
     );
   }
   const terms = validateMembership({
@@ -213,7 +213,11 @@ function chargesByMembership(
   const grouped = new Map<number, ContactCharge[]>();
   for (const charge of listChargesOfContact(db, contactId)) {
     const status = chargeStatus(
-      { dueDate: charge.due_on as IsoDate, paidOn: null, voided: false },
+      {
+        dueDate: charge.due_on as IsoDate,
+        paidOn: charge.paid_on as IsoDate | null,
+        voided: charge.voided_on !== null,
+      },
       todayDate,
     );
     if (!status.ok) return status;

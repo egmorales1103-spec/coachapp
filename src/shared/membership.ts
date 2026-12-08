@@ -22,6 +22,8 @@ export interface Charge {
   amount_cents: number;
   currency: Currency;
   created_on: string;
+  paid_on: string | null;
+  voided_on: string | null;
 }
 
 export interface ConversionPreview {
