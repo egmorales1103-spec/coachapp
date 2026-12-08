@@ -78,6 +78,7 @@ Servicio externo caído
 5. **Tamaño.** Tiene proceso principal, preload e interfaz. Recomendado: un solo PR; si pasa de 400 líneas sin pruebas, se divide en T-25a (vigilante, canal y evento) y T-25b (aviso).
 6. **Reloj atrasado no se reintenta cada minuto** (desvío aprobado el 8 dic 2026). Solo un resultado `failed` deja el día sin resolver; con `clock-behind` se espera a que cambie la fecha, porque reintentar con la misma fecha da siempre el mismo resultado.
 7. **Aviso cerrado** (hallazgo del verificador, aprobado el 8 dic 2026). Un aviso cerrado vuelve a aparecer solo si cambia el problema (resultado, código u omitidas), no cada vez que se repite la misma falla.
+8. **Tamaño** (aprobado el 8 dic 2026). El ajuste del aviso cerrado llevó el código a unas 429 líneas sin pruebas; se acepta en un solo PR, sin dividir en T-25a y T-25b.
 
 ## Riesgos
 
