@@ -372,8 +372,15 @@ describe('ciclo completo y otros casos normales', () => {
     db.transaction(() => {
       for (const reason of acceptedReasons) insertEvent.run(chargeId, TODAY, reason, TODAY);
     })();
-    expect(acceptedReasons.length).toBeGreaterThan(60_000);
-    expect(chargeEvents(db)).toHaveLength(acceptedReasons.length);
+    const surrogates = codePoints.filter((codePoint) => codePoint >= 0xd800 && codePoint <= 0xdfff);
+    for (const codePoint of surrogates) {
+      expect(validateVoidReason(String.fromCodePoint(codePoint))).toMatchObject({
+        ok: false,
+        errors: [{ code: 'reason-invalid' }],
+      });
+    }
+    expect(acceptedReasons.length).toBeGreaterThan(58_000);
+    expect(chargeEvents(db).map((event) => event.reason)).toEqual(acceptedReasons);
   });
 
   it('las funciones del repositorio se componen dentro de otra transacción', () => {

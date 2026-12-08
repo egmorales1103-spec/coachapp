@@ -107,3 +107,17 @@ describe('validatePayment', () => {
     expect(codesOf(validatePayment(paid, '2026-12-09', TODAY))).toEqual(['paid-on-future']);
   });
 });
+
+describe('validatePaidOn con textos largos', () => {
+  it('160 000 espacios en el medio responde rápido con date-format', () => {
+    const startedAt = performance.now();
+    const result = validatePaidOn(`2${' '.repeat(160_000)}2`, TODAY);
+    expect(performance.now() - startedAt).toBeLessThan(100);
+    expect(codesOf(result)).toEqual(['date-format']);
+  });
+
+  it('un texto en blanco largo va a date-format y uno corto sigue siendo paid-on-required', () => {
+    expect(codesOf(validatePaidOn(' '.repeat(160_000), TODAY))).toEqual(['date-format']);
+    expect(codesOf(validatePaidOn(' '.repeat(100), TODAY))).toEqual(['paid-on-required']);
+  });
+});

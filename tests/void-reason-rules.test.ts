@@ -3,6 +3,7 @@ import {
   type ChargeState,
   checkVoidOperation,
   type IsoDate,
+  VOID_REASON_INPUT_MAX_LENGTH,
   VOID_REASON_MAX_LENGTH,
   type VoidOperation,
   validateVoidReason,
@@ -67,6 +68,44 @@ describe('validateVoidReason', () => {
 
   it('un texto enorme se rechaza por largo', () => {
     expect(errorCodesOf(validateVoidReason('x'.repeat(1_000_000)))).toEqual(['reason-too-long']);
+  });
+
+  it('rechaza por largo antes de limpiar: 160 000 espacios en el medio responde rápido', () => {
+    const startedAt = performance.now();
+    const result = validateVoidReason(`a${' '.repeat(160_000)}a`);
+    expect(performance.now() - startedAt).toBeLessThan(100);
+    expect(errorCodesOf(result)).toEqual(['reason-too-long']);
+  });
+
+  it('acepta 200 emojis rodeados de espacios hasta el tope de entrada', () => {
+    const emojis = '💪'.repeat(VOID_REASON_MAX_LENGTH);
+    const padding = ' '.repeat((VOID_REASON_INPUT_MAX_LENGTH - emojis.length) / 2);
+    const input = `${padding}${emojis}${padding}`;
+    expect(input.length).toBe(VOID_REASON_INPUT_MAX_LENGTH);
+    expect(validateVoidReason(input)).toEqual({ ok: true, value: emojis });
+    expect(errorCodesOf(validateVoidReason(`${input} `))).toEqual(['reason-too-long']);
+  });
+
+  it.each([
+    ['en el medio', 'Motivo \uD83D fin'],
+    ['al final de 200 caracteres', `${'a'.repeat(199)}\uDC00`],
+    ['al principio', '\uDC00 motivo'],
+  ])('un sustituto suelto %s da reason-invalid', (_label, reason) => {
+    expect(errorCodesOf(validateVoidReason(reason))).toEqual(['reason-invalid']);
+  });
+
+  it('un carácter nulo en los bordes se limpia como los espacios', () => {
+    expect(validateVoidReason('\u0000Mes de vacaciones\u0000')).toEqual({
+      ok: true,
+      value: 'Mes de vacaciones',
+    });
+  });
+
+  it('un salto de línea o una tabulación en el medio se aceptan', () => {
+    expect(validateVoidReason('Primera línea\nsegunda\tcolumna')).toEqual({
+      ok: true,
+      value: 'Primera línea\nsegunda\tcolumna',
+    });
   });
 });
 
