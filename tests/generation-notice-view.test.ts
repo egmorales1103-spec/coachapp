@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CLOCK_BEHIND_DETAIL,
+  GENERATION_FAILED_TITLE,
+  generationNoticeView,
+  REPORT_UNAVAILABLE_TITLE,
+  SKIPPED_DETAIL,
+  skippedMembershipLine,
+} from '../src/renderer/src/charge-generation/generation-notice-view';
+import type {
+  ChargeGenerationSummary,
+  SkippedMembershipSummary,
+} from '../src/shared/charge-generation';
+import { ok } from '../src/shared/result';
+
+const cleanSummary: ChargeGenerationSummary = {
+  outcome: 'generated',
+  today: '2027-02-10',
+  lastSeenOn: '2027-02-09',
+  skipped: [],
+  problem: null,
+};
+
+const anaSkipped: SkippedMembershipSummary = {
+  membershipId: 4,
+  contactName: 'Ana',
+  planName: 'Plan mensual',
+  reasons: [{ code: 'date-invalid', message: 'La fecha no existe en el calendario.' }],
+};
+
+const luisSkipped: SkippedMembershipSummary = {
+  membershipId: 9,
+  contactName: 'Luis',
+  planName: 'Trimestral',
+  reasons: [
+    { code: 'day-invalid', message: 'El día de la membresía debe ser un entero entre 1 y 31.' },
+    { code: 'price-not-integer', message: 'El precio debe ser un número entero de céntimos.' },
+    { code: 'price-not-positive', message: 'El precio debe ser mayor que cero.' },
+  ],
+};
+
+describe('generationNoticeView, sin problemas', () => {
+  it('no muestra aviso cuando todo se generó', () => {
+    expect(generationNoticeView(ok(cleanSummary))).toBeNull();
+  });
+
+  it('no muestra aviso cuando todavía no hay informe', () => {
+    expect(generationNoticeView(ok(null))).toBeNull();
+  });
+});
+
+describe('generationNoticeView, membresías omitidas', () => {
+  it('una omitida aparece con contacto, plan y motivo', () => {
+    expect(generationNoticeView(ok({ ...cleanSummary, skipped: [anaSkipped] }))).toEqual({
+      tone: 'warning',
+      title: 'No se generaron los cobros de 1 membresía con datos incompletos.',
+      detail: SKIPPED_DETAIL,
+      items: [{ membershipId: 4, text: 'Ana (Plan mensual): fecha de inicio no válida' }],
+    });
+  });
+
+  it('varias omitidas aparecen todas, sin repetir motivos', () => {
+    const view = generationNoticeView(ok({ ...cleanSummary, skipped: [anaSkipped, luisSkipped] }));
+    expect(view?.title).toBe('No se generaron los cobros de 2 membresías con datos incompletos.');
+    expect(view?.items).toEqual([
+      { membershipId: 4, text: 'Ana (Plan mensual): fecha de inicio no válida' },
+      { membershipId: 9, text: 'Luis (Trimestral): día de cobro no válido, precio no válido' },
+    ]);
+  });
+
+  it('un motivo sin etiqueta conocida usa el mensaje de la regla', () => {
+    expect(
+      skippedMembershipLine({
+        ...anaSkipped,
+        reasons: [{ code: 'otro', message: 'Motivo nuevo.' }],
+      }),
+    ).toBe('Ana (Plan mensual): Motivo nuevo.');
+  });
+});
+
+describe('generationNoticeView, reloj y fallas', () => {
+  it('el reloj retrocedido muestra la fecha de la última apertura', () => {
+    const view = generationNoticeView(
+      ok({
+        ...cleanSummary,
+        outcome: 'clock-behind',
+        today: '2027-04-30',
+        lastSeenOn: '2027-05-01',
+      }),
+    );
+    expect(view).toEqual({
+      tone: 'warning',
+      title: `La fecha de la computadora es anterior a la última apertura de la app (1 may 2027).`,
+      detail: CLOCK_BEHIND_DETAIL,
+      items: [],
+    });
+  });
+
+  it('el reloj retrocedido sin fecha guardada no inventa una', () => {
+    const view = generationNoticeView(
+      ok({ ...cleanSummary, outcome: 'clock-behind', lastSeenOn: null }),
+    );
+    expect(view?.title).toBe(
+      'La fecha de la computadora es anterior a la última apertura de la app.',
+    );
+  });
+
+  it('la falla de la generación es un error con el mensaje del informe', () => {
+    const problem = { code: 'generation-failed', message: 'No se pudieron generar los cobros.' };
+    expect(
+      generationNoticeView(ok({ ...cleanSummary, outcome: 'failed', lastSeenOn: null, problem })),
+    ).toEqual({
+      tone: 'error',
+      title: GENERATION_FAILED_TITLE,
+      detail: problem.message,
+      items: [],
+    });
+  });
+
+  it('si no se pudo leer el informe lo dice', () => {
+    expect(
+      generationNoticeView({
+        ok: false,
+        errors: [{ code: 'generation-report-unavailable', message: 'Cerrá y volvé a abrir.' }],
+      }),
+    ).toEqual({
+      tone: 'error',
+      title: REPORT_UNAVAILABLE_TITLE,
+      detail: 'Cerrá y volvé a abrir.',
+      items: [],
+    });
+  });
+});
