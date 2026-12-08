@@ -132,12 +132,15 @@ export function generateMissingCharges(
   db: AppDatabase,
   today: () => string = localToday,
 ): ChargeGenerationReport {
-  const todayDate = readToday(today);
-  if (!todayDate.ok) return failedReport(null, todayDate.errors[0] ?? GENERATION_FAILED);
+  let todayDate: IsoDate | null = null;
   try {
-    return db.transaction(() => generateWithinTransaction(db, todayDate.value)).immediate();
+    const readDate = readToday(today);
+    if (!readDate.ok) return failedReport(null, readDate.errors[0] ?? GENERATION_FAILED);
+    const validToday = readDate.value;
+    todayDate = validToday;
+    return db.transaction(() => generateWithinTransaction(db, validToday)).immediate();
   } catch (error) {
-    return failedReport(todayDate.value, GENERATION_FAILED, errorCodeOf(error));
+    return failedReport(todayDate, GENERATION_FAILED, errorCodeOf(error));
   }
 }
 

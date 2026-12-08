@@ -470,4 +470,28 @@ describe('generateChargesOnStartup', () => {
     expect(report.errorCode).toBe('unexpected');
     expect(latestChargeGenerationReport()).toBe(report);
   });
+
+  it('si leer «hoy» lanza no lanza: informe failed, sin cobros y sin mover la última apertura', () => {
+    const db = open();
+    const membershipId = insertMembership(db);
+    setLastSeenOn(db, '2027-01-20');
+    const brokenClock = () => {
+      throw new Error('reloj');
+    };
+
+    const report = generateChargesOnStartup(db, brokenClock);
+
+    expect(report).toEqual({
+      today: null,
+      outcome: 'failed',
+      lastSeenOn: null,
+      generated: [],
+      skipped: [],
+      problem: { code: 'generation-failed', message: GENERATION_FAILED_MESSAGE },
+      errorCode: 'unexpected',
+    });
+    expect(latestChargeGenerationReport()).toBe(report);
+    expect(periodsOf(db, membershipId)).toEqual([]);
+    expect(lastSeenOn(db)).toBe('2027-01-20');
+  });
 });

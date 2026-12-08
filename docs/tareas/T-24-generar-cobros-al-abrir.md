@@ -89,6 +89,7 @@ Servicio externo caído
 4. **Una transacción para todas las membresías.** Recomendado: **una sola**, como dice el plan: o se genera todo lo de ese día, o nada, y `last_seen_on` avanza junto con los cobros. Las omitidas no la rompen porque se filtran antes de insertar. Alternativa: una por membresía; deja estados intermedios difíciles de razonar.
 5. **Reloj que estuvo adelantado.** D20 dice que un reloj adelantado no se puede detectar. Si la computadora tuvo un día la fecha en 2030 y se abrió la app, `last_seen_on` queda en 2030 y desde entonces cada apertura avisa «reloj retrocedido» y no genera. Recomendado: **aceptarlo en T-24** como riesgo conocido; el aviso de T-25 muestra la fecha de la última apertura para que se entienda. Si se quiere una salida («la fecha correcta es hoy, seguir»), es una tarea nueva con su propia regla. No se agrega una tarea para eso por ahora (aprobado el 8 dic 2026).
 6. **Modo de datos ficticios.** Recomendado: la generación **corre también** con `dev:ficticio`, después de la carga. Es justo el lugar para ver el flujo con datos de prueba.
+7. **Falla al leer «hoy»** (hallazgo del verificador, aprobado el 8 dic 2026). Una excepción al leer la fecha también termina en un informe `failed`; la app abre igual, como dice la decisión 2.
 
 ## Riesgos
 
