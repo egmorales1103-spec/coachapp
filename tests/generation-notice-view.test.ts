@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLOCK_BEHIND_DETAIL,
+  dismissGenerationNotice,
   GENERATION_FAILED_TITLE,
+  type GenerationNoticeState,
   generationNoticeView,
+  NO_GENERATION_NOTICE,
   REPORT_UNAVAILABLE_TITLE,
+  receiveGenerationReport,
   SKIPPED_DETAIL,
   skippedMembershipLine,
+  visibleGenerationNotice,
 } from '../src/renderer/src/charge-generation/generation-notice-view';
 import type {
   ChargeGenerationSummary,
   SkippedMembershipSummary,
 } from '../src/shared/charge-generation';
+import type { GenerationReportResult } from '../src/shared/ipc';
 import { ok } from '../src/shared/result';
 
 const cleanSummary: ChargeGenerationSummary = {
@@ -129,5 +135,86 @@ describe('generationNoticeView, reloj y fallas', () => {
       detail: 'Cerrá y volvé a abrir.',
       items: [],
     });
+  });
+});
+
+const failedWith = (code: string): GenerationReportResult =>
+  ok({
+    ...cleanSummary,
+    outcome: 'failed',
+    lastSeenOn: null,
+    problem: { code, message: 'No se pudieron generar los cobros.' },
+  });
+const fileLocked = failedWith('generation-failed');
+const lastSeenInvalid = failedWith('last-seen-invalid');
+const clockBehind = ok({
+  ...cleanSummary,
+  outcome: 'clock-behind' as const,
+  lastSeenOn: '2027-05-01',
+  problem: { code: 'clock-behind', message: 'Reloj.' },
+});
+const withSkipped = (...skipped: SkippedMembershipSummary[]) => ok({ ...cleanSummary, skipped });
+
+const receiveAll = (state: GenerationNoticeState, ...reports: GenerationReportResult[]) =>
+  reports.reduce(receiveGenerationReport, state);
+
+const closedAfter = (report: GenerationReportResult) =>
+  dismissGenerationNotice(receiveGenerationReport(NO_GENERATION_NOTICE, report));
+
+describe('aviso cerrado', () => {
+  it('se ve hasta que el coach lo cierra', () => {
+    const state = receiveGenerationReport(NO_GENERATION_NOTICE, fileLocked);
+    expect(visibleGenerationNotice(state)?.title).toBe(GENERATION_FAILED_TITLE);
+    expect(visibleGenerationNotice(dismissGenerationNotice(state))).toBeNull();
+  });
+
+  it('la misma falla repetida cada minuto lo deja cerrado', () => {
+    const state = receiveAll(closedAfter(fileLocked), fileLocked, fileLocked, fileLocked);
+    expect(visibleGenerationNotice(state)).toBeNull();
+  });
+
+  it('otra falla lo hace reaparecer', () => {
+    const state = receiveAll(closedAfter(fileLocked), lastSeenInvalid);
+    expect(visibleGenerationNotice(state)?.tone).toBe('error');
+  });
+
+  it('falla, después sin problemas y otra vez la misma falla: reaparece', () => {
+    const recovered = receiveAll(closedAfter(fileLocked), ok(cleanSummary));
+    expect(visibleGenerationNotice(recovered)).toBeNull();
+    const state = receiveAll(recovered, fileLocked);
+    expect(visibleGenerationNotice(state)?.title).toBe(GENERATION_FAILED_TITLE);
+  });
+
+  it('el reloj atrasado repetido lo deja cerrado', () => {
+    const state = receiveAll(closedAfter(clockBehind), clockBehind, clockBehind);
+    expect(visibleGenerationNotice(state)).toBeNull();
+  });
+
+  it('las mismas omitidas lo dejan cerrado', () => {
+    const state = receiveAll(
+      closedAfter(withSkipped(anaSkipped)),
+      withSkipped({ ...anaSkipped, contactName: 'Ana' }),
+    );
+    expect(visibleGenerationNotice(state)).toBeNull();
+  });
+
+  it('una omitida más lo hace reaparecer con todas', () => {
+    const state = receiveAll(
+      closedAfter(withSkipped(anaSkipped)),
+      withSkipped(anaSkipped, luisSkipped),
+    );
+    expect(visibleGenerationNotice(state)?.items).toHaveLength(2);
+  });
+
+  it('la misma omitida con otro motivo lo hace reaparecer', () => {
+    const state = receiveAll(
+      closedAfter(withSkipped(anaSkipped)),
+      withSkipped({ ...anaSkipped, reasons: luisSkipped.reasons }),
+    );
+    expect(visibleGenerationNotice(state)).not.toBeNull();
+  });
+
+  it('cerrar sin informe no cambia nada', () => {
+    expect(dismissGenerationNotice(NO_GENERATION_NOTICE)).toBe(NO_GENERATION_NOTICE);
   });
 });
