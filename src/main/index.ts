@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
 import { IPC, type SystemStatus } from '../shared/ipc';
+import { generateChargesOnStartup } from './charge-generation/generate';
 import {
   changeContactStageHandler,
   createContactHandler,
@@ -134,6 +135,7 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(1);
       return;
     }
+    generateChargesOnStartup(db);
     registerHandlers(db);
     createWindow();
     app.on('will-quit', () => db.close());

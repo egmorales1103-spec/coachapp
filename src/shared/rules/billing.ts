@@ -15,6 +15,9 @@ export const DAYS_BEFORE_DUE = 7;
 
 export const VOID_REASON_MAX_LENGTH = 200;
 
+export const CLOCK_BEHIND_WARNING =
+  'La fecha de la computadora es anterior a la última vez que se abrió la app. No se generaron cobros; revisá el reloj.';
+
 export interface PlannedCharge {
   period: Period;
   dueDate: IsoDate;
@@ -45,11 +48,7 @@ export function generateCharges(
   lastSeenOn: IsoDate | null,
 ): GenerationResult {
   if (lastSeenOn !== null && today < lastSeenOn) {
-    return {
-      charges: [],
-      warning:
-        'La fecha de la computadora es anterior a la última vez que se abrió la app. No se generaron cobros; revisá el reloj.',
-    };
+    return { charges: [], warning: CLOCK_BEHIND_WARNING };
   }
   const existing = new Set(existingPeriods);
   const charges: PlannedCharge[] = [];
