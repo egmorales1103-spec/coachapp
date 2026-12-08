@@ -30,6 +30,10 @@ describe('validatePaidOn', () => {
     ['faltante', undefined],
     ['null', null],
     ['vacía', ''],
+    ['con solo espacios', '   '],
+    ['con solo tabulador y salto de línea', '\t\n'],
+    ['con solo espacio sin corte', ' '],
+    ['con solo caracteres invisibles', '​⠀﻿'],
   ])('rechaza la fecha %s con paid-on-required', (_label, raw) => {
     expect(codesOf(validatePaidOn(raw, TODAY))).toEqual(['paid-on-required']);
   });
@@ -38,7 +42,9 @@ describe('validatePaidOn', () => {
     ['con formato malo', '08/12/2026', 'date-format'],
     ['con hora', '2026-12-08T10:00', 'date-format'],
     ['numérica', 20261208, 'date-format'],
-    ['con espacios', ' ', 'date-format'],
+    ['con espacio adelante', ' 2026-12-08', 'date-format'],
+    ['con espacio atrás', '2026-12-08 ', 'date-format'],
+    ['con invisible adelante', '​2026-12-08', 'date-format'],
     ['inexistente', '2026-02-30', 'date-invalid'],
     ['anterior a 2000', '1999-12-31', 'date-invalid'],
   ])('rechaza la fecha %s', (_label, raw, code) => {

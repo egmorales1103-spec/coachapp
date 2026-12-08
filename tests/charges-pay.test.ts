@@ -118,6 +118,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   for (const db of opened) if (db.open) db.close();
   rmSync(folder, { recursive: true, force: true });
@@ -208,6 +209,8 @@ describe('charges:pay, dato inválido o faltante', () => {
     ['faltante', {}],
     ['null', { paidOn: null }],
     ['vacía', { paidOn: '' }],
+    ['con solo espacios', { paidOn: '   ' }],
+    ['con solo invisibles', { paidOn: '​ ' }],
   ])('sin fecha de pago (%s) devuelve paid-on-required y no guarda nada', (_label, extra) => {
     const db = open();
     const { chargeId } = seedPendingCharge(db);
@@ -236,6 +239,31 @@ describe('charges:pay, dato inválido o faltante', () => {
       'paid-on-future',
     ]);
     expect(pay(db, { chargeId, paidOn: '2026-12-09' }, '2026-12-09').ok).toBe(true);
+  });
+
+  it('con el reloj real a las 23:30 hora local, mañana es futuro y hoy se acepta', () => {
+    const db = open();
+    const { chargeId } = seedPendingCharge(db);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 8, 23, 30));
+    const tomorrow = payChargeHandler(db, { chargeId, paidOn: '2026-12-09' });
+    const todayPayment = payChargeHandler(db, { chargeId, paidOn: '2026-12-08' });
+    vi.useRealTimers();
+    expect(errorCodesOf(tomorrow)).toEqual(['paid-on-future']);
+    expect(todayPayment.ok && todayPayment.value).toMatchObject({
+      paid_on: '2026-12-08',
+      created_on: TODAY,
+      status: 'pagado',
+    });
+    expect(chargeEvents(db)).toEqual([
+      {
+        charge_id: chargeId,
+        kind: 'payment',
+        occurred_on: '2026-12-08',
+        reason: null,
+        created_on: '2026-12-08',
+      },
+    ]);
   });
 
   it.each([
@@ -382,5 +410,17 @@ describe('charges:pay, servicio externo caído', () => {
     expect(chargeEvents(db)).toEqual([]);
     expect(pay(db, { chargeId, paidOn: TODAY }).ok).toBe(true);
     expect(chargeEvents(db)).toHaveLength(1);
+  });
+
+  it('con una falla real de SQLite al insertar el evento se deshace el UPDATE', () => {
+    const db = open();
+    const { chargeId } = seedPendingCharge(db);
+    db.exec(
+      "CREATE TRIGGER charge_events_fail_for_test BEFORE INSERT ON charge_events BEGIN SELECT RAISE(ABORT, 'falla simulada del evento'); END",
+    );
+    const result = pay(db, { chargeId, paidOn: TODAY });
+    expect(result).toEqual(PAYMENT_FAILED);
+    expect(chargeRow(db, chargeId)).toMatchObject({ paid_on: null });
+    expect(chargeEvents(db)).toEqual([]);
   });
 });
