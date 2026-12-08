@@ -3,8 +3,9 @@ import { ok, type Result, type RuleError } from '../../shared/result';
 import { CLOCK_BEHIND_WARNING, generateCharges } from '../../shared/rules/billing';
 import { type IsoDate, type Period, parseIsoDate } from '../../shared/rules/date';
 import { validateMembership } from '../../shared/rules/membership';
-import { localToday, readToday } from '../clock';
+import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { readToday } from '../handler-input';
 import { insertCharge } from '../memberships/repository';
 import {
   type ActiveMembershipRow,

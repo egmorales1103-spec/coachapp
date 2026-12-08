@@ -21,6 +21,7 @@ const api: AppApi = {
   previewConversion: (input) => ipcRenderer.invoke(IPC.membershipsPreviewConversion, input),
   convertToClient: (input) => ipcRenderer.invoke(IPC.membershipsConvert, input),
   listMembershipsForContact: (input) => ipcRenderer.invoke(IPC.membershipsListForContact, input),
+  payCharge: (input) => ipcRenderer.invoke(IPC.chargesPay, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);

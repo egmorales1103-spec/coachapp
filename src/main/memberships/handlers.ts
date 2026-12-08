@@ -15,9 +15,11 @@ import {
   validateMembership,
 } from '../../shared/rules/membership';
 import { canChangeStage } from '../../shared/rules/stage';
-import { localToday, readToday } from '../clock';
+import { chargeStateOf } from '../charges/repository';
+import { localToday } from '../clock';
 import { findContactById, insertStageChange, updateContactStage } from '../contacts/repository';
 import type { AppDatabase } from '../db/open';
+import { readId, readToday } from '../handler-input';
 import { findPlanById } from '../plans/repository';
 import {
   hasActiveMembershipForPlan,
@@ -58,15 +60,6 @@ const INVALID_CONTACT_ID: RuleError = {
   code: 'contact-id-invalid',
   message: 'El identificador del contacto no es válido.',
 };
-
-const isPositiveId = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-function readId(input: unknown, field: string, missing: RuleError, invalid: RuleError) {
-  const value = readOwnField(input, field);
-  if (value === undefined || value === null) return { value: undefined, error: missing };
-  return isPositiveId(value) ? { value, error: undefined } : { value: undefined, error: invalid };
-}
 
 function validateConversionRequest(input: unknown): Result<ConversionRequest> {
   const errors: RuleError[] = [];
@@ -205,14 +198,7 @@ function chargesByMembership(
 ): Result<Map<number, ContactCharge[]>> {
   const grouped = new Map<number, ContactCharge[]>();
   for (const charge of listChargesOfContact(db, contactId)) {
-    const status = chargeStatus(
-      {
-        dueDate: charge.due_on as IsoDate,
-        paidOn: charge.paid_on as IsoDate | null,
-        voided: charge.voided_on !== null,
-      },
-      todayDate,
-    );
+    const status = chargeStatus(chargeStateOf(charge), todayDate);
     if (!status.ok) return status;
     const charges = grouped.get(charge.membership_id) ?? [];
     charges.push({ ...charge, status: status.value });
