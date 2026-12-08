@@ -8,25 +8,24 @@ export type VoidReason = string & { readonly [voidReasonBrand]: true };
 
 const NULL_CHARACTER = String.fromCharCode(0);
 
-const MAX_UTF16_UNITS_PER_CHARACTER = 2;
+const LONE_SURROGATE = /\p{Cs}/u;
+
+export const VOID_REASON_INPUT_MAX_LENGTH = VOID_REASON_MAX_LENGTH * 4;
 
 const reasonRequired = () => fail('reason-required', 'Escribí el motivo.');
 
 const reasonTooLong = () =>
   fail('reason-too-long', `El motivo no puede tener más de ${VOID_REASON_MAX_LENGTH} caracteres.`);
 
-const exceedsMaxLength = (reason: string): boolean =>
-  reason.length > VOID_REASON_MAX_LENGTH * MAX_UTF16_UNITS_PER_CHARACTER ||
-  [...reason].length > VOID_REASON_MAX_LENGTH;
-
 export function validateVoidReason(input: unknown): Result<VoidReason> {
   if (input === undefined || input === null) return reasonRequired();
   if (typeof input !== 'string') return fail('reason-invalid', 'El motivo debe ser texto.');
+  if (input.length > VOID_REASON_INPUT_MAX_LENGTH) return reasonTooLong();
   const reason = trimBorderBlanks(input);
   if (reason === '') return reasonRequired();
-  if (reason.includes(NULL_CHARACTER)) {
+  if (reason.includes(NULL_CHARACTER) || LONE_SURROGATE.test(reason)) {
     return fail('reason-invalid', 'El motivo tiene un carácter que no se puede guardar.');
   }
-  if (exceedsMaxLength(reason)) return reasonTooLong();
+  if ([...reason].length > VOID_REASON_MAX_LENGTH) return reasonTooLong();
   return ok(reason as VoidReason);
 }

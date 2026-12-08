@@ -44,7 +44,7 @@ Entra:
 - Motivo (decisión 1): obligatorio; se limpian espacios e invisibles de los bordes y se guarda limpio; no puede quedar vacío; sin carácter nulo; como máximo 200 caracteres **contados en caracteres Unicode** (`[...motivo].length`), nunca con `.length` (decisión 12 de T-23).
 - Funciones del repositorio que no abren su propia transacción, para que T-29 las use dentro de la suya al cerrar una membresía (decisión 3).
 - Cada canal devuelve el cobro actualizado con su estado.
-- Errores: `charge-id-invalid`, `charge-not-found`, `reason-required`, `reason-too-long`, `charge-not-paid`, `charge-paid`, `charge-already-voided`, `charge-not-voided`, `void-failed`.
+- Errores: `charge-id-invalid`, `charge-not-found`, `reason-required`, `reason-too-long`, `reason-invalid` (motivo que no es texto, con un carácter nulo en el medio o con un carácter Unicode mal formado), `charge-not-paid`, `charge-paid`, `charge-already-voided`, `charge-not-voided`, `void-failed`.
 
 No entra:
 - Pantalla (T-28) ni la lectura del historial de eventos (decisión 4).
@@ -68,7 +68,7 @@ Caso normal
 Dato inválido o faltante
 - Motivo faltante, vacío, solo espacios o solo invisibles (por ejemplo U+200B): `reason-required`.
 - Motivo de 201 caracteres Unicode: `reason-too-long`. Uno de 200 con emojis (más de 200 unidades UTF-16): aceptado.
-- Motivo con carácter nulo: rechazado.
+- Motivo con carácter nulo en el medio: rechazado; en los bordes se limpia, como los espacios.
 - Cada celda de error de la máquina de estados: rechazada con su código, sin cambios ni eventos nuevos.
 - `chargeId` inválido o de un cobro que no existe: rechazado.
 - Repetir la misma operación (doble clic en «anular»): la segunda da el error de estado y no agrega otro evento.
@@ -98,6 +98,7 @@ Servicio externo caído
 3. **Reutilizable por T-29.** Recomendado: el repositorio expone `voidCharge(db, chargeId, reason, today)` y similares **sin transacción propia**, y los handlers las envuelven. T-29 las llama dentro de la transacción del cierre. Alternativa: que T-29 escriba su propio SQL de anulación; dos lugares que pueden separarse.
 4. **Historial de eventos.** Recomendado: **fuera de T-27**. El estado ya se ve en el detalle; si T-28 necesita mostrar por qué se anuló algo, agrega un canal de lectura `charges:history`. Alternativa: agregarlo aquí por si acaso, código sin uso hasta T-28.
 5. **Tres canales o uno.** Recomendado: **tres canales**, uno por operación, como el resto del contrato (`plans:deactivate`, `plans:reactivate`). Alternativa: `charges:void` con un campo `kind`; menos líneas, pero mezcla validaciones distintas.
+6. **Ajustes tras la verificación** (aprobados el 8 dic 2026). El tamaño del PR (~926 líneas, 70 % pruebas) se acepta sin dividir. El motivo se rechaza por largo antes de limpiarlo, porque la limpieza tarda de forma cuadrática con espacios en el medio; lo mismo se agrega a la fecha de pago de T-26. Un carácter Unicode mal formado (sustituto suelto) da `reason-invalid`. El nulo en los bordes se limpia y el salto de línea o la tabulación en el medio se aceptan.
 
 ## Riesgos
 
