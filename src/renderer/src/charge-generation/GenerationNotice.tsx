@@ -6,21 +6,21 @@ import { Notice } from '../components/Notice';
 import styles from './GenerationNotice.module.css';
 import {
   CLOSE_NOTICE_LABEL,
-  generationNoticeView,
+  dismissGenerationNotice,
+  NO_GENERATION_NOTICE,
   REPORT_UNREACHABLE_MESSAGE,
+  receiveGenerationReport,
+  visibleGenerationNotice,
 } from './generation-notice-view';
 
 export function GenerationNotice() {
-  const [report, setReport] = useState<GenerationReportResult | null>(null);
-  const [isDismissed, setIsDismissed] = useState(false);
+  const [noticeState, setNoticeState] = useState(NO_GENERATION_NOTICE);
 
   useEffect(() => {
     let isMounted = true;
     let hasReceivedEvent = false;
-    const showReport = (next: GenerationReportResult) => {
-      setReport(next);
-      setIsDismissed(false);
-    };
+    const showReport = (next: GenerationReportResult) =>
+      setNoticeState((current) => receiveGenerationReport(current, next));
     const stopListening = window.api.onGenerationReport((next) => {
       hasReceivedEvent = true;
       showReport(next);
@@ -37,7 +37,7 @@ export function GenerationNotice() {
     };
   }, []);
 
-  const view = report === null || isDismissed ? null : generationNoticeView(report);
+  const view = visibleGenerationNotice(noticeState);
   if (view === null) return null;
 
   return (
@@ -46,7 +46,11 @@ export function GenerationNotice() {
         tone={view.tone}
         title={view.title}
         detail={view.detail}
-        action={<Button onClick={() => setIsDismissed(true)}>{CLOSE_NOTICE_LABEL}</Button>}
+        action={
+          <Button onClick={() => setNoticeState(dismissGenerationNotice)}>
+            {CLOSE_NOTICE_LABEL}
+          </Button>
+        }
       >
         {view.items.length > 0 && (
           <ul className={styles.items}>

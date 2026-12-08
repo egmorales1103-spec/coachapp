@@ -76,6 +76,8 @@ Servicio externo caído
 3. **Cuándo se cierra el aviso.** Recomendado: **el coach lo cierra**, y reaparece con el próximo informe que tenga problemas (una omitida sigue omitida cada día hasta que se corrija). Alternativa: que no se pueda cerrar mientras haya omitidas; molesta todo el día por algo que hoy no se puede corregir desde la app.
 4. **Datos personales en el informe.** El informe que viaja a la interfaz lleva nombre y plan para que el aviso se entienda; vive en memoria y **nunca** se escribe en logs ni en mensajes de error técnicos. Recomendado: así. Alternativa: solo ids, pero el coach no sabría de quién se trata.
 5. **Tamaño.** Tiene proceso principal, preload e interfaz. Recomendado: un solo PR; si pasa de 400 líneas sin pruebas, se divide en T-25a (vigilante, canal y evento) y T-25b (aviso).
+6. **Reloj atrasado no se reintenta cada minuto** (desvío aprobado el 8 dic 2026). Solo un resultado `failed` deja el día sin resolver; con `clock-behind` se espera a que cambie la fecha, porque reintentar con la misma fecha da siempre el mismo resultado.
+7. **Aviso cerrado** (hallazgo del verificador, aprobado el 8 dic 2026). Un aviso cerrado vuelve a aparecer solo si cambia el problema (resultado, código u omitidas), no cada vez que se repite la misma falla.
 
 ## Riesgos
 

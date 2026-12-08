@@ -90,3 +90,51 @@ export function generationNoticeView(report: GenerationReportResult): Generation
     })),
   };
 }
+
+export function generationNoticeSignature(report: GenerationReportResult): string | null {
+  if (!report.ok) return JSON.stringify(['unavailable', report.errors.map(({ code }) => code)]);
+  const summary = report.value;
+  if (summary === null) return null;
+  if (summary.outcome !== 'generated') {
+    return JSON.stringify([summary.outcome, summary.problem?.code ?? null]);
+  }
+  if (summary.skipped.length === 0) return null;
+  return JSON.stringify([
+    summary.outcome,
+    summary.skipped.map(({ membershipId, reasons }) => [
+      membershipId,
+      reasons.map(({ code }) => code),
+    ]),
+  ]);
+}
+
+export type GenerationNoticeState = {
+  report: GenerationReportResult | null;
+  dismissedSignature: string | null;
+};
+
+export const NO_GENERATION_NOTICE: GenerationNoticeState = {
+  report: null,
+  dismissedSignature: null,
+};
+
+export function receiveGenerationReport(
+  state: GenerationNoticeState,
+  report: GenerationReportResult,
+): GenerationNoticeState {
+  const signature = generationNoticeSignature(report);
+  const staysDismissed = signature !== null && signature === state.dismissedSignature;
+  return { report, dismissedSignature: staysDismissed ? signature : null };
+}
+
+export function dismissGenerationNotice(state: GenerationNoticeState): GenerationNoticeState {
+  if (state.report === null) return state;
+  return { ...state, dismissedSignature: generationNoticeSignature(state.report) };
+}
+
+export function visibleGenerationNotice(state: GenerationNoticeState): GenerationNoticeView | null {
+  if (state.report === null) return null;
+  const signature = generationNoticeSignature(state.report);
+  if (signature !== null && signature === state.dismissedSignature) return null;
+  return generationNoticeView(state.report);
+}
