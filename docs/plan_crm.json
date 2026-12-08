@@ -2208,7 +2208,7 @@
       "independent_verifier": true,
       "requires_prior_approval": true,
       "priority": "media",
-      "status": "por_definir",
+      "status": "integrada",
       "tags": [
         "coachdesk",
         "entrega-2",

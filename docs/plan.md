@@ -89,7 +89,7 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 
 ### Entrega 2
 
-- [ ] T-23 Migración 4: pagos, anulaciones con motivo y cierre de membresía; una restricción impide guardar un cobro pagado y anulado a la vez · S · depende de: T-17, D27, D28 · verificador: sí
+- [x] T-23 Migración 4: pagos, anulaciones con motivo y cierre de membresía; una restricción impide guardar un cobro pagado y anulado a la vez · S · depende de: T-17, D27, D28 · verificador: sí
 - [ ] T-24 Generar al abrir los cobros que falten, en una transacción y sin duplicar · M · depende de: T-19, T-23, D20 · verificador: sí
 - [ ] T-25 Generar también al cambiar el día con la app abierta y avisar qué membresías se omitieron · S · depende de: T-24, D26 · verificador: sí
 - [ ] T-26 Registrar un pago; rechazarlo sin fecha o si el cobro ya está pagado · S · depende de: T-23, D27 · verificador: sí
@@ -220,3 +220,4 @@ Ninguna abierta. El respaldo queda después del dashboard, como en la ficha.
 | 2026-12-03 | T-15 se divide en cuatro PR y suma la sección «Seguimientos» (T-15d); el historial de etapas no se muestra en el MVP; la advertencia de salud es informativa, sin prohibir. Se agrega T-58 (arrastrar tarjetas) a la Entrega 2, en este archivo y en `plan_crm.json` | Decisiones de la ficha de T-15 | Gabriel Morales |
 | 2026-12-03 | Preguntas abiertas de T-16 decididas: el primer mes vence el día de inicio aunque se edite el día (D26), solo CRC (D12), pagado y anulado a la vez es un error y T-23 lo impide en la base (D27), y un día editado anterior al inicio no agrega cobro | Respuesta del PM en el hilo de T-16 | Gabriel Morales |
 | 2026-12-07 | Se marcan como integradas T-21 (PR #50) y T-22 (PR #4), en este archivo y en `plan_crm.json`. Decisión de la ficha de T-21 que toca otra tarea: el ex cliente queda para T-34, porque solo se llega a él cerrando una membresía (T-29). Los PR #47 y #50 fallaron en CI por pruebas que se pasaron de 5 s en el Windows de GitHub, en archivos distintos; T-61 debe cubrir todas las pruebas, no solo las de la migración 3 | Cierre de T-21; T-22 ya estaba en `main`; fallas de CI | Gabriel Morales |
+| 2026-12-07 | Se marca T-23 como integrada (PR #51), en este archivo y en `plan_crm.json`. Decisiones de su ficha que tocan otras tareas: T-26 y T-27 escriben la columna de estado y el evento de `charge_events` en la misma transacción; T-27 cuenta el largo del motivo en caracteres Unicode, no con `.length` (decisión 12); T-24 actualiza la única fila de `app_state`, que siempre existe (decisión 11); un id explícito extremo que trabe `AUTOINCREMENT` es un riesgo aceptado en todas las tablas (decisión 14) | Cierre de T-23 | Gabriel Morales |
