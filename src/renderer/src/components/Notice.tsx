@@ -17,9 +17,17 @@ type NoticeProps = {
   detail?: string | null;
   action?: ReactNode;
   icon?: IconName | null;
+  children?: ReactNode;
 };
 
-export function Notice({ tone, title, detail, action, icon = NOTICE_ICONS[tone] }: NoticeProps) {
+export function Notice({
+  tone,
+  title,
+  detail,
+  action,
+  icon = NOTICE_ICONS[tone],
+  children,
+}: NoticeProps) {
   return (
     <div
       className={`${styles.notice} ${styles[tone]}`}
@@ -29,6 +37,7 @@ export function Notice({ tone, title, detail, action, icon = NOTICE_ICONS[tone] 
       <div className={styles.text}>
         <p className={styles.title}>{title}</p>
         {detail && <p className={styles.detail}>{detail}</p>}
+        {children}
       </div>
       {action}
     </div>

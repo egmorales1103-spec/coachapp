@@ -1,5 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron';
-import { type AppApi, IPC } from '../shared/ipc';
+import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
+import { type AppApi, type GenerationReportResult, IPC, IPC_EVENTS } from '../shared/ipc';
 
 // Puente entre la interfaz y el proceso principal: solo expone lo que está en AppApi.
 const api: AppApi = {
@@ -25,6 +25,15 @@ const api: AppApi = {
   voidPayment: (input) => ipcRenderer.invoke(IPC.chargesVoidPayment, input),
   voidCharge: (input) => ipcRenderer.invoke(IPC.chargesVoid, input),
   undoChargeVoid: (input) => ipcRenderer.invoke(IPC.chargesUndoVoid, input),
+  getGenerationReport: () => ipcRenderer.invoke(IPC.chargesGetGenerationReport),
+  onGenerationReport: (listener) => {
+    const forwardReport = (_event: IpcRendererEvent, report: GenerationReportResult) =>
+      listener(report);
+    ipcRenderer.on(IPC_EVENTS.chargesGenerationReport, forwardReport);
+    return () => {
+      ipcRenderer.removeListener(IPC_EVENTS.chargesGenerationReport, forwardReport);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld('api', api);

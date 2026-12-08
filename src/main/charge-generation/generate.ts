@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import type { ChargeGenerationOutcome } from '../../shared/charge-generation';
 import { ok, type Result, type RuleError } from '../../shared/result';
 import { CLOCK_BEHIND_WARNING, generateCharges } from '../../shared/rules/billing';
 import { type IsoDate, type Period, parseIsoDate } from '../../shared/rules/date';
@@ -14,8 +15,6 @@ import {
   readLastSeenOn,
   writeLastSeenOn,
 } from './repository';
-
-export type ChargeGenerationOutcome = 'generated' | 'clock-behind' | 'failed';
 
 export interface GeneratedForMembership {
   membershipId: number;
@@ -46,7 +45,7 @@ const LAST_SEEN_INVALID: RuleError = {
 const GENERATION_FAILED: RuleError = {
   code: 'generation-failed',
   message:
-    'No se pudieron generar los cobros pendientes y no se guardó ninguno. Se va a intentar de nuevo la próxima vez que abras la app; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+    'No se pudieron generar los cobros pendientes y no se guardó ninguno. Se va a intentar de nuevo en un minuto; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
 };
 
 const CLOCK_BEHIND: RuleError = { code: 'clock-behind', message: CLOCK_BEHIND_WARNING };
@@ -147,7 +146,7 @@ export function generateMissingCharges(
 
 let latestReport: ChargeGenerationReport | null = null;
 
-export function generateChargesOnStartup(
+export function generateChargesAndKeepReport(
   db: AppDatabase,
   today: () => string = localToday,
 ): ChargeGenerationReport {

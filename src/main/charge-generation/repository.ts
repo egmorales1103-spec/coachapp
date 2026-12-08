@@ -43,3 +43,19 @@ export function listChargedPeriodsOfActiveMemberships(db: AppDatabase): ChargedP
     )
     .all();
 }
+
+export interface MembershipNamesRow {
+  contact_name: string;
+  plan_name: string;
+}
+
+export function findMembershipNames(
+  db: AppDatabase,
+  membershipId: number,
+): MembershipNamesRow | undefined {
+  return db
+    .prepare<[number], MembershipNamesRow>(
+      'SELECT c.name AS contact_name, p.name AS plan_name FROM memberships m JOIN contacts c ON c.id = m.contact_id JOIN plans p ON p.id = m.plan_id WHERE m.id = ?',
+    )
+    .get(membershipId);
+}
