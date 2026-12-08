@@ -15,7 +15,7 @@ import {
   validateMembership,
 } from '../../shared/rules/membership';
 import { canChangeStage } from '../../shared/rules/stage';
-import { localToday } from '../clock';
+import { localToday, readToday } from '../clock';
 import { findContactById, insertStageChange, updateContactStage } from '../contacts/repository';
 import type { AppDatabase } from '../db/open';
 import { findPlanById } from '../plans/repository';
@@ -105,13 +105,6 @@ function validateExpectedChargeCount(input: unknown): Result<number> {
     );
   }
   return ok(value);
-}
-
-function readToday(today: () => string): Result<IsoDate> {
-  const parsed = parseIsoDate(today());
-  return parsed.ok
-    ? parsed
-    : fail('today-invalid', 'No se pudo leer la fecha de la computadora. Revisá el reloj.');
 }
 
 function planConversion(
