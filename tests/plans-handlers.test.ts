@@ -11,6 +11,7 @@ import {
   reactivatePlanHandler,
   updatePlanHandler,
 } from '../src/main/plans/handlers';
+import { openTestDatabase } from './support/test-database';
 
 const TODAY = '2027-03-10';
 const LATER = '2027-04-02';
@@ -21,11 +22,14 @@ let folder: string;
 let databasePath: string;
 let opened: Database.Database[];
 
-const open = (): AppDatabase => {
-  const db = openDatabase(databasePath);
+const track = (db: AppDatabase): AppDatabase => {
   opened.push(db);
   return db;
 };
+
+const open = (): AppDatabase => track(openTestDatabase());
+
+const openOnDisk = (): AppDatabase => track(openDatabase(databasePath));
 
 const codeOf = (result: { ok: boolean; errors?: { code: string }[] }) =>
   result.ok ? null : result.errors?.[0]?.code;
@@ -254,7 +258,7 @@ describe('servicio externo caído', () => {
     ['editar', (db: AppDatabase) => updatePlanHandler(db, { id: 1, ...plan('Otro', 9) })],
     ['desactivar', (db: AppDatabase) => deactivatePlanHandler(db, { id: 1 }, today)],
   ])('con la base de solo lectura, %s falla con mensaje claro y nada cambia', (_label, call) => {
-    const writable = open();
+    const writable = openOnDisk();
     create(writable, 'Mensual');
     const before = plansTable(writable);
     writable.close();
@@ -267,7 +271,7 @@ describe('servicio externo caído', () => {
   });
 
   it('con la base de solo lectura, reactivar falla y el plan sigue desactivado', () => {
-    const writable = open();
+    const writable = openOnDisk();
     create(writable, 'Mensual');
     deactivatePlanHandler(writable, { id: 1 }, today);
     writable.close();
@@ -278,7 +282,7 @@ describe('servicio externo caído', () => {
   });
 
   it('con la base de solo lectura, repetir desactivar o reactivar devuelve ok y el plan intacto (decisión 12)', () => {
-    const writable = open();
+    const writable = openOnDisk();
     create(writable, 'Mensual');
     create(writable, 'Anual');
     deactivatePlanHandler(writable, { id: 1 }, today);
@@ -299,7 +303,7 @@ describe('servicio externo caído', () => {
     ['editar', (db: AppDatabase) => updatePlanHandler(db, { id: 1, ...plan('Otro', 9) })],
     ['desactivar', (db: AppDatabase) => deactivatePlanHandler(db, { id: 1 }, today)],
   ])('con el disco lleno, %s falla y nada cambia', (_label, call) => {
-    const db = open();
+    const db = openOnDisk();
     create(db, 'Mensual');
     const before = plansTable(db);
     failWritesWithDiskFull(db);

@@ -11,6 +11,7 @@ import {
   setNextFollowUpHandler,
 } from '../src/main/follow-ups/handlers';
 import { FOLLOW_UP_NOTE_MAX_LENGTH } from '../src/shared/rules';
+import { openTestDatabase } from './support/test-database';
 
 const TODAY = '2027-03-10';
 const YESTERDAY = '2027-03-09';
@@ -31,11 +32,14 @@ let folder: string;
 let databasePath: string;
 let opened: Database.Database[];
 
-const open = (): AppDatabase => {
-  const db = openDatabase(databasePath);
+const track = (db: AppDatabase): AppDatabase => {
   opened.push(db);
   return db;
 };
+
+const open = (): AppDatabase => track(openTestDatabase());
+
+const openOnDisk = (): AppDatabase => track(openDatabase(databasePath));
 
 const createContact = (db: AppDatabase, name = 'Ana Pérez'): number => {
   const result = createContactHandler(db, { name }, today);
@@ -216,7 +220,7 @@ describe('followUps:setNext', () => {
   });
 
   it('con la base de solo lectura devuelve un mensaje claro y nada cambia', () => {
-    const db = open();
+    const db = openOnDisk();
     const contactId = createContact(db);
     setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
     db.close();
@@ -234,7 +238,7 @@ describe('followUps:setNext', () => {
   });
 
   it('con el disco lleno devuelve un mensaje claro y nada cambia', () => {
-    const db = open();
+    const db = openOnDisk();
     const contactId = createContact(db);
     failInsertsWithDiskFull(db);
     const result = setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
@@ -347,7 +351,7 @@ describe('followUps:complete', () => {
   });
 
   it('si falla fijar el siguiente, el pendiente tampoco queda como hecho', () => {
-    const db = open();
+    const db = openOnDisk();
     const contactId = createContact(db);
     setNextFollowUpHandler(db, { contactId, dueOn: '2027-03-15', note: 'Llamar' }, today);
     const before = followUpRows(db);
@@ -364,7 +368,7 @@ describe('followUps:complete', () => {
   });
 
   it('con la base de solo lectura devuelve un mensaje claro y nada cambia', () => {
-    const db = open();
+    const db = openOnDisk();
     const contactId = createContact(db);
     setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
     db.close();
@@ -507,8 +511,8 @@ describe('nunca dos pendientes', () => {
   });
 
   it('dos conexiones a la misma base no logran dos pendientes', () => {
-    const first = open();
-    const second = open();
+    const first = openOnDisk();
+    const second = openOnDisk();
     const contactId = createContact(first);
     setNextFollowUpHandler(first, { contactId, note: 'Uno' }, today);
     setNextFollowUpHandler(second, { contactId, note: 'Dos' }, today);
@@ -625,7 +629,7 @@ describe('contacto perdido por el canal', () => {
 
 describe('fallas reales de la base', () => {
   it('disco lleno real con max_page_count: la llamada que falla no cambia nada', () => {
-    const db = open();
+    const db = openOnDisk();
     const contactId = createContact(db);
     setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
     const pages = db.pragma('page_count', { simple: true }) as number;
@@ -649,7 +653,7 @@ describe('fallas reales de la base', () => {
   it.each([['IMMEDIATE'], ['EXCLUSIVE']])(
     'archivo bloqueado con BEGIN %s al completar: mensaje claro y nada cambia',
     (mode) => {
-      const db = open();
+      const db = openOnDisk();
       const contactId = createContact(db);
       setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
       const other = new Database(databasePath);
@@ -667,7 +671,7 @@ describe('fallas reales de la base', () => {
   it.each([['IMMEDIATE'], ['EXCLUSIVE']])(
     'archivo bloqueado con BEGIN %s al fijar el siguiente seguimiento: mensaje claro y nada cambia',
     (mode) => {
-      const db = open();
+      const db = openOnDisk();
       const contactId = createContact(db);
       const other = new Database(databasePath);
       opened.push(other);

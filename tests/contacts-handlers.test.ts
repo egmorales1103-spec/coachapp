@@ -12,6 +12,7 @@ import {
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { isDuplicatePhoneError } from '../src/shared/contact';
 import { type LockHolder, type LockMode, startLockHolder } from './support/lock-holder';
+import { openTestDatabase } from './support/test-database';
 
 const TODAY = '2027-03-10';
 const LOCK_MODES: LockMode[] = ['IMMEDIATE', 'EXCLUSIVE'];
@@ -24,11 +25,14 @@ let databasePath: string;
 let opened: Database.Database[];
 let lockHolders: LockHolder[];
 
-const open = (): AppDatabase => {
-  const db = openDatabase(databasePath);
+const track = (db: AppDatabase): AppDatabase => {
   opened.push(db);
   return db;
 };
+
+const open = (): AppDatabase => track(openTestDatabase());
+
+const openOnDisk = (): AppDatabase => track(openDatabase(databasePath));
 
 const countContacts = (db: Database.Database) =>
   db.prepare('SELECT COUNT(*) FROM contacts').pluck().get();
@@ -104,7 +108,7 @@ describe('contacts:create', () => {
   });
 
   it('con la base de solo lectura devuelve un error sin ruta ni nombre y la tabla no cambia', () => {
-    open().close();
+    openOnDisk().close();
     const readOnly = new Database(databasePath, { readonly: true });
     opened.push(readOnly);
     const result = createContactHandler(readOnly, { name: 'Secreta Gómez' }, today);
@@ -129,7 +133,7 @@ describe('contacts:create', () => {
   it.each(LOCK_MODES)(
     'con otra conexión en BEGIN %s devuelve el mensaje de siempre y no inserta',
     (mode) => {
-      const db = open();
+      const db = openOnDisk();
       const other = new Database(databasePath);
       opened.push(other);
       other.exec(`BEGIN ${mode}`);
@@ -149,7 +153,7 @@ describe('contacts:create', () => {
   );
 
   it('un escritor externo que suelta el archivo a los 50 ms no impide crear el contacto', async () => {
-    const db = open();
+    const db = openOnDisk();
     const holder = startLockHolder(databasePath, 'IMMEDIATE', 50);
     lockHolders.push(holder);
     await holder.locked;
@@ -203,10 +207,10 @@ describe('contacts:list', () => {
   });
 
   it('devuelve el contacto creado y sigue ahí al reabrir la base', () => {
-    const db = open();
+    const db = openOnDisk();
     createContactHandler(db, { name: 'Ana Pérez' }, today);
     db.close();
-    expect(listContactsHandler(open())).toEqual({
+    expect(listContactsHandler(openOnDisk())).toEqual({
       ok: true,
       value: [
         { id: 1, name: 'Ana Pérez', stage: 'lead', created_on: TODAY, phone: null, origin: null },
@@ -226,7 +230,7 @@ describe('contacts:list', () => {
   });
 
   it('ante un error inesperado devuelve un Result genérico y no lanza', () => {
-    const db = open();
+    const db = openOnDisk();
     createContactHandler(db, { name: 'Secreta Gómez' }, today);
     db.close();
     const result = listContactsHandler(db);
@@ -328,7 +332,7 @@ describe('contacts:create con teléfono y origen', () => {
   });
 
   it('con el disco lleno devuelve error claro y no guarda', () => {
-    const db = open();
+    const db = openOnDisk();
     failWritesWithDiskFull(db);
     expect(errorCodeOf(create(db, { phone: PHONE }))).toBe('contact-save-failed');
     vi.restoreAllMocks();
@@ -441,7 +445,7 @@ describe('contacts:update', () => {
   });
 
   it('con el disco lleno devuelve error claro y el contacto queda igual', () => {
-    const db = open();
+    const db = openOnDisk();
     const id = createdId(db, { phone: PHONE });
     const before = rowsOf(db);
     failWritesWithDiskFull(db);
@@ -451,7 +455,7 @@ describe('contacts:update', () => {
   });
 
   it('con la base de solo lectura devuelve error claro y el contacto queda igual', () => {
-    const id = createdId(open(), { phone: PHONE });
+    const id = createdId(openOnDisk(), { phone: PHONE });
     opened[0]?.close();
     const readOnly = new Database(databasePath, { readonly: true });
     opened.push(readOnly);
@@ -464,7 +468,7 @@ describe('contacts:update', () => {
   it.each(LOCK_MODES)(
     'con otra conexión en BEGIN %s devuelve el mensaje de siempre y el contacto queda igual',
     (mode) => {
-      const db = open();
+      const db = openOnDisk();
       const id = createdId(db, { phone: PHONE });
       const before = rowsOf(db);
       const other = new Database(databasePath);
@@ -560,7 +564,7 @@ describe('canales de contacto con propiedades heredadas', () => {
 
 describe('mensajes de los canales de contacto', () => {
   it('ningún mensaje contiene el teléfono ni el nombre', () => {
-    const db = open();
+    const db = openOnDisk();
     const id = createdId(db, { name: 'Secreta Gómez', phone: PHONE });
     const results = [
       create(db, { name: 'Secreta Gómez', phone: '8888-8888' }),
