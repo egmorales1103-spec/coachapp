@@ -12,6 +12,7 @@ import {
   updatePlanHandler,
 } from '../src/main/plans/handlers';
 import type { ContactStage } from '../src/shared/contact';
+import { openTestDatabase } from './support/test-database';
 
 const TODAY = '2026-12-04';
 const today = () => TODAY;
@@ -21,11 +22,14 @@ let folder: string;
 let databasePath: string;
 let opened: Database.Database[];
 
-const open = (): AppDatabase => {
-  const db = openDatabase(databasePath);
+const track = (db: AppDatabase): AppDatabase => {
   opened.push(db);
   return db;
 };
+
+const open = (): AppDatabase => track(openTestDatabase());
+
+const openOnDisk = (): AppDatabase => track(openDatabase(databasePath));
 
 const codeOf = (result: { ok: boolean; errors?: { code: string }[] }) =>
   result.ok ? null : result.errors?.[0]?.code;
@@ -345,7 +349,7 @@ describe('memberships:convert, caso normal', () => {
   });
 
   it('la vista previa funciona con la base de solo lectura', () => {
-    const writable = open();
+    const writable = openOnDisk();
     const { contactId, planId } = seed(writable);
     writable.close();
     const readOnly = new Database(databasePath, { readonly: true });
@@ -566,7 +570,7 @@ describe('servicio externo caído y repetición', () => {
   };
 
   it('con la base de solo lectura falla con mensaje claro y nada cambia', () => {
-    const writable = open();
+    const writable = openOnDisk();
     const { contactId, planId } = seed(writable, 'negociando');
     writable.close();
     const readOnly = new Database(databasePath, { readonly: true });
@@ -582,7 +586,7 @@ describe('servicio externo caído y repetición', () => {
   });
 
   it('con el disco lleno falla con mensaje claro y nada cambia', () => {
-    const db = open();
+    const db = openOnDisk();
     const { contactId, planId } = seed(db);
     failWritesWithDiskFull(db);
     const result = convert(db, { contactId, planId, startOn: TODAY, expectedChargeCount: 1 });
@@ -624,7 +628,7 @@ describe('servicio externo caído y repetición', () => {
   });
 
   it('el mensaje de error no incluye datos personales', () => {
-    const db = open();
+    const db = openOnDisk();
     const { contactId, planId } = seed(db);
     failWritesWithDiskFull(db);
     const result = convert(db, { contactId, planId, startOn: TODAY, expectedChargeCount: 1 });

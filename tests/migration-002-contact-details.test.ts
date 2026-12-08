@@ -14,6 +14,7 @@ import {
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { describeStartupError } from '../src/main/db/startup-error';
 import { CONTACT_STAGES } from '../src/shared/rules';
+import { openTestDatabase } from './support/test-database';
 
 const VALID_DATE = '2027-01-15';
 const UP_TO_TWO = [createContacts, addContactDetails];
@@ -23,8 +24,14 @@ let opened: AppDatabase[];
 
 const path = (name = 'datos.db') => join(folder, name);
 
-function open(migrations: readonly Migration[] = MIGRATIONS, name = 'datos.db'): AppDatabase {
+function openOnDisk(migrations: readonly Migration[] = MIGRATIONS, name = 'datos.db'): AppDatabase {
   const db = openDatabase(path(name), migrations);
+  opened.push(db);
+  return db;
+}
+
+function open(migrations: readonly Migration[] = MIGRATIONS): AppDatabase {
+  const db = openTestDatabase(migrations);
   opened.push(db);
   return db;
 }
@@ -36,7 +43,7 @@ function inspect(file: string): AppDatabase {
 }
 
 function seedVersionOne(): void {
-  const db = open([createContacts]);
+  const db = openOnDisk([createContacts]);
   const insert = db.prepare('INSERT INTO contacts (name, stage, created_on) VALUES (?, ?, ?)');
   insert.run('Ana', 'lead', '2026-11-01');
   insert.run('Luis', 'cliente', '2026-11-20');
@@ -116,7 +123,7 @@ describe('migración 2: caso normal', () => {
 
   it('lleva una base en versión 1 con contactos a la versión 2 sin perder nada', () => {
     seedVersionOne();
-    const db = open(UP_TO_TWO);
+    const db = openOnDisk(UP_TO_TWO);
     expect(version(db)).toBe(2);
     expect(db.prepare('SELECT name, stage, created_on, phone, origin FROM contacts').all()).toEqual(
       [
@@ -128,7 +135,7 @@ describe('migración 2: caso normal', () => {
 
   it('genera la copia previa con la versión 1 y los mismos contactos', () => {
     seedVersionOne();
-    open().close();
+    openOnDisk().close();
     expect(copies()).toHaveLength(1);
     const backup = inspect(join(folder, copies()[0] ?? ''));
     expect(version(backup)).toBe(1);
@@ -140,13 +147,13 @@ describe('migración 2: caso normal', () => {
 
   it('no crea historial ni seguimientos para los contactos existentes', () => {
     seedVersionOne();
-    const db = open();
+    const db = openOnDisk();
     expect(count(db, 'contact_stage_changes')).toBe(0);
     expect(count(db, 'follow_ups')).toBe(0);
   });
 
   it('una base nueva llega a la versión 2 sin copia previa', () => {
-    const db = open(UP_TO_TWO);
+    const db = openOnDisk(UP_TO_TWO);
     expect(version(db)).toBe(2);
     expect(copies()).toEqual([]);
   });
@@ -321,7 +328,7 @@ describe('migración 2: fallas al migrar', () => {
         db.exec('ESTO NO ES SQL');
       },
     };
-    const error = catchError(() => open([createContacts, brokenHalfway]));
+    const error = catchError(() => openOnDisk([createContacts, brokenHalfway]));
     expect(error).toBeInstanceOf(MigrationError);
     expect(describeStartupError(error)).toMatch(/copia de seguridad/);
 
@@ -358,7 +365,7 @@ describe('migración 2: fallas al migrar', () => {
     const locker = new Database(path());
     opened.push(locker);
     locker.exec('BEGIN EXCLUSIVE');
-    const error = catchError(() => open());
+    const error = catchError(() => openOnDisk());
     expect(describeStartupError(error)).toMatch(/otro programa/);
     locker.exec('ROLLBACK');
     expect(version(locker)).toBe(1);
@@ -377,7 +384,7 @@ describe('migración 2: fallas al migrar', () => {
     opened.push(locker);
     locker.exec('BEGIN IMMEDIATE');
 
-    const message = describeStartupError(catchError(() => open()));
+    const message = describeStartupError(catchError(() => openOnDisk()));
     expect(message).toMatch(/otro programa/);
     expect(message).not.toContain(folder);
 
@@ -399,8 +406,8 @@ describe('migración 2: fallas al migrar', () => {
   });
 
   it('una base en versión 2 abierta solo con la migración 1 se frena sin tocarla', () => {
-    open(UP_TO_TWO).close();
-    const error = catchError(() => open([createContacts]));
+    openOnDisk(UP_TO_TWO).close();
+    const error = catchError(() => openOnDisk([createContacts]));
     expect((error as MigrationError).kind).toBe('newer-database');
     expect(version(inspect(path()))).toBe(2);
   });

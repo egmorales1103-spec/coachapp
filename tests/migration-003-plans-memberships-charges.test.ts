@@ -12,6 +12,7 @@ import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import type { PremigrationCopyError } from '../src/main/db/premigration-copy';
 import { describeStartupError } from '../src/main/db/startup-error';
 import { MAX_AMOUNT_CENTS, PLAN_NAME_MAX_LENGTH } from '../src/shared/rules';
+import { openTestDatabase } from './support/test-database';
 
 const VALID_DATE = '2027-01-15';
 const UP_TO_TWO = [createContacts, addContactDetails];
@@ -33,7 +34,8 @@ function track(db: AppDatabase): AppDatabase {
   return db;
 }
 
-const open = (migrations = MIGRATIONS) => track(openDatabase(path(), migrations));
+const open = (migrations = MIGRATIONS) => track(openTestDatabase(migrations));
+const openOnDisk = (migrations = MIGRATIONS) => track(openDatabase(path(), migrations));
 const inspect = (file: string) => track(new Database(file, { readonly: true }));
 
 const version = (db: Database.Database) => db.pragma('user_version', { simple: true });
@@ -97,7 +99,7 @@ const INSERTERS: Record<string, Inserter> = {
 };
 
 function seedVersionTwo(): void {
-  const db = open(UP_TO_TWO);
+  const db = openOnDisk(UP_TO_TWO);
   const ana = insertContact(db, 'Ana');
   insertContact(db, 'Luis');
   const change = { from_stage: 'lead', to_stage: 'contactado', changed_on: '2026-11-20' };
@@ -129,7 +131,7 @@ describe('migración 3: caso normal', () => {
     expect(addPlansMembershipsCharges.version).toBe(3);
     seedVersionTwo();
     const before = snapshotVersionTwo(inspect(path()));
-    const db = open(UP_TO_THREE);
+    const db = openOnDisk(UP_TO_THREE);
     expect(version(db)).toBe(3);
     expect(snapshotVersionTwo(db)).toEqual(before);
     expect(db.prepare(NEW_TABLES_SQL).pluck().all()).toHaveLength(3);
@@ -242,7 +244,7 @@ describe('migración 3: fallas al migrar', () => {
       if (sql.includes('CREATE TABLE memberships')) throw new Error('falla simulada');
       return realExec.call(this, sql);
     });
-    const error = catchError(() => open());
+    const error = catchError(() => openOnDisk());
     expect(error).toBeInstanceOf(MigrationError);
     expect(describeStartupError(error)).toMatch(/copia de seguridad/);
     const after = inspect(path());
@@ -268,7 +270,7 @@ describe('migración 3: fallas al migrar', () => {
       } as unknown as Database.Statement;
     });
 
-    const error = catchError(() => open());
+    const error = catchError(() => openOnDisk());
     expect((error as PremigrationCopyError).kind).toBe('copy-failed');
     expect(describeStartupError(error)).toMatch(/no se cambió nada/);
     expect(copies()).toEqual([]);

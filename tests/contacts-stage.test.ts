@@ -7,6 +7,7 @@ import { localToday } from '../src/main/clock';
 import { changeContactStageHandler, createContactHandler } from '../src/main/contacts/handlers';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import type { ContactStage } from '../src/shared/contact';
+import { openTestDatabase } from './support/test-database';
 
 const CREATED_ON = '2027-03-01';
 const TODAY = '2027-03-10';
@@ -19,11 +20,14 @@ let folder: string;
 let databasePath: string;
 let opened: Database.Database[];
 
-const open = (): AppDatabase => {
-  const db = openDatabase(databasePath);
+const track = (db: AppDatabase): AppDatabase => {
   opened.push(db);
   return db;
 };
+
+const open = (): AppDatabase => track(openTestDatabase());
+
+const openOnDisk = (): AppDatabase => track(openDatabase(databasePath));
 
 const createdId = (db: AppDatabase) => {
   const result = createContactHandler(db, { name: 'Ana Pérez' }, () => CREATED_ON);
@@ -313,7 +317,7 @@ describe('contacts:changeStage, dato inválido o faltante', () => {
 
 describe('contacts:changeStage, servicio externo caído', () => {
   it('si falla la inserción del historial, la etapa no cambia', () => {
-    const db = open();
+    const db = openOnDisk();
     const id = createdId(db);
     const originalPrepare = db.prepare.bind(db);
     vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
@@ -368,7 +372,7 @@ describe('contacts:changeStage, servicio externo caído', () => {
   it.each([['IMMEDIATE'], ['EXCLUSIVE']])(
     'con otra conexión en BEGIN %s devuelve un mensaje claro y nada cambia',
     (mode) => {
-      const db = open();
+      const db = openOnDisk();
       const id = createdId(db);
       const other = new Database(databasePath);
       opened.push(other);
@@ -385,7 +389,7 @@ describe('contacts:changeStage, servicio externo caído', () => {
   );
 
   it('con la base de solo lectura devuelve un mensaje claro sin ruta y nada cambia', () => {
-    const writable = open();
+    const writable = openOnDisk();
     const id = createdId(writable);
     writable.close();
     const readOnly = new Database(databasePath, { readonly: true });
