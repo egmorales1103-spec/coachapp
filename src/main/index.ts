@@ -4,7 +4,12 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
 import { IPC, type SystemStatus } from '../shared/ipc';
 import { generateChargesOnStartup } from './charge-generation/generate';
-import { payChargeHandler } from './charges/handlers';
+import {
+  payChargeHandler,
+  undoChargeVoidHandler,
+  voidChargeHandler,
+  voidPaymentHandler,
+} from './charges/handlers';
 import {
   changeContactStageHandler,
   createContactHandler,
@@ -117,6 +122,9 @@ function registerHandlers(db: AppDatabase): void {
     listMembershipsForContactHandler(db, input),
   );
   ipcMain.handle(IPC.chargesPay, (_event, input: unknown) => payChargeHandler(db, input));
+  ipcMain.handle(IPC.chargesVoidPayment, (_event, input: unknown) => voidPaymentHandler(db, input));
+  ipcMain.handle(IPC.chargesVoid, (_event, input: unknown) => voidChargeHandler(db, input));
+  ipcMain.handle(IPC.chargesUndoVoid, (_event, input: unknown) => undoChargeVoidHandler(db, input));
 }
 
 // Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.

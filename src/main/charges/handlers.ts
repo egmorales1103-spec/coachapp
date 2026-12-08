@@ -4,10 +4,12 @@ import { fail, ok, type Result, type RuleError } from '../../shared/result';
 import { chargeStatus } from '../../shared/rules/billing';
 import type { IsoDate } from '../../shared/rules/date';
 import { validatePaidOn, validatePayment } from '../../shared/rules/payment';
+import { type VoidReason, validateVoidReason } from '../../shared/rules/void-reason';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
 import { readId, readToday } from '../handler-input';
 import { chargeStateOf, findChargeById, insertPaymentEvent, markChargePaid } from './repository';
+import { undoChargeVoid, voidCharge, voidPayment } from './voids';
 
 interface PaymentRequest {
   chargeId: number;
@@ -71,3 +73,72 @@ export function payChargeHandler(
     return paymentFailed();
   }
 }
+
+type VoidOperationFn = (
+  db: AppDatabase,
+  chargeId: number,
+  reason: VoidReason,
+  today: IsoDate,
+) => Result<ContactCharge>;
+
+interface VoidRequest {
+  chargeId: number;
+  reason: VoidReason;
+}
+
+const MISSING_VOID_CHARGE_ID: RuleError = {
+  code: 'charge-id-invalid',
+  message: 'Falta el cobro que se va a cambiar.',
+};
+
+const voidFailed = () =>
+  fail(
+    'void-failed',
+    'No se pudo guardar el cambio del cobro; no se guardó nada. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+  );
+
+function validateVoidRequest(input: unknown): Result<VoidRequest> {
+  const errors: RuleError[] = [];
+  const charge = readId(input, 'chargeId', MISSING_VOID_CHARGE_ID, INVALID_CHARGE_ID);
+  if (charge.error) errors.push(charge.error);
+  const reason = validateVoidReason(readOwnField(input, 'reason'));
+  if (!reason.ok) errors.push(...reason.errors);
+  if (charge.value === undefined || !reason.ok) return { ok: false, errors };
+  return ok({ chargeId: charge.value, reason: reason.value });
+}
+
+function runVoidOperation(
+  operation: VoidOperationFn,
+  db: AppDatabase,
+  input: unknown,
+  today: () => string,
+): Result<ContactCharge> {
+  try {
+    const todayDate = readToday(today);
+    if (!todayDate.ok) return todayDate;
+    const request = validateVoidRequest(input);
+    if (!request.ok) return request;
+    const { chargeId, reason } = request.value;
+    return db.transaction(() => operation(db, chargeId, reason, todayDate.value)).immediate();
+  } catch {
+    return voidFailed();
+  }
+}
+
+export const voidPaymentHandler = (
+  db: AppDatabase,
+  input: unknown,
+  today: () => string = localToday,
+): Result<ContactCharge> => runVoidOperation(voidPayment, db, input, today);
+
+export const voidChargeHandler = (
+  db: AppDatabase,
+  input: unknown,
+  today: () => string = localToday,
+): Result<ContactCharge> => runVoidOperation(voidCharge, db, input, today);
+
+export const undoChargeVoidHandler = (
+  db: AppDatabase,
+  input: unknown,
+  today: () => string = localToday,
+): Result<ContactCharge> => runVoidOperation(undoChargeVoid, db, input, today);

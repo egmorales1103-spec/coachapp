@@ -82,3 +82,32 @@ export function chargeStatus(charge: ChargeState, today: IsoDate): Result<Charge
   if (charge.paidOn) return ok('pagado');
   return ok(today > charge.dueDate ? 'vencido' : 'pendiente');
 }
+
+export type VoidOperation = 'void-payment' | 'void-charge' | 'undo-void';
+
+const chargeNotPaid = () =>
+  fail('charge-not-paid', 'Este cobro no tiene un pago registrado; no hay pago que anular.');
+
+function rejectionFor(operation: VoidOperation, status: ChargeStatus): Result<never> | null {
+  if (operation === 'void-payment') return status === 'pagado' ? null : chargeNotPaid();
+  if (operation === 'undo-void') {
+    return status === 'anulado'
+      ? null
+      : fail('charge-not-voided', 'Este cobro no está anulado; no hay anulación que deshacer.');
+  }
+  if (status === 'pagado') {
+    return fail('charge-paid', 'Este cobro está pagado. Para anularlo, primero anulá el pago.');
+  }
+  if (status === 'anulado') return fail('charge-already-voided', 'Este cobro ya está anulado.');
+  return null;
+}
+
+export function checkVoidOperation(
+  operation: VoidOperation,
+  charge: ChargeState,
+  today: IsoDate,
+): Result<ChargeStatus> {
+  const status = chargeStatus(charge, today);
+  if (!status.ok) return status;
+  return rejectionFor(operation, status.value) ?? status;
+}

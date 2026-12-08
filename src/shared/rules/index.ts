@@ -8,3 +8,4 @@ export * from './money';
 export * from './payment';
 export * from './plan';
 export * from './stage';
+export * from './void-reason';
