@@ -41,6 +41,7 @@ Puntos de entrada frecuentes:
 npm ci               # instalar dependencias
 node node_modules/electron/install.js   # después de cada npm ci: descarga el binario de Electron (.npmrc tiene ignore-scripts=true)
 npm run dev          # correr en local
+npm run dev:ficticio # correr en local con el conjunto ficticio (recrea datos-ficticios.db; no toca datos.db)
 npm test             # correr pruebas
 npm run lint         # lint y formato (npm run format corrige)
 npm run verificar    # tipos, lint, pruebas y build
