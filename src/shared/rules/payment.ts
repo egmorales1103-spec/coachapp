@@ -1,9 +1,15 @@
 import { fail, type Result } from '../result';
 import { type ChargeState, chargeStatus } from './billing';
+import { trimBorderBlanks } from './contact';
 import { type IsoDate, parseIsoDate } from './date';
 
+const isMissing = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' && trimBorderBlanks(value) === '');
+
 export function validatePaidOn(rawPaidOn: unknown, today: IsoDate): Result<IsoDate> {
-  if (rawPaidOn === undefined || rawPaidOn === null || rawPaidOn === '') {
+  if (isMissing(rawPaidOn)) {
     return fail('paid-on-required', 'Elegí la fecha en que se recibió el pago.');
   }
   const paidOn = parseIsoDate(rawPaidOn);

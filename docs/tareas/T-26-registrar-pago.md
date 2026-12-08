@@ -30,7 +30,7 @@ Entra:
   3. `UPDATE charges SET paid_on = ? WHERE id = ? AND paid_on IS NULL AND voided_on IS NULL` y comprueba que cambió exactamente una fila.
   4. Agrega a `charge_events` un evento `payment` con `occurred_on` = `paidOn`, sin motivo, y `created_on` = hoy (decisión 2 de T-23: columna y evento en la misma transacción).
   5. Devuelve el cobro actualizado con su estado («pagado»).
-- Errores con código y mensaje en español: `charge-id-invalid`, `charge-not-found`, `paid-on-required`, `date-format`, `date-invalid`, `paid-on-future`, `charge-already-paid`, `charge-voided`, `payment-failed`.
+- Errores con código y mensaje en español: `charge-id-invalid`, `charge-not-found`, `paid-on-required`, `date-format`, `date-invalid`, `paid-on-future`, `charge-already-paid`, `charge-voided`, `payment-failed`, `today-invalid`. Si falta `chargeId` también se usa `charge-id-invalid`.
 
 No entra:
 - Anular un pago o un cobro, ni deshacer una anulación (T-27).
@@ -84,6 +84,7 @@ Servicio externo caído
 3. **Qué devuelve.** Recomendado: **el cobro actualizado con su estado**, para que T-28 lo pinte sin volver a pedir la lista. Alternativa: devolver toda la lista de la persona; más datos de los necesarios.
 4. **Dónde vive.** Recomendado: módulo `src/main/charges/`, que comparte T-27, y no `memberships/`, que ya tiene 250 líneas. T-24 va en `src/main/charge-generation/` para no chocar.
 5. **Nombre del método del preload.** Recomendado: `payCharge({ chargeId, paidOn })`, en inglés como el resto del código.
+6. **Ajustes tras la verificación** (aprobados el 8 dic 2026). Una fecha de pago con solo espacios cuenta como faltante (`paid-on-required`). Se agregan `today-invalid` (reloj ilegible, compartido con `memberships`) y `charge-id-invalid` para el cobro faltante. El mensaje «La fecha no existe en el calendario» para fechas anteriores a 2000 viene de `parseIsoDate` y se corrige en una tarea aparte, para toda la app.
 
 ## Riesgos
 
