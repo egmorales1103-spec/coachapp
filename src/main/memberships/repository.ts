@@ -1,13 +1,11 @@
 import type { Charge, Membership } from '../../shared/membership';
 import type { PlannedCharge } from '../../shared/rules/billing';
 import type { Membership as MembershipTerms } from '../../shared/rules/membership';
+import { CHARGE_COLUMNS } from '../charges/repository';
 import type { AppDatabase } from '../db/open';
 
 const MEMBERSHIP_COLUMNS =
   'id, contact_id, plan_id, start_on, day_of_month, price_cents, currency, created_on';
-
-const CHARGE_COLUMNS =
-  'id, membership_id, period, due_on, amount_cents, currency, created_on, paid_on, voided_on';
 
 const prefixed = (alias: string, columns: string) =>
   columns
