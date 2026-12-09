@@ -1,0 +1,106 @@
+import {
+  type ChargeFilter,
+  type ChargeList,
+  type ListedCharge,
+  parseChargeFilter,
+} from '../../shared/charge-list';
+import { readOwnField } from '../../shared/own-field';
+import { fail, ok, type Result } from '../../shared/result';
+import { type ChargeStatus, chargeStatus } from '../../shared/rules/billing';
+import type { IsoDate } from '../../shared/rules/date';
+import { ACCEPTED_CURRENCIES } from '../../shared/rules/money';
+import { localToday } from '../clock';
+import type { AppDatabase } from '../db/open';
+import { readToday } from '../handler-input';
+import { CHARGE_COLUMNS, chargeStateOf } from './repository';
+import { sumChargeAmounts } from './totals';
+
+type ListedRow = Omit<ListedCharge, 'status'>;
+
+interface FilterPlan {
+  where: string;
+  orderBy: string;
+  statuses: readonly ChargeStatus[];
+  usesToday: boolean;
+}
+
+const OPEN = 'c.paid_on IS NULL AND c.voided_on IS NULL';
+
+const FILTER_PLANS: Record<ChargeFilter, FilterPlan> = {
+  'por-cobrar': {
+    where: OPEN,
+    orderBy: 'c.due_on ASC, c.id ASC',
+    statuses: ['pendiente', 'vencido'],
+    usesToday: false,
+  },
+  vencido: {
+    where: `${OPEN} AND c.due_on < ?`,
+    orderBy: 'c.due_on ASC, c.id ASC',
+    statuses: ['vencido'],
+    usesToday: true,
+  },
+  pagado: {
+    where: 'c.paid_on IS NOT NULL',
+    orderBy: 'c.paid_on DESC, c.id DESC',
+    statuses: ['pagado'],
+    usesToday: false,
+  },
+  anulado: {
+    where: 'c.voided_on IS NOT NULL',
+    orderBy: 'c.voided_on DESC, c.id DESC',
+    statuses: ['anulado'],
+    usesToday: false,
+  },
+  todos: {
+    where: '1 = 1',
+    orderBy: 'c.due_on DESC, c.id DESC',
+    statuses: ['pendiente', 'vencido', 'pagado', 'anulado'],
+    usesToday: false,
+  },
+};
+
+const QUALIFIED_CHARGE_COLUMNS = CHARGE_COLUMNS.split(', ')
+  .map((column) => `c.${column}`)
+  .join(', ');
+
+const chargesLoadFailed = () =>
+  fail(
+    'charges-load-failed',
+    'No se pudieron leer los cobros. Intentá de nuevo; si sigue pasando, revisá que el archivo no esté abierto en otro programa.',
+  );
+
+function selectChargeRows(db: AppDatabase, plan: FilterPlan, today: IsoDate): ListedRow[] {
+  const sql = `SELECT ${QUALIFIED_CHARGE_COLUMNS}, m.contact_id AS contact_id, m.closed_on AS membership_closed_on, ct.name AS contact_name, p.name AS plan_name FROM charges c JOIN memberships m ON m.id = c.membership_id JOIN contacts ct ON ct.id = m.contact_id JOIN plans p ON p.id = m.plan_id WHERE ${plan.where} ORDER BY ${plan.orderBy}`;
+  return plan.usesToday
+    ? db.prepare<[IsoDate], ListedRow>(sql).all(today)
+    : db.prepare<[], ListedRow>(sql).all();
+}
+
+export function listChargesHandler(
+  db: AppDatabase,
+  input: unknown,
+  today: () => string = localToday,
+): Result<ChargeList> {
+  const filter = parseChargeFilter(readOwnField(input, 'filter'));
+  if (!filter.ok) return filter;
+  try {
+    const todayDate = readToday(today);
+    if (!todayDate.ok) return todayDate;
+    const plan = FILTER_PLANS[filter.value];
+    const charges: ListedCharge[] = [];
+    for (const row of selectChargeRows(db, plan, todayDate.value)) {
+      const status = chargeStatus(chargeStateOf(row), todayDate.value);
+      if (!status.ok) return chargesLoadFailed();
+      if (plan.statuses.includes(status.value)) charges.push({ ...row, status: status.value });
+    }
+    const total = sumChargeAmounts(charges, ACCEPTED_CURRENCIES[0]);
+    return ok({
+      today: todayDate.value,
+      charges,
+      count: charges.length,
+      ...total,
+    });
+  } catch {
+    return chargesLoadFailed();
+  }
+}

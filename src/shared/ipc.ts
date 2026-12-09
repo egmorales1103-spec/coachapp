@@ -1,4 +1,5 @@
 import type { ChargeGenerationSummary } from './charge-generation';
+import type { ChargeList } from './charge-list';
 import type { Contact } from './contact';
 import type { ContactFollowUps, PendingFollowUps } from './follow-up';
 import type {
@@ -48,6 +49,7 @@ export const IPC = {
   membershipsPreviewClose: 'memberships:previewClose',
   membershipsClose: 'memberships:close',
   contactsBecomeFormerClient: 'contacts:becomeFormerClient',
+  chargesList: 'charges:list',
 } as const;
 
 export const IPC_EVENTS = {
@@ -135,4 +137,5 @@ export interface AppApi {
   previewClose(input: ClosingDraft): Promise<Result<ClosingPreview>>;
   closeMembership(input: CloseDraft): Promise<Result<MembershipClosing>>;
   becomeFormerClient(input: { contactId: unknown }): Promise<Result<Contact>>;
+  listCharges(input: { filter: unknown }): Promise<Result<ChargeList>>;
 }

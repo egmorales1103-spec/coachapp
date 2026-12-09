@@ -15,6 +15,7 @@ import {
   voidChargeHandler,
   voidPaymentHandler,
 } from './charges/handlers';
+import { listChargesHandler } from './charges/list';
 import {
   becomeFormerClientHandler,
   changeContactStageHandler,
@@ -143,6 +144,7 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.contactsBecomeFormerClient, (_event, input: unknown) =>
     becomeFormerClientHandler(db, input),
   );
+  ipcMain.handle(IPC.chargesList, (_event, input: unknown) => listChargesHandler(db, input));
 }
 
 function startDayWatcher(
