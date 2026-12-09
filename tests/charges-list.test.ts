@@ -204,6 +204,20 @@ describe('charges:list con datos inválidos', () => {
   });
 });
 
+describe('charges:list con un cobro pagado y anulado a la vez', () => {
+  it.each(CHARGE_FILTERS)('filtro %s: falla sin total parcial', (filter) => {
+    const seeded = seedLedger();
+    db.pragma('ignore_check_constraints = ON');
+    db.prepare(
+      "UPDATE charges SET paid_on = '2026-10-06', voided_on = '2026-10-07' WHERE id = ?",
+    ).run(seeded.pendingA);
+    db.pragma('ignore_check_constraints = OFF');
+    const result = list(filter);
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'charges-load-failed' }] });
+    expect(result).not.toHaveProperty('value');
+  });
+});
+
 describe('charges:list con la base caída', () => {
   it.each([
     ['archivo bloqueado', 'SQLITE_BUSY'],

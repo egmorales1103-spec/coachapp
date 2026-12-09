@@ -24,17 +24,17 @@ interface FilterPlan {
   usesToday: boolean;
 }
 
-const OPEN = 'c.paid_on IS NULL AND c.voided_on IS NULL';
+const OPEN_OR_CONTRADICTORY = '(c.paid_on IS NULL) = (c.voided_on IS NULL)';
 
 const FILTER_PLANS: Record<ChargeFilter, FilterPlan> = {
   'por-cobrar': {
-    where: OPEN,
+    where: OPEN_OR_CONTRADICTORY,
     orderBy: 'c.due_on ASC, c.id ASC',
     statuses: ['pendiente', 'vencido'],
     usesToday: false,
   },
   vencido: {
-    where: `${OPEN} AND c.due_on < ?`,
+    where: `${OPEN_OR_CONTRADICTORY} AND (c.due_on < ? OR c.paid_on IS NOT NULL)`,
     orderBy: 'c.due_on ASC, c.id ASC',
     statuses: ['vencido'],
     usesToday: true,
