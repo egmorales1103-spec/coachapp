@@ -44,7 +44,7 @@ Entra:
   7. anula los elegidos con `voidCharge(db, id, motivo, hoy)`, dentro de la misma transacción; si alguno devuelve un rechazo, se lanza un error y se deshace todo;
   8. si `becomeFormerClient` es verdadero: exige que no quede ninguna otra membresía activa y que el contacto esté en «cliente» (`canChangeStage(cliente, ex_cliente, 'membership-closed')`); cambia la etapa y anota el historial; si no se cumple, `former-client-not-allowed` sin escribir nada;
   9. devuelve la membresía cerrada, los cobros generados y anulados, y el contacto.
-- **`contacts:becomeFormerClient`** `{ contactId }` (decisión 3): para pasar a ex cliente **después** del cierre (D28 «se puede pasar a ex cliente después»). Solo si está en «cliente» y no tiene membresías activas; motivo `membership-closed` en el historial.
+- **`contacts:becomeFormerClient`** `{ contactId }` (decisión 3): para pasar a ex cliente **después** del cierre (D28 «se puede pasar a ex cliente después»). Solo si está en «cliente» y no tiene membresías activas; la regla `canChangeStage` exige el motivo `membership-closed` y el cambio queda en el historial de etapas (la tabla no guarda el motivo, como en T-19; decisión del PM del 9 dic 2026).
 - `memberships:listForContact` devuelve `closed_on` de cada membresía.
 - Errores: `membership-id-invalid`, `membership-not-found`, `membership-already-closed`, `closed-on-required`, `date-format`, `date-invalid`, `closed-on-future`, `void-charge-ids-invalid`, `void-charge-not-allowed`, `posterior-charges-changed`, `former-client-not-allowed`, los de `validateVoidReason`, `closing-failed`.
 
@@ -65,7 +65,7 @@ Caso normal
 - Cerrar con fecha pasada (30 de noviembre): diciembre es posterior; noviembre (vence el 15) no.
 - Cerrar sin anular nada: los posteriores siguen pendientes o vencidos y cuentan como deuda (D9).
 - Cerrar antes del inicio (inicio futuro): la membresía queda cerrada; sus cobros, si los hay, aparecen como posteriores.
-- Última membresía activa de un cliente: la vista previa dice `asksFormerClient: true`; con `becomeFormerClient: true` pasa a ex cliente con historial `membership-closed`; con `false` sigue en «cliente» y después puede pasar con `contacts:becomeFormerClient`.
+- Última membresía activa de un cliente: la vista previa dice `asksFormerClient: true`; con `becomeFormerClient: true` pasa a ex cliente, con el cambio anotado en el historial de etapas (regla `membership-closed`); con `false` sigue en «cliente» y después puede pasar con `contacts:becomeFormerClient`.
 - Con otra membresía activa: `asksFormerClient: false`.
 - Después de cerrar, la generación al abrir (T-24) y el vigilante (T-25) no crean cobros nuevos para esa membresía.
 - Con una membresía cerrada del mismo plan, la conversión puede crear otra (índice parcial de T-23).
