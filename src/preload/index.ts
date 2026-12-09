@@ -38,6 +38,8 @@ const api: AppApi = {
   closeMembership: (input) => ipcRenderer.invoke(IPC.membershipsClose, input),
   becomeFormerClient: (input) => ipcRenderer.invoke(IPC.contactsBecomeFormerClient, input),
   listCharges: (input) => ipcRenderer.invoke(IPC.chargesList, input),
+  previewDayChange: (input) => ipcRenderer.invoke(IPC.membershipsPreviewDayChange, input),
+  updateMembershipDay: (input) => ipcRenderer.invoke(IPC.membershipsUpdateDay, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);

@@ -62,6 +62,20 @@ export function generateCharges(
   return { charges, warning: null };
 }
 
+export function nextDueDate(
+  membership: Membership,
+  existingPeriods: readonly Period[],
+  today: IsoDate,
+): IsoDate {
+  const existing = new Set(existingPeriods);
+  const startPeriod = periodOf(membership.startDate);
+  const todayPeriod = periodOf(today);
+  let period = todayPeriod;
+  if (startPeriod > todayPeriod) period = startPeriod;
+  while (existing.has(period)) period = nextPeriod(period);
+  return dueDateFor(membership, period);
+}
+
 export function previewChargeCount(membership: Membership, today: IsoDate): number {
   return generateCharges(membership, [], today, null).charges.length;
 }

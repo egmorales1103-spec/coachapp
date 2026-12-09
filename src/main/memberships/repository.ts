@@ -105,6 +105,18 @@ export function closeMembership(db: AppDatabase, membershipId: number, closedOn:
     .run(closedOn, membershipId).changes;
 }
 
+export function updateMembershipDay(
+  db: AppDatabase,
+  membershipId: number,
+  dayOfMonth: number,
+): number {
+  return db
+    .prepare<[number, number]>(
+      'UPDATE memberships SET day_of_month = ? WHERE id = ? AND closed_on IS NULL',
+    )
+    .run(dayOfMonth, membershipId).changes;
+}
+
 export function listChargesOfMembership(db: AppDatabase, membershipId: number): Charge[] {
   return db
     .prepare<[number], Charge>(
