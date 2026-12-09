@@ -90,9 +90,9 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 ### Entrega 2
 
 - [x] T-23 Migración 4: pagos, anulaciones con motivo y cierre de membresía; una restricción impide guardar un cobro pagado y anulado a la vez · S · depende de: T-17, D27, D28 · verificador: sí
-- [ ] T-24 Generar al abrir los cobros que falten, en una transacción y sin duplicar · M · depende de: T-19, T-23, D20 · verificador: sí
+- [x] T-24 Generar al abrir los cobros que falten, en una transacción y sin duplicar · M · depende de: T-19, T-23, D20 · verificador: sí
 - [ ] T-25 Generar también al cambiar el día con la app abierta y avisar qué membresías se omitieron · S · depende de: T-24, D26 · verificador: sí
-- [ ] T-26 Registrar un pago; rechazarlo sin fecha o si el cobro ya está pagado · S · depende de: T-23, D27 · verificador: sí
+- [x] T-26 Registrar un pago; rechazarlo sin fecha o si el cobro ya está pagado · S · depende de: T-23, D27 · verificador: sí
 - [ ] T-27 Anular pagos y cobros con motivo, sin borrar nada · M · depende de: T-26, D27 · verificador: sí
 - [ ] T-28 Pantalla de cobros: lista por estado, pagar y anular · M · depende de: T-24, T-27 · verificador: no
 - [ ] T-29 Cerrar una membresía y preguntar si pasa a ex cliente; su deuda se mantiene · M · depende de: T-13, T-24, T-27, D28 · verificador: sí
@@ -104,6 +104,8 @@ Son reglas que la ficha no responde. Al aprobarse pasan a la ficha (D20 a D31 ya
 - [ ] T-35 Calcular los cinco datos del dashboard y su canal de solo lectura · M · depende de: T-14, T-34, D23 · verificador: sí
 - [ ] T-36 Pantalla del dashboard, con estado vacío y error sin montos a medias · S · depende de: T-35 · verificador: no
 - [ ] T-58 Arrastrar tarjetas en el pipeline para mover de etapa, con la regla de T-13, alternativa con teclado y la confirmación de perdido · S · depende de: T-15 · verificador: no
+- [ ] T-62 Que `parseIsoDate` diga que una fecha está fuera del rango aceptado (2000 a 2100) en vez de «la fecha no existe en el calendario», en todos los canales que validan fechas (pregunta del verificador de T-26) · S · depende de: T-16 · verificador: no
+- [ ] T-63 Unificar la lectura de «hoy»: seguimientos tiene su propia `readToday` con otro código (`clock-invalid`) y otro mensaje; decidir uno y usar la de `src/main/handler-input.ts` en todos los canales (hallazgo de la integración de T-24 y T-26) · S · depende de: T-14, T-26 · verificador: no
 
 ### Entrega 3
 
@@ -222,3 +224,4 @@ Ninguna abierta. El respaldo queda después del dashboard, como en la ficha.
 | 2026-12-07 | Se marcan como integradas T-21 (PR #50) y T-22 (PR #4), en este archivo y en `plan_crm.json`. Decisión de la ficha de T-21 que toca otra tarea: el ex cliente queda para T-34, porque solo se llega a él cerrando una membresía (T-29). Los PR #47 y #50 fallaron en CI por pruebas que se pasaron de 5 s en el Windows de GitHub, en archivos distintos; T-61 debe cubrir todas las pruebas, no solo las de la migración 3 | Cierre de T-21; T-22 ya estaba en `main`; fallas de CI | Gabriel Morales |
 | 2026-12-07 | Se marca T-23 como integrada (PR #51), en este archivo y en `plan_crm.json`. Decisiones de su ficha que tocan otras tareas: T-26 y T-27 escriben la columna de estado y el evento de `charge_events` en la misma transacción; T-27 cuenta el largo del motivo en caracteres Unicode, no con `.length` (decisión 12); T-24 actualiza la única fila de `app_state`, que siempre existe (decisión 11); un id explícito extremo que trabe `AUTOINCREMENT` es un riesgo aceptado en todas las tablas (decisión 14) | Cierre de T-23 | Gabriel Morales |
 | 2026-12-07 | Se marca T-61 como integrada (PR #54), en este archivo y en `plan_crm.json`, con el alcance ampliado a todas las pruebas lentas: los 8 archivos que abrían una base en disco por prueba pasan a memoria salvo las que necesitan el archivo, y el límite por prueba es de 20 s solo en CI. `npm test` en CI bajó de 135 s a 37 s. Regla para las pruebas nuevas: bloqueo, solo lectura, disco lleno, copia previa o reabrir van con `openOnDisk()` | Cierre de T-61 | Gabriel Morales |
+| 2026-12-08 | Se marcan como integradas T-24 (PR #56) y T-26 (PR #57), en este archivo y en `plan_crm.json`; T-25 y T-27 pasan a «en curso» en `plan_crm.json`. Se agregan T-62 (mensaje para fechas fuera de 2000–2100) y T-63 (unificar la lectura de «hoy» en seguimientos) a la Entrega 2, en este archivo y en `plan_crm.json`. Decisiones de las fichas que tocan otras tareas: T-25 muestra el informe de T-24 (omitidas, reloj atrasado y falla) y no hay salida para un reloj que estuvo adelantado (decisión 5 de T-24, riesgo aceptado); T-27 reutiliza el módulo `src/main/charges/` y expone funciones de repositorio sin transacción propia para T-29; `readToday` y `readId` viven en `src/main/handler-input.ts` | Cierre de T-24 y T-26; hallazgos de sus verificadores | Gabriel Morales |
