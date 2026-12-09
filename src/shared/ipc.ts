@@ -38,6 +38,9 @@ export const IPC = {
   membershipsConvert: 'memberships:convert',
   membershipsListForContact: 'memberships:listForContact',
   chargesPay: 'charges:pay',
+  chargesVoidPayment: 'charges:voidPayment',
+  chargesVoid: 'charges:void',
+  chargesUndoVoid: 'charges:undoVoid',
 } as const;
 
 export interface ContactDraft {
@@ -69,6 +72,11 @@ export interface PaymentDraft {
   paidOn: unknown;
 }
 
+export interface VoidDraft {
+  chargeId: unknown;
+  reason: unknown;
+}
+
 export interface AppApi {
   getSystemStatus(): Promise<SystemStatus>;
   createContact(input: ContactDraft): Promise<Result<Contact>>;
@@ -94,4 +102,7 @@ export interface AppApi {
   ): Promise<Result<Conversion>>;
   listMembershipsForContact(input: { contactId: unknown }): Promise<Result<ContactMemberships>>;
   payCharge(input: PaymentDraft): Promise<Result<ContactCharge>>;
+  voidPayment(input: VoidDraft): Promise<Result<ContactCharge>>;
+  voidCharge(input: VoidDraft): Promise<Result<ContactCharge>>;
+  undoChargeVoid(input: VoidDraft): Promise<Result<ContactCharge>>;
 }

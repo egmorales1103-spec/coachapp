@@ -3,10 +3,14 @@ import { type ChargeState, chargeStatus } from './billing';
 import { trimBorderBlanks } from './contact';
 import { type IsoDate, parseIsoDate } from './date';
 
+const PAID_ON_INPUT_MAX_LENGTH = 100;
+
 const isMissing = (value: unknown): boolean =>
   value === undefined ||
   value === null ||
-  (typeof value === 'string' && trimBorderBlanks(value) === '');
+  (typeof value === 'string' &&
+    value.length <= PAID_ON_INPUT_MAX_LENGTH &&
+    trimBorderBlanks(value) === '');
 
 export function validatePaidOn(rawPaidOn: unknown, today: IsoDate): Result<IsoDate> {
   if (isMissing(rawPaidOn)) {

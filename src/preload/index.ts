@@ -22,6 +22,9 @@ const api: AppApi = {
   convertToClient: (input) => ipcRenderer.invoke(IPC.membershipsConvert, input),
   listMembershipsForContact: (input) => ipcRenderer.invoke(IPC.membershipsListForContact, input),
   payCharge: (input) => ipcRenderer.invoke(IPC.chargesPay, input),
+  voidPayment: (input) => ipcRenderer.invoke(IPC.chargesVoidPayment, input),
+  voidCharge: (input) => ipcRenderer.invoke(IPC.chargesVoid, input),
+  undoChargeVoid: (input) => ipcRenderer.invoke(IPC.chargesUndoVoid, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);

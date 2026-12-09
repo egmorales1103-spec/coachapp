@@ -1,6 +1,7 @@
 import type { Charge } from '../../shared/membership';
 import type { ChargeState } from '../../shared/rules/billing';
 import type { IsoDate } from '../../shared/rules/date';
+import type { VoidReason } from '../../shared/rules/void-reason';
 import type { AppDatabase } from '../db/open';
 
 export const CHARGE_COLUMNS =
@@ -35,4 +36,42 @@ export function insertPaymentEvent(
   db.prepare<[number, IsoDate, IsoDate]>(
     "INSERT INTO charge_events (charge_id, kind, occurred_on, reason, created_on) VALUES (?, 'payment', ?, NULL, ?)",
   ).run(chargeId, occurredOn, createdOn);
+}
+
+export type ReasonedEventKind = 'payment_voided' | 'charge_voided' | 'charge_void_undone';
+
+export function clearChargePayment(db: AppDatabase, chargeId: number): number {
+  return db
+    .prepare<[number]>(
+      'UPDATE charges SET paid_on = NULL WHERE id = ? AND paid_on IS NOT NULL AND voided_on IS NULL',
+    )
+    .run(chargeId).changes;
+}
+
+export function markChargeVoided(db: AppDatabase, chargeId: number, voidedOn: IsoDate): number {
+  return db
+    .prepare<[IsoDate, number]>(
+      'UPDATE charges SET voided_on = ? WHERE id = ? AND paid_on IS NULL AND voided_on IS NULL',
+    )
+    .run(voidedOn, chargeId).changes;
+}
+
+export function clearChargeVoid(db: AppDatabase, chargeId: number): number {
+  return db
+    .prepare<[number]>(
+      'UPDATE charges SET voided_on = NULL WHERE id = ? AND voided_on IS NOT NULL AND paid_on IS NULL',
+    )
+    .run(chargeId).changes;
+}
+
+export function insertReasonedEvent(
+  db: AppDatabase,
+  chargeId: number,
+  kind: ReasonedEventKind,
+  reason: VoidReason,
+  today: IsoDate,
+): void {
+  db.prepare<[number, ReasonedEventKind, IsoDate, VoidReason, IsoDate]>(
+    'INSERT INTO charge_events (charge_id, kind, occurred_on, reason, created_on) VALUES (?, ?, ?, ?, ?)',
+  ).run(chargeId, kind, today, reason, today);
 }
