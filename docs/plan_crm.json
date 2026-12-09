@@ -2457,15 +2457,70 @@
       "counts_toward_plan_hours": false
     },
     {
-      "external_id": "CD-T-28",
-      "plan_id": "T-28",
+      "external_id": "CD-T-28a",
+      "plan_id": "T-28a",
       "group_id": null,
       "project_ref": "MS-CD-2026-11",
       "phase": "E2 Cobros, recordatorio y dashboard",
       "workstream": "entrega_2",
       "jornada": null,
-      "title": "T-28 Pantalla de cobros",
-      "description": "Pantalla de cobros: lista por estado, pagar y anular. Depende de: T-24, T-27. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27).",
+      "title": "T-28a Canal de lectura charges:list",
+      "description": "Canal de lectura charges:list: cobros de todos los clientes por estado, con cantidad y total. Depende de: T-24, T-27. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27).",
+      "type": "tarea",
+      "assignee": "gabriel",
+      "assignee_name": "Gabriel Morales",
+      "date": null,
+      "weekday": null,
+      "start_time": null,
+      "end_time": null,
+      "duration_min": null,
+      "estimated_hours": null,
+      "date_is_target": null,
+      "delivery": "2",
+      "delivery_reference_date": "2026-12-27",
+      "size": "S",
+      "independent_verifier": true,
+      "requires_prior_approval": false,
+      "priority": "media",
+      "status": "integrada",
+      "tags": [
+        "coachdesk",
+        "entrega-2",
+        "tamano-s",
+        "backend"
+      ],
+      "depends_on": [
+        "CD-T-24",
+        "CD-T-27"
+      ],
+      "blocks": [
+        "CD-T-28b"
+      ],
+      "blocked_by_decisions": [],
+      "manual_section": "Ficha §3: Registrar un pago",
+      "deliverable": "PR integrado con el CI en verde, la salida real de las pruebas y apunte si hubo conceptos nuevos.",
+      "checklist": [
+        "Ficha de tarea con objetivo, criterios de aceptación y verificación antes de empezar",
+        "Pruebas y lint en verde, con la salida real en el PR",
+        "Tres casos probados: normal, dato inválido o faltante, y falla externa",
+        "Sin secretos ni datos reales en el diff",
+        "Gabriel explica el cambio antes del merge"
+      ],
+      "condition": null,
+      "fallback": null,
+      "optional": false,
+      "counts_toward_plan_hours": false
+    },
+    {
+      "external_id": "CD-T-28b",
+      "plan_id": "T-28b",
+      "group_id": null,
+      "project_ref": "MS-CD-2026-11",
+      "phase": "E2 Cobros, recordatorio y dashboard",
+      "workstream": "entrega_2",
+      "jornada": null,
+      "title": "T-28b Pantalla de cobros",
+      "description": "Pantalla de cobros: lista por estado, pagar y anular. Depende de: T-28a. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27).",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -2482,7 +2537,7 @@
       "independent_verifier": false,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "integrada",
       "tags": [
         "coachdesk",
         "entrega-2",
@@ -2490,10 +2545,11 @@
         "frontend"
       ],
       "depends_on": [
-        "CD-T-24",
-        "CD-T-27"
+        "CD-T-28a"
       ],
-      "blocks": [],
+      "blocks": [
+        "CD-T-33"
+      ],
       "blocked_by_decisions": [],
       "manual_section": "Ficha §3: Registrar un pago",
       "deliverable": "PR integrado con el CI en verde, la salida real de las pruebas y apunte si hubo conceptos nuevos.",
@@ -2535,7 +2591,7 @@
       "independent_verifier": true,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "integrada",
       "tags": [
         "coachdesk",
         "entrega-2",
@@ -2591,7 +2647,7 @@
       "independent_verifier": true,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "integrada",
       "tags": [
         "coachdesk",
         "entrega-2",
@@ -2628,7 +2684,7 @@
       "workstream": "entrega_2",
       "jornada": null,
       "title": "T-31 Pantalla de la membresía",
-      "description": "Pantalla de la membresía: fecha límite, cierre y deuda. Depende de: T-20, T-29, T-30. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27).",
+      "description": "Pantalla de la membresía: fecha límite, cierre y deuda. Depende de: T-20, T-29, T-30. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27). Nota del cierre de T-28 a T-30 (9 dic 2026): los canales ya existen (memberships:previewClose, memberships:close, contacts:becomeFormerClient, memberships:previewDayChange, memberships:updateDay). En el cierre, la vista previa muestra la deuda hasta la fecha de cierre; si el coach no anula los cobros posteriores, la lista de cobros los cuenta además: mostrar los dos números. Si el día pedido es el mismo y el reloj está atrasado, updateDay responde éxito sin el aviso de D20 (decisión 4 de T-30): si hace falta mostrarlo, leer el estado del reloj. nextDueDate salta un hueco anterior al mes de hoy solo con el reloj atrasado.",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -2738,7 +2794,7 @@
       "workstream": "entrega_2",
       "jornada": null,
       "title": "T-33 Botón de recordatorio en cobros pendientes y vencidos, desactivado con motivo si falta teléfono",
-      "description": "Botón de recordatorio en cobros pendientes y vencidos, desactivado con motivo si falta teléfono. Depende de: T-28, T-32. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27).",
+      "description": "Botón de recordatorio en cobros pendientes y vencidos, desactivado con motivo si falta teléfono. Depende de: T-28b, T-32. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27). Nota del cierre de T-28 a T-30 (9 dic 2026): depende de T-28b (integrada). El botón va en la columna de acciones de la pantalla de cobros (src/renderer/src/charges/); la fila de charges:list trae contact_id y contact_name, no el teléfono, que lo resuelve el canal de T-32.",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -2763,7 +2819,7 @@
         "frontend"
       ],
       "depends_on": [
-        "CD-T-28",
+        "CD-T-28b",
         "CD-T-32"
       ],
       "blocks": [],
@@ -2791,7 +2847,7 @@
       "workstream": "entrega_2",
       "jornada": null,
       "title": "T-34 Ampliar el conjunto ficticio",
-      "description": "Ampliar el conjunto ficticio: cobros en cada estado, meses sin abrir y totales calculados a mano. Depende de: T-21, T-24, T-27. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27).",
+      "description": "Ampliar el conjunto ficticio: cobros en cada estado, meses sin abrir y totales calculados a mano. Depende de: T-21, T-24, T-27. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27). Nota del cierre de T-28 a T-30 (9 dic 2026): para el ex cliente, cerrar su única membresía con memberships:close y becomeFormerClient en verdadero, o con contacts:becomeFormerClient después (T-29). Incluir una membresía cerrada con un cobro vencido (D9), y un cobro pagado y uno anulado. Los totales a mano deben coincidir con el totalCents de cada filtro de charges:list (T-28a).",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -2846,7 +2902,7 @@
       "workstream": "entrega_2",
       "jornada": null,
       "title": "T-35 Calcular los cinco datos del dashboard y su canal de solo lectura",
-      "description": "Calcular los cinco datos del dashboard y su canal de solo lectura. Depende de: T-14, T-34, D23. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27).",
+      "description": "Calcular los cinco datos del dashboard y su canal de solo lectura. Depende de: T-14, T-34, D23. Sin fecha propia: se entrega con E2 Cobros, recordatorio y dashboard (referencia 2026-12-27). Nota del cierre de T-28 a T-30 (9 dic 2026): sumar con sumChargeAmounts (src/main/charges/totals.ts, T-28a) y calcular el estado con chargeStatus y «hoy» local. Una prueba debe confirmar que el dashboard y charges:list con filtro «todos» suman lo mismo (contrato del plan). Los cobros de membresías cerradas cuentan (D9).",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
