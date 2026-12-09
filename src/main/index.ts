@@ -1,9 +1,14 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
-import { IPC, type SystemStatus } from '../shared/ipc';
-import { generateChargesOnStartup } from './charge-generation/generate';
+import { IPC, IPC_EVENTS, type SystemStatus } from '../shared/ipc';
+import { createDayWatcher, type DayWatcher } from './charge-generation/day-watcher';
+import {
+  type ChargeGenerationReport,
+  generateChargesAndKeepReport,
+} from './charge-generation/generate';
+import { getGenerationReportHandler } from './charge-generation/summary';
 import {
   payChargeHandler,
   undoChargeVoidHandler,
@@ -57,7 +62,7 @@ app.setPath('userData', dataPath);
 app.setName(APP_NAME);
 app.setAppUserModelId(APP_ID);
 
-function createWindow(): void {
+function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -83,6 +88,7 @@ function createWindow(): void {
   } else {
     void window.loadFile(join(import.meta.dirname, '../renderer/index.html'));
   }
+  return window;
 }
 
 function registerHandlers(db: AppDatabase): void {
@@ -125,6 +131,28 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.chargesVoidPayment, (_event, input: unknown) => voidPaymentHandler(db, input));
   ipcMain.handle(IPC.chargesVoid, (_event, input: unknown) => voidChargeHandler(db, input));
   ipcMain.handle(IPC.chargesUndoVoid, (_event, input: unknown) => undoChargeVoidHandler(db, input));
+  ipcMain.handle(IPC.chargesGetGenerationReport, () => getGenerationReportHandler(db));
+}
+
+function startDayWatcher(
+  db: AppDatabase,
+  window: BrowserWindow,
+  initialReport: ChargeGenerationReport,
+): DayWatcher {
+  const dayWatcher = createDayWatcher({
+    initialReport,
+    generate: () => generateChargesAndKeepReport(db),
+    onReport: (report) => {
+      if (window.isDestroyed()) return;
+      window.webContents.send(
+        IPC_EVENTS.chargesGenerationReport,
+        getGenerationReportHandler(db, () => report),
+      );
+    },
+  });
+  powerMonitor.on('resume', dayWatcher.check);
+  powerMonitor.on('unlock-screen', dayWatcher.check);
+  return dayWatcher;
 }
 
 // Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.
@@ -145,10 +173,13 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(1);
       return;
     }
-    generateChargesOnStartup(db);
+    const initialReport = generateChargesAndKeepReport(db);
     registerHandlers(db);
-    createWindow();
-    app.on('will-quit', () => db.close());
+    const dayWatcher = startDayWatcher(db, createWindow(), initialReport);
+    app.on('will-quit', () => {
+      dayWatcher.stop();
+      db.close();
+    });
   });
 
   app.on('second-instance', () => {

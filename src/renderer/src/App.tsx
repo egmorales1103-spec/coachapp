@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { APP_NAME } from '../../shared/app-config';
 import styles from './App.module.css';
 import type { IconName } from './assets/icons/lucide-icons';
+import { GenerationNotice } from './charge-generation/GenerationNotice';
 import { Icon } from './components/Icon';
 import { Tag } from './components/Tag';
 import { ContactsScreen } from './contacts/ContactsScreen';
@@ -58,6 +59,7 @@ export function App() {
         </nav>
       </aside>
       <main className={styles.main}>
+        <GenerationNotice />
         {section === 'contacts' && (
           <ContactsScreen key={navigationCount} onGoToPlans={() => goTo('plans')} />
         )}

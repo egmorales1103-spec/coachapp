@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  generateChargesOnStartup,
+  generateChargesAndKeepReport,
   generateMissingCharges,
   latestChargeGenerationReport,
 } from '../src/main/charge-generation/generate';
@@ -20,7 +20,7 @@ const LOCK_MODES: LockMode[] = ['IMMEDIATE', 'EXCLUSIVE'];
 const PLAN_PRICE_CENTS = 3000000;
 const MEMBERSHIP_PRICE_CENTS = 2500000;
 const GENERATION_FAILED_MESSAGE =
-  'No se pudieron generar los cobros pendientes y no se guardó ninguno. Se va a intentar de nuevo la próxima vez que abras la app; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.';
+  'No se pudieron generar los cobros pendientes y no se guardó ninguno. Se va a intentar de nuevo en un minuto; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.';
 
 let folder: string;
 let opened: Database.Database[];
@@ -453,11 +453,11 @@ describe('generateMissingCharges, archivo o disco con problemas', () => {
   });
 });
 
-describe('generateChargesOnStartup', () => {
+describe('generateChargesAndKeepReport', () => {
   it('guarda el informe en memoria para mostrarlo después', () => {
     const db = open();
     const membershipId = insertMembership(db);
-    const report = generateChargesOnStartup(db, on('2027-03-10'));
+    const report = generateChargesAndKeepReport(db, on('2027-03-10'));
     expect(report.generated).toEqual([{ membershipId, chargeCount: 3 }]);
     expect(latestChargeGenerationReport()).toBe(report);
   });
@@ -465,7 +465,7 @@ describe('generateChargesOnStartup', () => {
   it('si la generación falla no lanza: la app abre igual con el informe failed', () => {
     const db = open();
     db.close();
-    const report = generateChargesOnStartup(db, on('2027-03-10'));
+    const report = generateChargesAndKeepReport(db, on('2027-03-10'));
     expect(report.outcome).toBe('failed');
     expect(report.errorCode).toBe('unexpected');
     expect(latestChargeGenerationReport()).toBe(report);
@@ -479,7 +479,7 @@ describe('generateChargesOnStartup', () => {
       throw new Error('reloj');
     };
 
-    const report = generateChargesOnStartup(db, brokenClock);
+    const report = generateChargesAndKeepReport(db, brokenClock);
 
     expect(report).toEqual({
       today: null,

@@ -1,3 +1,4 @@
+import type { ChargeGenerationSummary } from './charge-generation';
 import type { Contact } from './contact';
 import type { ContactFollowUps, PendingFollowUps } from './follow-up';
 import type {
@@ -41,7 +42,14 @@ export const IPC = {
   chargesVoidPayment: 'charges:voidPayment',
   chargesVoid: 'charges:void',
   chargesUndoVoid: 'charges:undoVoid',
+  chargesGetGenerationReport: 'charges:getGenerationReport',
 } as const;
+
+export const IPC_EVENTS = {
+  chargesGenerationReport: 'charges:generationReport',
+} as const;
+
+export type GenerationReportResult = Result<ChargeGenerationSummary | null>;
 
 export interface ContactDraft {
   name: unknown;
@@ -105,4 +113,6 @@ export interface AppApi {
   voidPayment(input: VoidDraft): Promise<Result<ContactCharge>>;
   voidCharge(input: VoidDraft): Promise<Result<ContactCharge>>;
   undoChargeVoid(input: VoidDraft): Promise<Result<ContactCharge>>;
+  getGenerationReport(): Promise<GenerationReportResult>;
+  onGenerationReport(listener: (report: GenerationReportResult) => void): () => void;
 }

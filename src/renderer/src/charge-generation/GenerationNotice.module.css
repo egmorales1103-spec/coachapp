@@ -1,0 +1,9 @@
+.generationNotice {
+  margin-bottom: var(--esp-5);
+}
+
+.items {
+  margin: var(--esp-2) 0 0;
+  padding-left: var(--esp-5);
+  color: var(--color-texto-2);
+}
