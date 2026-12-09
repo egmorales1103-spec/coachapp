@@ -79,6 +79,37 @@
   text-align: right;
 }
 
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+
+.reasonField {
+  flex: 1 1 320px;
+  max-width: 480px;
+}
+
+.counter {
+  margin: var(--esp-1) 0 0;
+  font-size: var(--texto-xs);
+  color: var(--color-texto-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.panelActions {
+  display: flex;
+  gap: var(--esp-2);
+  align-self: flex-end;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;
