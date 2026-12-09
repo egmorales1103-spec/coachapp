@@ -3,6 +3,7 @@ import { APP_NAME } from '../../shared/app-config';
 import styles from './App.module.css';
 import type { IconName } from './assets/icons/lucide-icons';
 import { GenerationNotice } from './charge-generation/GenerationNotice';
+import { ChargesScreen } from './charges/ChargesScreen';
 import { Icon } from './components/Icon';
 import { Tag } from './components/Tag';
 import { ContactsScreen } from './contacts/ContactsScreen';
@@ -10,13 +11,14 @@ import { FollowUpsScreen } from './follow-ups/FollowUpsScreen';
 import { PipelineScreen } from './pipeline/PipelineScreen';
 import { PlansScreen } from './plans/PlansScreen';
 
-type Section = 'contacts' | 'pipeline' | 'followUps' | 'plans';
+type Section = 'contacts' | 'pipeline' | 'followUps' | 'plans' | 'charges';
 
 const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
   { id: 'contacts', label: 'Contactos', icon: 'users' },
   { id: 'pipeline', label: 'Pipeline', icon: 'kanban' },
   { id: 'followUps', label: 'Seguimientos', icon: 'calendar-check' },
   { id: 'plans', label: 'Planes', icon: 'tag' },
+  { id: 'charges', label: 'Cobros', icon: 'wallet' },
 ];
 
 export function App() {
@@ -78,6 +80,9 @@ export function App() {
           />
         )}
         {section === 'plans' && <PlansScreen key={navigationCount} />}
+        {section === 'charges' && (
+          <ChargesScreen key={navigationCount} onGoToPlans={() => goTo('plans')} />
+        )}
       </main>
     </div>
   );
