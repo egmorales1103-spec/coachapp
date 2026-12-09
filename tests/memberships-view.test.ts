@@ -32,6 +32,7 @@ const anaMembership: ContactMembership = {
   price_cents: 2_500_000,
   currency: 'CRC',
   created_on: '2026-12-04',
+  closed_on: null,
   charges: [],
 };
 

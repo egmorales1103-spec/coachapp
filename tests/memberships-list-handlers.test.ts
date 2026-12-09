@@ -121,6 +121,7 @@ describe('memberships:listForContact, caso normal', () => {
             price_cents: MONTHLY_PRICE,
             currency: 'CRC',
             created_on: TODAY,
+            closed_on: null,
             charges: [
               charge(3, '2026-11', '2026-11-15'),
               charge(2, '2026-10', '2026-10-15'),

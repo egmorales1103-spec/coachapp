@@ -12,6 +12,7 @@ export interface Membership {
   price_cents: number;
   currency: Currency;
   created_on: string;
+  closed_on: string | null;
 }
 
 export interface Charge {
@@ -50,4 +51,24 @@ export interface ContactMembership extends Membership {
 export interface ContactMemberships {
   today: IsoDate;
   memberships: ContactMembership[];
+}
+
+export interface ClosingDebt {
+  chargeCount: number;
+  total: Money;
+}
+
+export interface ClosingPreview {
+  closedOn: IsoDate;
+  generatedCharges: PlannedCharge[];
+  posteriorCharges: ContactCharge[];
+  debt: ClosingDebt;
+  asksFormerClient: boolean;
+}
+
+export interface MembershipClosing {
+  membership: Membership;
+  generatedCharges: Charge[];
+  voidedCharges: ContactCharge[];
+  contact: Contact;
 }

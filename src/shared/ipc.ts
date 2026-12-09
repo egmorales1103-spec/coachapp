@@ -2,10 +2,12 @@ import type { ChargeGenerationSummary } from './charge-generation';
 import type { Contact } from './contact';
 import type { ContactFollowUps, PendingFollowUps } from './follow-up';
 import type {
+  ClosingPreview,
   ContactCharge,
   ContactMemberships,
   Conversion,
   ConversionPreview,
+  MembershipClosing,
 } from './membership';
 import type { Plan } from './plan';
 import type { Result } from './result';
@@ -43,6 +45,9 @@ export const IPC = {
   chargesVoid: 'charges:void',
   chargesUndoVoid: 'charges:undoVoid',
   chargesGetGenerationReport: 'charges:getGenerationReport',
+  membershipsPreviewClose: 'memberships:previewClose',
+  membershipsClose: 'memberships:close',
+  contactsBecomeFormerClient: 'contacts:becomeFormerClient',
 } as const;
 
 export const IPC_EVENTS = {
@@ -85,6 +90,18 @@ export interface VoidDraft {
   reason: unknown;
 }
 
+export interface ClosingDraft {
+  membershipId: unknown;
+  closedOn: unknown;
+}
+
+export interface CloseDraft extends ClosingDraft {
+  voidChargeIds: unknown;
+  voidReason?: unknown;
+  becomeFormerClient: unknown;
+  expectedPosteriorChargeIds: unknown;
+}
+
 export interface AppApi {
   getSystemStatus(): Promise<SystemStatus>;
   createContact(input: ContactDraft): Promise<Result<Contact>>;
@@ -115,4 +132,7 @@ export interface AppApi {
   undoChargeVoid(input: VoidDraft): Promise<Result<ContactCharge>>;
   getGenerationReport(): Promise<GenerationReportResult>;
   onGenerationReport(listener: (report: GenerationReportResult) => void): () => void;
+  previewClose(input: ClosingDraft): Promise<Result<ClosingPreview>>;
+  closeMembership(input: CloseDraft): Promise<Result<MembershipClosing>>;
+  becomeFormerClient(input: { contactId: unknown }): Promise<Result<Contact>>;
 }

@@ -123,6 +123,7 @@ describe('memberships:convert, caso normal', () => {
             price_cents: MONTHLY_PRICE,
             currency: 'CRC',
             created_on: TODAY,
+            closed_on: null,
           },
           charges: [
             {

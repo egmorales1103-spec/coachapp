@@ -5,6 +5,7 @@ import { validateContactInput } from '../../shared/rules/contact';
 import { canChangeStage, isContactStage } from '../../shared/rules/stage';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { checkFormerClientAllowed } from '../memberships/closing';
 import {
   findContactById,
   findFirstOtherContactWithPhone,
@@ -125,6 +126,35 @@ export function changeContactStageHandler(
         const updated = updateContactStage(db, id.value, stage);
         if (updated === undefined) return contactNotFound();
         insertStageChange(db, id.value, current.stage, stage, changedOn);
+        return ok(updated);
+      })
+      .immediate();
+  } catch {
+    return fail(
+      'stage-change-failed',
+      'No se pudo cambiar la etapa. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+    );
+  }
+}
+
+export function becomeFormerClientHandler(
+  db: AppDatabase,
+  input: unknown,
+  today: () => string = localToday,
+): Result<Contact> {
+  try {
+    const id = validateContactId({ id: readOwnField(input, 'contactId') });
+    if (!id.ok) return id;
+    const changedOn = today();
+    return db
+      .transaction((): Result<Contact> => {
+        const current = findContactById(db, id.value);
+        if (current === undefined) return contactNotFound();
+        const allowed = checkFormerClientAllowed(db, current, null);
+        if (!allowed.ok) return allowed;
+        const updated = updateContactStage(db, id.value, 'ex_cliente');
+        if (updated === undefined) return contactNotFound();
+        insertStageChange(db, id.value, current.stage, 'ex_cliente', changedOn);
         return ok(updated);
       })
       .immediate();

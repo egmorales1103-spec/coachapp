@@ -34,6 +34,9 @@ const api: AppApi = {
       ipcRenderer.removeListener(IPC_EVENTS.chargesGenerationReport, forwardReport);
     };
   },
+  previewClose: (input) => ipcRenderer.invoke(IPC.membershipsPreviewClose, input),
+  closeMembership: (input) => ipcRenderer.invoke(IPC.membershipsClose, input),
+  becomeFormerClient: (input) => ipcRenderer.invoke(IPC.contactsBecomeFormerClient, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);
