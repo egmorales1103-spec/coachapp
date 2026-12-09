@@ -1,4 +1,4 @@
-import type { Result, RuleError } from '../result';
+import { fail, ok, type Result, type RuleError } from '../result';
 import { dateParts, type IsoDate, parseIsoDate } from './date';
 import { type Money, parseMoney } from './money';
 
@@ -46,4 +46,16 @@ export function validateMembership(
   }
   if (errors.length > 0 || !start.ok || !price.ok) return { ok: false, errors };
   return { ok: true, value: { startDate: start.value, dayOfMonth, price: price.value } };
+}
+
+export function validateClosingDate(closedOn: unknown, today: IsoDate): Result<IsoDate> {
+  if (closedOn === undefined || closedOn === null || closedOn === '') {
+    return fail('closed-on-required', 'Elegí la fecha de cierre de la membresía.');
+  }
+  const parsed = parseIsoDate(closedOn);
+  if (!parsed.ok) return parsed;
+  if (parsed.value > today) {
+    return fail('closed-on-future', 'La fecha de cierre no puede ser posterior a hoy.');
+  }
+  return ok(parsed.value);
 }

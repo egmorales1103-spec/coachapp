@@ -5,7 +5,7 @@ import { CHARGE_COLUMNS } from '../charges/repository';
 import type { AppDatabase } from '../db/open';
 
 const MEMBERSHIP_COLUMNS =
-  'id, contact_id, plan_id, start_on, day_of_month, price_cents, currency, created_on';
+  'id, contact_id, plan_id, start_on, day_of_month, price_cents, currency, created_on, closed_on';
 
 const prefixed = (alias: string, columns: string) =>
   columns
@@ -89,4 +89,39 @@ export function listChargesOfContact(db: AppDatabase, contactId: number): Charge
       `SELECT ${prefixed('c', CHARGE_COLUMNS)} FROM charges c JOIN memberships m ON m.id = c.membership_id WHERE m.contact_id = ? ORDER BY c.period DESC, c.id DESC`,
     )
     .all(contactId);
+}
+
+export function findMembershipById(db: AppDatabase, membershipId: number): Membership | undefined {
+  return db
+    .prepare<[number], Membership>(`SELECT ${MEMBERSHIP_COLUMNS} FROM memberships WHERE id = ?`)
+    .get(membershipId);
+}
+
+export function closeMembership(db: AppDatabase, membershipId: number, closedOn: string): number {
+  return db
+    .prepare<[string, number]>(
+      'UPDATE memberships SET closed_on = ? WHERE id = ? AND closed_on IS NULL',
+    )
+    .run(closedOn, membershipId).changes;
+}
+
+export function listChargesOfMembership(db: AppDatabase, membershipId: number): Charge[] {
+  return db
+    .prepare<[number], Charge>(
+      `SELECT ${CHARGE_COLUMNS} FROM charges WHERE membership_id = ? ORDER BY period, id`,
+    )
+    .all(membershipId);
+}
+
+export function countActiveMembershipsOfContact(
+  db: AppDatabase,
+  contactId: number,
+  ignoredMembershipId: number | null,
+): number {
+  return db
+    .prepare<[number, number], number>(
+      'SELECT COUNT(*) FROM memberships WHERE contact_id = ? AND closed_on IS NULL AND id <> ?',
+    )
+    .pluck()
+    .get(contactId, ignoredMembershipId ?? 0) as number;
 }

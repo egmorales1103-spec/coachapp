@@ -16,6 +16,7 @@ import {
   voidPaymentHandler,
 } from './charges/handlers';
 import {
+  becomeFormerClientHandler,
   changeContactStageHandler,
   createContactHandler,
   getContactHandler,
@@ -35,6 +36,7 @@ import {
   listPendingFollowUpsHandler,
   setNextFollowUpHandler,
 } from './follow-ups/handlers';
+import { closeMembershipHandler, previewCloseHandler } from './memberships/closing';
 import {
   convertToClientHandler,
   listMembershipsForContactHandler,
@@ -132,6 +134,15 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.chargesVoid, (_event, input: unknown) => voidChargeHandler(db, input));
   ipcMain.handle(IPC.chargesUndoVoid, (_event, input: unknown) => undoChargeVoidHandler(db, input));
   ipcMain.handle(IPC.chargesGetGenerationReport, () => getGenerationReportHandler(db));
+  ipcMain.handle(IPC.membershipsPreviewClose, (_event, input: unknown) =>
+    previewCloseHandler(db, input),
+  );
+  ipcMain.handle(IPC.membershipsClose, (_event, input: unknown) =>
+    closeMembershipHandler(db, input),
+  );
+  ipcMain.handle(IPC.contactsBecomeFormerClient, (_event, input: unknown) =>
+    becomeFormerClientHandler(db, input),
+  );
 }
 
 function startDayWatcher(
