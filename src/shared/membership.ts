@@ -72,3 +72,18 @@ export interface MembershipClosing {
   voidedCharges: ContactCharge[];
   contact: Contact;
 }
+
+export interface DayChangePreview {
+  currentDay: number;
+  newDay: number;
+  nextDueDate: IsoDate;
+  createdCharges: PlannedCharge[];
+  chargeCount: number;
+  warning: string | null;
+}
+
+export interface DayChange {
+  membership: Membership;
+  generatedCharges: Charge[];
+  warning: string | null;
+}

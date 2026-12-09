@@ -8,6 +8,8 @@ import type {
   ContactMemberships,
   Conversion,
   ConversionPreview,
+  DayChange,
+  DayChangePreview,
   MembershipClosing,
 } from './membership';
 import type { Plan } from './plan';
@@ -50,6 +52,8 @@ export const IPC = {
   membershipsClose: 'memberships:close',
   contactsBecomeFormerClient: 'contacts:becomeFormerClient',
   chargesList: 'charges:list',
+  membershipsPreviewDayChange: 'memberships:previewDayChange',
+  membershipsUpdateDay: 'memberships:updateDay',
 } as const;
 
 export const IPC_EVENTS = {
@@ -97,6 +101,11 @@ export interface ClosingDraft {
   closedOn: unknown;
 }
 
+export interface DayChangeDraft {
+  membershipId: unknown;
+  dayOfMonth: unknown;
+}
+
 export interface CloseDraft extends ClosingDraft {
   voidChargeIds: unknown;
   voidReason?: unknown;
@@ -138,4 +147,8 @@ export interface AppApi {
   closeMembership(input: CloseDraft): Promise<Result<MembershipClosing>>;
   becomeFormerClient(input: { contactId: unknown }): Promise<Result<Contact>>;
   listCharges(input: { filter: unknown }): Promise<Result<ChargeList>>;
+  previewDayChange(input: DayChangeDraft): Promise<Result<DayChangePreview>>;
+  updateMembershipDay(
+    input: DayChangeDraft & { expectedChargeCount: unknown },
+  ): Promise<Result<DayChange>>;
 }

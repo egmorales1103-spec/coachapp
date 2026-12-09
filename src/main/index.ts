@@ -38,6 +38,7 @@ import {
   setNextFollowUpHandler,
 } from './follow-ups/handlers';
 import { closeMembershipHandler, previewCloseHandler } from './memberships/closing';
+import { previewDayChangeHandler, updateMembershipDayHandler } from './memberships/day-change';
 import {
   convertToClientHandler,
   listMembershipsForContactHandler,
@@ -145,6 +146,12 @@ function registerHandlers(db: AppDatabase): void {
     becomeFormerClientHandler(db, input),
   );
   ipcMain.handle(IPC.chargesList, (_event, input: unknown) => listChargesHandler(db, input));
+  ipcMain.handle(IPC.membershipsPreviewDayChange, (_event, input: unknown) =>
+    previewDayChangeHandler(db, input),
+  );
+  ipcMain.handle(IPC.membershipsUpdateDay, (_event, input: unknown) =>
+    updateMembershipDayHandler(db, input),
+  );
 }
 
 function startDayWatcher(

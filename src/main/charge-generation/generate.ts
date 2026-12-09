@@ -69,7 +69,7 @@ function failedReport(
 const errorCodeOf = (error: unknown): string =>
   error instanceof Database.SqliteError ? error.code : 'unexpected';
 
-function parseLastSeenOn(stored: unknown): Result<IsoDate | null> {
+export function parseLastSeenOn(stored: unknown): Result<IsoDate | null> {
   return stored === null ? ok(null) : parseIsoDate(stored);
 }
 
