@@ -9,6 +9,7 @@ import {
   formatPeriod,
   formatStartOn,
   isMembershipsSectionVisible,
+  isPanelButtonBlocked,
   MEMBERSHIPS_LOAD_UNEXPECTED_MESSAGE,
   MEMBERSHIPS_SECTION_TITLE,
   membershipPrice,
@@ -169,4 +170,22 @@ describe('focusTargetAfterRetry', () => {
       'contact-title',
     );
   });
+});
+
+describe('un guardado en curso', () => {
+  it('sin guardado no bloquea ningún botón', () => {
+    expect(isPanelButtonBlocked(null, 1, 'day')).toBe(false);
+  });
+
+  it.each([
+    [1, 'day', false],
+    [1, 'close', true],
+    [2, 'day', true],
+    [2, 'close', true],
+  ] as const)(
+    'al guardar el día de la 1, el botón %i %s queda bloqueado: %s',
+    (id, kind, blocked) => {
+      expect(isPanelButtonBlocked({ membershipId: 1, kind: 'day' }, id, kind)).toBe(blocked);
+    },
+  );
 });

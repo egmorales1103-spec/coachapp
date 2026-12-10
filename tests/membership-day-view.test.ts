@@ -3,7 +3,6 @@ import {
   BORN_STATUS_LABELS,
   bornStatus,
   CURRENT_DAY_MESSAGE,
-  canChangeDay,
   changeDayButtonName,
   createdChargesHeading,
   currentDayMessage,
@@ -12,7 +11,6 @@ import {
   dayChangedMessage,
   dayChangeErrorView,
   dayComparisonLabel,
-  isChangeDayBlocked,
   readDayInput,
 } from '../src/renderer/src/memberships/membership-day-view';
 import type { Charge, ContactMembership, DayChange, Membership } from '../src/shared/membership';
@@ -33,11 +31,6 @@ const membership: ContactMembership = {
 };
 
 describe('botón de cambiar día', () => {
-  it('se muestra solo en membresías activas', () => {
-    expect(canChangeDay(membership)).toBe(true);
-    expect(canChangeDay({ ...membership, closed_on: '2026-12-01' })).toBe(false);
-  });
-
   it('nombra el plan para distinguir una membresía de otra', () => {
     expect(changeDayButtonName('Mensual')).toBe('Cambiar día: Mensual');
   });
@@ -78,16 +71,6 @@ describe('día actual según la vista previa', () => {
 
   it('deja confirmar un día distinto del guardado, aunque la tarjeta muestre otro', () => {
     expect(currentDayMessage(preview(28, 15))).toBeNull();
-  });
-});
-
-describe('un guardado en curso', () => {
-  it.each([
-    [null, 1, false],
-    [1, 1, false],
-    [1, 2, true],
-  ])('con guardado en %s, la membresía %i queda bloqueada: %s', (savingId, id, blocked) => {
-    expect(isChangeDayBlocked(savingId, id)).toBe(blocked);
   });
 });
 

@@ -277,7 +277,7 @@ export function ClosingPanel({
               <TextField
                 label={REASON_LABEL}
                 value={reason}
-                hint="Queda guardado junto a cada cobro anulado."
+                hint="Obligatorio. Queda guardado junto a cada cobro anulado."
                 error={shownReasonError}
                 readOnly={isSaving}
                 onChange={(event) => choose({ reason: event.target.value })}

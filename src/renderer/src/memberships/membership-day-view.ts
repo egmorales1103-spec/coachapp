@@ -1,4 +1,4 @@
-import type { ContactMembership, DayChange, DayChangePreview } from '../../../shared/membership';
+import type { DayChange, DayChangePreview } from '../../../shared/membership';
 import type { RuleError } from '../../../shared/result';
 import { chargeStatus, type PlannedCharge } from '../../../shared/rules/billing';
 import type { IsoDate } from '../../../shared/rules/date';
@@ -17,10 +17,6 @@ export const DAY_CHANGE_UNEXPECTED_MESSAGE =
 export const REFRESH_FAILED_TITLE =
   'No se pudo actualizar la pantalla; puede mostrar datos anteriores.';
 
-export function canChangeDay(membership: ContactMembership): boolean {
-  return membership.closed_on === null;
-}
-
 export function changeDayButtonName(planName: string): string {
   return `${CHANGE_DAY_LABEL}: ${planName}`;
 }
@@ -38,10 +34,6 @@ export function readDayInput(text: string): DayInput {
 
 export function currentDayMessage(preview: DayChangePreview): string | null {
   return preview.currentDay === preview.newDay ? CURRENT_DAY_MESSAGE : null;
-}
-
-export function isChangeDayBlocked(savingId: number | null, membershipId: number): boolean {
-  return savingId !== null && savingId !== membershipId;
 }
 
 export function dayComparisonLabel(currentDay: number, newDay: number): string {

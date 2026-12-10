@@ -70,6 +70,16 @@ export function focusTargetAfterRetry(
   return isMembershipsSectionVisible(stage, load) ? 'section-title' : 'contact-title';
 }
 
+export type OpenPanel = { membershipId: number; kind: 'day' | 'close' };
+
+export function isPanelButtonBlocked(
+  saving: OpenPanel | null,
+  membershipId: number,
+  kind: OpenPanel['kind'],
+): boolean {
+  return saving !== null && (saving.membershipId !== membershipId || saving.kind !== kind);
+}
+
 export function membershipsLoadFailureMessage(errors: readonly RuleError[]): string {
   return errors[0]?.message ?? MEMBERSHIPS_LOAD_UNEXPECTED_MESSAGE;
 }
