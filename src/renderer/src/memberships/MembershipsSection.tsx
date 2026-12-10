@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ContactStage } from '../../../shared/contact';
-import type { ContactMembership, ContactMemberships } from '../../../shared/membership';
+import type { ContactMembership, ContactMemberships, DayChange } from '../../../shared/membership';
+import type { IsoDate } from '../../../shared/rules/date';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
 import { Table } from '../components/Table';
 import { Tag } from '../components/Tag';
 import { Amount } from '../money/Amount';
+import { DayChangePanel } from './DayChangePanel';
 import styles from './MembershipsSection.module.css';
+import {
+  CHANGE_DAY_LABEL,
+  canChangeDay,
+  changeDayButtonName,
+  dayChangedMessage,
+  isChangeDayBlocked,
+  REFRESH_FAILED_TITLE,
+} from './membership-day-view';
 import {
   CHARGE_TABLE_HEADERS,
   chargeStatusView,
@@ -45,7 +55,41 @@ function visibilityLoad(load: LoadState): MembershipsLoad {
       : { status: 'failed' };
 }
 
-function MembershipCard({ membership, today }: { membership: ContactMembership; today: string }) {
+type MembershipCardProps = {
+  membership: ContactMembership;
+  today: IsoDate;
+  onOutdated: () => void;
+  openDayId: number | null;
+  savingDayId: number | null;
+  onOpenDayChange: (membershipId: number | null) => void;
+  onSavingDayChange: (membershipId: number | null) => void;
+};
+
+function MembershipCard({
+  membership,
+  today,
+  onOutdated,
+  openDayId,
+  savingDayId,
+  onOpenDayChange,
+  onSavingDayChange,
+}: MembershipCardProps) {
+  const isChangingDay = openDayId === membership.id;
+  const [savedChange, setSavedChange] = useState<DayChange | null>(null);
+  const changeDayButtonRef = useRef<HTMLButtonElement>(null);
+  const savedMessage = savedChange === null ? null : dayChangedMessage(savedChange);
+
+  function closeDayChange() {
+    onOpenDayChange(null);
+    changeDayButtonRef.current?.focus();
+  }
+
+  function showSaved(change: DayChange) {
+    setSavedChange(change);
+    closeDayChange();
+    onOutdated();
+  }
+
   return (
     <article className={styles.membership}>
       <h3>{membership.plan_name}</h3>
@@ -56,6 +100,38 @@ function MembershipCard({ membership, today }: { membership: ContactMembership; 
         <span>{formatStartOn(membership.start_on)}</span>
         <span>{formatDayOfMonth(membership.day_of_month)}</span>
       </p>
+      {canChangeDay(membership) && (
+        <div className={styles.actions}>
+          <Button
+            ref={changeDayButtonRef}
+            aria-label={changeDayButtonName(membership.plan_name)}
+            aria-expanded={isChangingDay}
+            disabled={isChangeDayBlocked(savingDayId, membership.id)}
+            onClick={() => {
+              setSavedChange(null);
+              onOpenDayChange(membership.id);
+            }}
+          >
+            {CHANGE_DAY_LABEL}
+          </Button>
+        </div>
+      )}
+      {isChangingDay && (
+        <DayChangePanel
+          membership={membership}
+          today={today}
+          onCancel={closeDayChange}
+          onSaved={showSaved}
+          onRejected={onOutdated}
+          onSavingChange={(isSaving) => onSavingDayChange(isSaving ? membership.id : null)}
+        />
+      )}
+      {savedMessage !== null && (
+        <Notice tone="success" title={savedMessage.title} detail={savedMessage.detail} />
+      )}
+      {savedChange !== null && savedChange.warning !== null && (
+        <Notice tone="warning" title={savedChange.warning} />
+      )}
       {membership.charges.length === 0 ? (
         <p className={styles.muted}>{NO_CHARGES_YET_LABEL}</p>
       ) : (
@@ -91,26 +167,48 @@ export function MembershipsSection({
   onHiddenAfterRetry,
 }: MembershipsSectionProps) {
   const [load, setLoad] = useState<LoadState>({ status: 'loading', isRetry: false });
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [openDayId, setOpenDayId] = useState<number | null>(null);
+  const [savingDayId, setSavingDayId] = useState<number | null>(null);
+  const requestCountRef = useRef(0);
   const isFocusPendingAfterRetryRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
 
+  const fetchMemberships = useCallback(async (): Promise<LoadState | null> => {
+    const requestId = ++requestCountRef.current;
+    let next: LoadState;
+    try {
+      const result = await window.api.listMembershipsForContact({ contactId });
+      next = result.ok
+        ? { status: 'loaded', data: result.value }
+        : { status: 'failed', message: membershipsLoadFailureMessage(result.errors) };
+    } catch {
+      next = { status: 'failed', message: MEMBERSHIPS_LOAD_UNEXPECTED_MESSAGE };
+    }
+    return requestId === requestCountRef.current ? next : null;
+  }, [contactId]);
+
   const loadMemberships = useCallback(
     async (isRetry: boolean) => {
       setLoad({ status: 'loading', isRetry });
-      try {
-        const result = await window.api.listMembershipsForContact({ contactId });
-        setLoad(
-          result.ok
-            ? { status: 'loaded', data: result.value }
-            : { status: 'failed', message: membershipsLoadFailureMessage(result.errors) },
-        );
-      } catch {
-        setLoad({ status: 'failed', message: MEMBERSHIPS_LOAD_UNEXPECTED_MESSAGE });
-      }
+      setRefreshError(null);
+      const next = await fetchMemberships();
+      if (next !== null) setLoad(next);
     },
-    [contactId],
+    [fetchMemberships],
   );
+
+  const refreshMemberships = useCallback(async () => {
+    const next = await fetchMemberships();
+    if (next === null) return;
+    if (next.status === 'failed') {
+      setRefreshError(next.message);
+      return;
+    }
+    setRefreshError(null);
+    setLoad(next);
+  }, [fetchMemberships]);
 
   useEffect(() => {
     void loadMemberships(false);
@@ -158,13 +256,35 @@ export function MembershipsSection({
         />
       )}
 
+      {refreshError !== null && (
+        <Notice
+          tone="error"
+          title={REFRESH_FAILED_TITLE}
+          detail={refreshError}
+          action={
+            <Button icon="refresh-cw" onClick={() => void refreshMemberships()}>
+              Reintentar
+            </Button>
+          }
+        />
+      )}
+
       {load.status === 'loaded' && load.data.memberships.length === 0 && (
         <p className={styles.muted}>{NO_MEMBERSHIPS_LABEL}</p>
       )}
 
       {load.status === 'loaded' &&
         load.data.memberships.map((membership) => (
-          <MembershipCard key={membership.id} membership={membership} today={load.data.today} />
+          <MembershipCard
+            key={membership.id}
+            membership={membership}
+            today={load.data.today}
+            onOutdated={() => void refreshMemberships()}
+            openDayId={openDayId}
+            savingDayId={savingDayId}
+            onOpenDayChange={setOpenDayId}
+            onSavingDayChange={setSavingDayId}
+          />
         ))}
     </section>
   );
