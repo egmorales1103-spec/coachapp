@@ -1,13 +1,24 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
+import type { Charge } from '../../shared/membership';
 import type { Result } from '../../shared/result';
 import type { ContactStage } from '../../shared/rules/contact';
-import { addDays, type IsoDate, parseIsoDate } from '../../shared/rules/date';
+import {
+  addDays,
+  dateParts,
+  daysInMonth,
+  type IsoDate,
+  makeDate,
+  parseIsoDate,
+} from '../../shared/rules/date';
+import { generateMissingCharges } from '../charge-generation/generate';
+import { payChargeHandler, voidChargeHandler, voidPaymentHandler } from '../charges/handlers';
 import { localToday } from '../clock';
 import { changeContactStageHandler, createContactHandler } from '../contacts/handlers';
 import { type AppDatabase, openDatabase } from '../db/open';
 import { setNextFollowUpHandler } from '../follow-ups/handlers';
+import { closeMembershipHandler, previewCloseHandler } from '../memberships/closing';
 import { convertToClientHandler, previewConversionHandler } from '../memberships/handlers';
 import { createPlanHandler, deactivatePlanHandler } from '../plans/handlers';
 
@@ -15,6 +26,7 @@ export const FICTITIOUS_DATA_SIGNAL = 'COACHDESK_DATOS_FICTICIOS';
 export const FICTITIOUS_DATA_SIGNAL_VALUE = '1';
 export const FICTITIOUS_DATABASE_FILE = 'datos-ficticios.db';
 const DAY_31_MEMBERSHIP_START = '2026-01-31';
+const MONTHS_WITHOUT_OPENING = 3;
 
 export class FictitiousDataError extends Error {
   override readonly name = 'FictitiousDataError';
@@ -29,12 +41,23 @@ export function shouldLoadFictitiousData({ isPackaged, env }: FictitiousDataSign
   return !isPackaged && env[FICTITIOUS_DATA_SIGNAL] === FICTITIOUS_DATA_SIGNAL_VALUE;
 }
 
-function required<T>(piece: string, result: Result<T>): T {
-  if (result.ok) return result.value;
-  const codes = result.errors.map((error) => error.code).join(', ');
-  throw new FictitiousDataError(
+const loadFailure = (piece: string, codes: string) =>
+  new FictitiousDataError(
     `No se cargaron los datos ficticios: falló «${piece}» (${codes}). No quedó nada del conjunto.`,
   );
+
+function required<T>(piece: string, result: Result<T>): T {
+  if (result.ok) return result.value;
+  throw loadFailure(piece, result.errors.map((error) => error.code).join(', '));
+}
+
+type ChargeHistory = 'paid' | 'payment-voided' | 'voided';
+
+interface FictitiousMembership {
+  planName: string;
+  startOn: IsoDate | { monthsBeforeLoad: number };
+  chargeHistory?: readonly ChargeHistory[];
+  closing?: { becomeFormerClient: boolean };
 }
 
 interface FictitiousContact {
@@ -42,7 +65,7 @@ interface FictitiousContact {
   phone?: string;
   stages: ContactStage[];
   followUp?: { daysFromToday: number; note: string };
-  membership?: { planName: string; startOn: 'today' | IsoDate };
+  membership?: FictitiousMembership;
 }
 
 const PLANS = [
@@ -83,9 +106,48 @@ const CONTACTS: readonly FictitiousContact[] = [
     name: 'Hugo Ficticio Araya',
     phone: '1000 0008',
     stages: [],
-    membership: { planName: 'Pareja', startOn: 'today' },
+    membership: { planName: 'Pareja', startOn: { monthsBeforeLoad: 0 } },
+  },
+  {
+    name: 'Irene Ficticia Salas',
+    phone: '1000 0009',
+    stages: [],
+    membership: {
+      planName: 'Mensual',
+      startOn: { monthsBeforeLoad: 2 },
+      chargeHistory: ['paid'],
+      closing: { becomeFormerClient: false },
+    },
+  },
+  {
+    name: 'Javier Ficticio Quesada',
+    phone: '1000 0010',
+    stages: [],
+    membership: {
+      planName: 'Pareja',
+      startOn: { monthsBeforeLoad: 1 },
+      chargeHistory: ['paid', 'voided'],
+      closing: { becomeFormerClient: true },
+    },
+  },
+  {
+    name: 'Karla Ficticia Brenes',
+    stages: [],
+    membership: {
+      planName: 'Mensual',
+      startOn: { monthsBeforeLoad: 1 },
+      chargeHistory: ['payment-voided'],
+    },
   },
 ];
+
+function monthsBefore(date: IsoDate, months: number): IsoDate {
+  const { year, month, day } = dateParts(date);
+  const monthIndex = year * 12 + month - 1 - months;
+  const targetYear = Math.floor(monthIndex / 12);
+  const targetMonth = (monthIndex % 12) + 1;
+  return makeDate(targetYear, targetMonth, Math.min(day, daysInMonth(targetYear, targetMonth)));
+}
 
 function createPlans(db: AppDatabase, today: () => string): Map<string, number> {
   const planIds = new Map<string, number>();
@@ -109,13 +171,100 @@ function createPlans(db: AppDatabase, today: () => string): Map<string, number> 
   return planIds;
 }
 
+interface LoadDates {
+  todayDate: IsoDate;
+  loadDate: IsoDate;
+}
+
+type PieceName = (action: string) => string;
+
+function recordChargeHistory(
+  db: AppDatabase,
+  charge: Charge,
+  history: ChargeHistory,
+  piece: PieceName,
+  loadDate: IsoDate,
+): void {
+  const today = () => loadDate;
+  const chargeId = charge.id;
+  if (history === 'voided') {
+    const reason = 'Motivo ficticio: mes de cortesía';
+    required(piece('anular un cobro'), voidChargeHandler(db, { chargeId, reason }, today));
+    return;
+  }
+  required(
+    piece('registrar un pago'),
+    payChargeHandler(db, { chargeId, paidOn: charge.due_on }, today),
+  );
+  if (history === 'payment-voided') {
+    const reason = 'Motivo ficticio: pago anotado por error';
+    required(piece('anular un pago'), voidPaymentHandler(db, { chargeId, reason }, today));
+  }
+}
+
+function closeFictitiousMembership(
+  db: AppDatabase,
+  membershipId: number,
+  { becomeFormerClient }: { becomeFormerClient: boolean },
+  piece: PieceName,
+  loadDate: IsoDate,
+): void {
+  const today = () => loadDate;
+  const closing = { membershipId, closedOn: loadDate };
+  const preview = required(piece('calcular el cierre'), previewCloseHandler(db, closing, today));
+  required(
+    piece('cerrar la membresía'),
+    closeMembershipHandler(
+      db,
+      {
+        ...closing,
+        voidChargeIds: [],
+        expectedPosteriorChargeIds: preview.posteriorCharges.map((charge) => charge.id),
+        becomeFormerClient,
+      },
+      today,
+    ),
+  );
+}
+
+function createMembership(
+  db: AppDatabase,
+  contactId: number,
+  membership: FictitiousMembership,
+  planIds: Map<string, number>,
+  piece: PieceName,
+  loadDate: IsoDate,
+): void {
+  const today = () => loadDate;
+  const { startOn, chargeHistory = [], closing } = membership;
+  const conversion = {
+    contactId,
+    planId: planIds.get(membership.planName),
+    startOn:
+      typeof startOn === 'string' ? startOn : monthsBefore(loadDate, startOn.monthsBeforeLoad),
+  };
+  const preview = required(
+    piece('calcular la vista previa'),
+    previewConversionHandler(db, conversion, today),
+  );
+  const created = required(
+    piece('convertir a cliente'),
+    convertToClientHandler(db, { ...conversion, expectedChargeCount: preview.chargeCount }, today),
+  );
+  for (const [index, charge] of created.charges.entries()) {
+    const history = chargeHistory[index];
+    if (history) recordChargeHistory(db, charge, history, piece, loadDate);
+  }
+  if (closing) closeFictitiousMembership(db, created.membership.id, closing, piece, loadDate);
+}
+
 function createContact(
   db: AppDatabase,
   contact: FictitiousContact,
   planIds: Map<string, number>,
-  todayDate: IsoDate,
+  { todayDate, loadDate }: LoadDates,
 ): void {
-  const today = () => todayDate;
+  const today = () => loadDate;
   const piece = (action: string) => `${action} de ${contact.name}`;
   const { id } = required(
     piece('crear el contacto'),
@@ -132,32 +281,24 @@ function createContact(
     );
   }
   if (contact.membership) {
-    const conversion = {
-      contactId: id,
-      planId: planIds.get(contact.membership.planName),
-      startOn: contact.membership.startOn === 'today' ? todayDate : contact.membership.startOn,
-    };
-    const preview = required(
-      piece('calcular la vista previa'),
-      previewConversionHandler(db, conversion, today),
-    );
-    required(
-      piece('convertir a cliente'),
-      convertToClientHandler(
-        db,
-        { ...conversion, expectedChargeCount: preview.chargeCount },
-        today,
-      ),
-    );
+    createMembership(db, id, contact.membership, planIds, piece, loadDate);
+  }
+}
+
+function recordLastOpening(db: AppDatabase, loadDate: IsoDate): void {
+  const { outcome, problem } = generateMissingCharges(db, () => loadDate);
+  if (outcome !== 'generated') {
+    throw loadFailure('anotar la última apertura', problem?.code ?? outcome);
   }
 }
 
 export function loadFictitiousData(db: AppDatabase, today: () => string = localToday): void {
   const todayDate = required('leer la fecha de hoy', parseIsoDate(today()));
-  const fixedToday = () => todayDate;
+  const loadDate = monthsBefore(todayDate, MONTHS_WITHOUT_OPENING);
   db.transaction(() => {
-    const planIds = createPlans(db, fixedToday);
-    for (const contact of CONTACTS) createContact(db, contact, planIds, todayDate);
+    const planIds = createPlans(db, () => loadDate);
+    for (const contact of CONTACTS) createContact(db, contact, planIds, { todayDate, loadDate });
+    recordLastOpening(db, loadDate);
   }).immediate();
 }
 
