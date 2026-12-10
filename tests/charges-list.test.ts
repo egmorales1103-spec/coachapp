@@ -177,6 +177,38 @@ describe('charges:list con cobros en los cuatro estados', () => {
   });
 });
 
+describe('charges:list y el recordatorio', () => {
+  const setPhone = (name: string, phone: string | null) =>
+    db.prepare('UPDATE contacts SET phone = ? WHERE name = ?').run(phone, name);
+
+  it('dice por qué no se puede recordar cada fila, sin entregar el teléfono', () => {
+    const seeded = seedLedger();
+    setPhone('Ana', '+50610000001');
+    setPhone('Carla', '123');
+    const result = listed('todos');
+    const blockedById = new Map(
+      result.charges.map((charge) => [charge.id, charge.reminder_blocked_by]),
+    );
+    expect(blockedById).toEqual(
+      new Map([
+        [seeded.overdueA, null],
+        [seeded.pendingA, null],
+        [seeded.dueTodayB, 'phone-missing'],
+        [seeded.overdueClosedC, 'phone-invalid'],
+        [seeded.paidB, 'charge-not-remindable'],
+        [seeded.paidClosedC, 'charge-not-remindable'],
+        [seeded.voidedC, 'charge-not-remindable'],
+      ]),
+    );
+    for (const charge of result.charges) {
+      expect(Object.keys(charge)).not.toContain('contact_phone');
+    }
+    expect(JSON.stringify(result)).not.toMatch(/10000001|"123"/);
+    expect(result.count).toBe(7);
+    expect(result.totalCents).toBe(16_500_000);
+  });
+});
+
 describe('charges:list con datos inválidos', () => {
   it.each([
     ['desconocido', { filter: 'otro' }, 'filter-invalid'],

@@ -14,9 +14,15 @@ export interface ListedCharge extends ContactCharge {
   membership_closed_on: string | null;
 }
 
+export type ReminderBlock = 'phone-missing' | 'phone-invalid' | 'charge-not-remindable';
+
+export interface ChargeListRow extends ListedCharge {
+  reminder_blocked_by: ReminderBlock | null;
+}
+
 export interface ChargeList {
   today: IsoDate;
-  charges: ListedCharge[];
+  charges: ChargeListRow[];
   count: number;
   totalCents: number;
   currency: Currency;
