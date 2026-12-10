@@ -6,11 +6,13 @@ import {
   canChangeDay,
   changeDayButtonName,
   createdChargesHeading,
+  currentDayMessage,
   DAY_CHANGE_UNEXPECTED_MESSAGE,
   DAY_FORMAT_MESSAGE,
   dayChangedMessage,
   dayChangeErrorView,
   dayComparisonLabel,
+  isChangeDayBlocked,
   readDayInput,
 } from '../src/renderer/src/memberships/membership-day-view';
 import type { Charge, ContactMembership, DayChange, Membership } from '../src/shared/membership';
@@ -48,19 +50,44 @@ describe('readDayInput', () => {
     ['05', 5],
     ['31', 31],
   ])('acepta «%s»', (text, day) => {
-    expect(readDayInput(text, 15)).toEqual({ day, error: null });
+    expect(readDayInput(text)).toEqual({ day, error: null });
   });
 
   it.each(['', '   ', '0', '32', '-1', '5.5', '5,5', '1e1', '0x5', 'cinco'])(
     'rechaza «%s»',
     (text) => {
-      expect(readDayInput(text, 15)).toEqual({ day: null, error: DAY_FORMAT_MESSAGE });
+      expect(readDayInput(text)).toEqual({ day: null, error: DAY_FORMAT_MESSAGE });
     },
   );
+});
 
-  it('no deja seguir con el día actual', () => {
+describe('día actual según la vista previa', () => {
+  const preview = (currentDay: number, newDay: number) => ({
+    currentDay,
+    newDay,
+    nextDueDate: '2027-01-15' as IsoDate,
+    createdCharges: [],
+    chargeCount: 0,
+    warning: null,
+  });
+
+  it('explica por qué no se puede confirmar el día que ya está guardado', () => {
     expect(CURRENT_DAY_MESSAGE).toBe('Es el día actual');
-    expect(readDayInput('15', 15)).toEqual({ day: null, error: CURRENT_DAY_MESSAGE });
+    expect(currentDayMessage(preview(28, 28))).toBe(CURRENT_DAY_MESSAGE);
+  });
+
+  it('deja confirmar un día distinto del guardado, aunque la tarjeta muestre otro', () => {
+    expect(currentDayMessage(preview(28, 15))).toBeNull();
+  });
+});
+
+describe('un guardado en curso', () => {
+  it.each([
+    [null, 1, false],
+    [1, 1, false],
+    [1, 2, true],
+  ])('con guardado en %s, la membresía %i queda bloqueada: %s', (savingId, id, blocked) => {
+    expect(isChangeDayBlocked(savingId, id)).toBe(blocked);
   });
 });
 

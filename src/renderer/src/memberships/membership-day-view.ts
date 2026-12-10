@@ -1,4 +1,4 @@
-import type { ContactMembership, DayChange } from '../../../shared/membership';
+import type { ContactMembership, DayChange, DayChangePreview } from '../../../shared/membership';
 import type { RuleError } from '../../../shared/result';
 import { chargeStatus, type PlannedCharge } from '../../../shared/rules/billing';
 import type { IsoDate } from '../../../shared/rules/date';
@@ -27,13 +27,21 @@ export function changeDayButtonName(planName: string): string {
 
 export type DayInput = { day: number; error: null } | { day: null; error: string };
 
-export function readDayInput(text: string, currentDay: number): DayInput {
+export function readDayInput(text: string): DayInput {
   const trimmed = text.trim();
   const day = Number(trimmed);
   if (!/^\d+$/.test(trimmed) || day < 1 || day > MEMBERSHIP_DAY_MAX) {
     return { day: null, error: DAY_FORMAT_MESSAGE };
   }
-  return day === currentDay ? { day: null, error: CURRENT_DAY_MESSAGE } : { day, error: null };
+  return { day, error: null };
+}
+
+export function currentDayMessage(preview: DayChangePreview): string | null {
+  return preview.currentDay === preview.newDay ? CURRENT_DAY_MESSAGE : null;
+}
+
+export function isChangeDayBlocked(savingId: number | null, membershipId: number): boolean {
+  return savingId !== null && savingId !== membershipId;
 }
 
 export function dayComparisonLabel(currentDay: number, newDay: number): string {
