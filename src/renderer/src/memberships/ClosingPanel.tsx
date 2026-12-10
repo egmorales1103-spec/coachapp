@@ -29,6 +29,7 @@ import {
   FORMER_CLIENT_LABEL,
   generatedChargesHeading,
   isOwed,
+  keptChoices,
   NO_POSTERIOR_LABEL,
   PAID_POSTERIOR_HINT,
   POSTERIOR_DEBT_LABEL,
@@ -105,10 +106,10 @@ export function ClosingPanel({
 
   async function loadPreview() {
     setPreview(null);
-    setChoices((current) => ({ ...NO_CHOICES, reason: current.reason }));
     try {
       const result = await window.api.previewClose({ membershipId: membership.id, closedOn });
       if (result.ok) {
+        setChoices((current) => keptChoices(current, result.value));
         setPreview(result.value);
         return;
       }
@@ -138,6 +139,7 @@ export function ClosingPanel({
       onRejected(view.generalMessage);
       if (view.isPreviewOutdated) {
         setOutdatedMessage(view.generalMessage);
+        setChoices((current) => ({ ...NO_CHOICES, reason: current.reason }));
         await loadPreview();
         return;
       }
@@ -231,6 +233,9 @@ export function ClosingPanel({
           className={styles.preview}
           aria-label="Efecto del cierre"
           tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.preventDefault();
+          }}
         >
           <p>{generatedChargesHeading(preview.generatedCharges.length)}</p>
           {preview.generatedCharges.length > 0 && (
@@ -319,7 +324,7 @@ export function ClosingPanel({
         </Button>
         {preview !== null && (
           <Button
-            variant="primary"
+            variant={voidChargeIds.length > 0 ? 'danger' : 'primary'}
             disabled={!canConfirmClosing(voidChargeIds, reason)}
             isLoading={isSaving}
             loadingLabel="Guardando…"
