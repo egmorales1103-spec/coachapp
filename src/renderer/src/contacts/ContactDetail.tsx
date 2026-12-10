@@ -40,7 +40,7 @@ export function ContactDetail({
   const [state, setState] = useState<DetailState>({ status: 'loading' });
   const [isEditing, setIsEditing] = useState(false);
   const [stageSectionChanges, setStageSectionChanges] = useState(0);
-  const [formerClientChanges, setFormerClientChanges] = useState(0);
+  const [membershipsStageChanges, setMembershipsStageChanges] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   const fetchContact = useCallback(async () => {
@@ -122,8 +122,8 @@ export function ContactDetail({
     showSaved(saved);
   }
 
-  function showFormerClient(saved: Contact) {
-    if (saved.stage !== contact.stage) setFormerClientChanges((count) => count + 1);
+  function showMembershipsContact(saved: Contact) {
+    if (saved.stage !== contact.stage) setMembershipsStageChanges((count) => count + 1);
     showSaved(saved);
   }
 
@@ -153,7 +153,7 @@ export function ContactDetail({
       </dl>
 
       <StageSection
-        key={`stage-${formerClientChanges}`}
+        key={`stage-${membershipsStageChanges}`}
         contact={contact}
         onChanged={showStageSectionChange}
         onReload={() => void loadContact()}
@@ -164,7 +164,7 @@ export function ContactDetail({
         key={`memberships-${stageSectionChanges}`}
         contactId={contact.id}
         stage={contact.stage}
-        onStageChanged={showFormerClient}
+        onStageChanged={showMembershipsContact}
         onHiddenAfterRetry={focusTitle}
       />
       <FollowUpSection key={contact.stage} contactId={contact.id} />

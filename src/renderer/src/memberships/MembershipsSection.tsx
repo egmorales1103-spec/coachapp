@@ -1,29 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Contact, ContactStage } from '../../../shared/contact';
-import type { ContactMembership, ContactMemberships, DayChange } from '../../../shared/membership';
+import type {
+  ContactMembership,
+  ContactMemberships,
+  DayChange,
+  MembershipClosing,
+} from '../../../shared/membership';
 import type { IsoDate } from '../../../shared/rules/date';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
 import { Table } from '../components/Table';
 import { Tag } from '../components/Tag';
 import { Amount } from '../money/Amount';
+import { ClosingPanel } from './ClosingPanel';
 import { DayChangePanel } from './DayChangePanel';
 import { FormerClientAction } from './FormerClientAction';
 import styles from './MembershipsSection.module.css';
 import {
+  CLOSE_LABEL,
   canBecomeFormerClient,
   chargeCountLabel,
+  closeButtonName,
+  closedMessage,
   closedOnText,
   DEBT_LABEL,
+  isActiveMembership,
   owedDebt,
   UP_TO_DATE_LABEL,
 } from './membership-closing-view';
 import {
   CHANGE_DAY_LABEL,
-  canChangeDay,
   changeDayButtonName,
   dayChangedMessage,
-  isChangeDayBlocked,
   REFRESH_FAILED_TITLE,
 } from './membership-day-view';
 import {
@@ -36,6 +44,7 @@ import {
   formatPeriod,
   formatStartOn,
   isMembershipsSectionVisible,
+  isPanelButtonBlocked,
   MEMBERSHIPS_LOAD_UNEXPECTED_MESSAGE,
   MEMBERSHIPS_SECTION_TITLE,
   type MembershipsLoad,
@@ -43,6 +52,7 @@ import {
   membershipsLoadFailureMessage,
   NO_CHARGES_YET_LABEL,
   NO_MEMBERSHIPS_LABEL,
+  type OpenPanel,
 } from './memberships-view';
 
 type MembershipsSectionProps = {
@@ -69,41 +79,92 @@ type MembershipCardProps = {
   membership: ContactMembership;
   today: IsoDate;
   onOutdated: () => void;
-  openDayId: number | null;
-  savingDayId: number | null;
-  onOpenDayChange: (membershipId: number | null) => void;
-  onSavingDayChange: (membershipId: number | null) => void;
+  openPanel: OpenPanel | null;
+  savingPanel: OpenPanel | null;
+  onOpenPanel: (panel: OpenPanel | null) => void;
+  onSavingPanel: (panel: OpenPanel | null) => void;
+  onStageChanged: (contact: Contact) => void;
 };
+
+type SavedResult = { title: string; detail: string | null; warning: string | null };
 
 function MembershipCard({
   membership,
   today,
   onOutdated,
-  openDayId,
-  savingDayId,
-  onOpenDayChange,
-  onSavingDayChange,
+  openPanel,
+  savingPanel,
+  onOpenPanel,
+  onSavingPanel,
+  onStageChanged,
 }: MembershipCardProps) {
-  const isChangingDay = openDayId === membership.id;
-  const [savedChange, setSavedChange] = useState<DayChange | null>(null);
+  const isActive = isActiveMembership(membership);
+  const openKind = isActive && openPanel?.membershipId === membership.id ? openPanel.kind : null;
+  const [saved, setSaved] = useState<SavedResult | null>(null);
+  const [rejection, setRejection] = useState<string | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const changeDayButtonRef = useRef<HTMLButtonElement>(null);
-  const savedMessage = savedChange === null ? null : dayChangedMessage(savedChange);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const debt = owedDebt(membership.charges, membership.currency);
 
-  function closeDayChange() {
-    onOpenDayChange(null);
-    changeDayButtonRef.current?.focus();
+  function open(kind: OpenPanel['kind']) {
+    setSaved(null);
+    setRejection(null);
+    onOpenPanel({ membershipId: membership.id, kind });
   }
 
-  function showSaved(change: DayChange) {
-    setSavedChange(change);
-    closeDayChange();
+  function dismissPanel() {
+    setRejection(null);
+    onOpenPanel(null);
+  }
+
+  function cancelPanel(button: HTMLButtonElement | null) {
+    dismissPanel();
+    button?.focus();
+  }
+
+  function showDaySaved(change: DayChange) {
+    setSaved({ ...dayChangedMessage(change), warning: change.warning });
+    cancelPanel(changeDayButtonRef.current);
     onOutdated();
+  }
+
+  function showClosed(closing: MembershipClosing) {
+    setSaved({ ...closedMessage(closing), warning: null });
+    dismissPanel();
+    titleRef.current?.focus();
+    onStageChanged(closing.contact);
+    onOutdated();
+  }
+
+  function showRejected(message: string | null) {
+    setRejection(message);
+    onOutdated();
+  }
+
+  function panelProps(kind: OpenPanel['kind']) {
+    return {
+      membership,
+      today,
+      onRejected: showRejected,
+      onSavingChange: (isSaving: boolean) =>
+        onSavingPanel(isSaving ? { membershipId: membership.id, kind } : null),
+    };
+  }
+
+  function panelButtonProps(kind: OpenPanel['kind']) {
+    return {
+      'aria-expanded': openKind === kind,
+      disabled: isPanelButtonBlocked(savingPanel, membership.id, kind),
+      onClick: () => open(kind),
+    };
   }
 
   return (
     <article className={styles.membership}>
-      <h3>{membership.plan_name}</h3>
+      <h3 ref={titleRef} tabIndex={-1}>
+        {membership.plan_name}
+      </h3>
       <p className={styles.terms}>
         <span>
           <Amount money={membershipPrice(membership)} /> al mes
@@ -127,38 +188,41 @@ function MembershipCard({
           </span>
         )}
       </div>
-      {canChangeDay(membership) && (
+      {isActive && (
         <div className={styles.actions}>
           <Button
             ref={changeDayButtonRef}
             aria-label={changeDayButtonName(membership.plan_name)}
-            aria-expanded={isChangingDay}
-            disabled={isChangeDayBlocked(savingDayId, membership.id)}
-            onClick={() => {
-              setSavedChange(null);
-              onOpenDayChange(membership.id);
-            }}
+            {...panelButtonProps('day')}
           >
             {CHANGE_DAY_LABEL}
           </Button>
+          <Button
+            ref={closeButtonRef}
+            aria-label={closeButtonName(membership.plan_name)}
+            {...panelButtonProps('close')}
+          >
+            {CLOSE_LABEL}
+          </Button>
         </div>
       )}
-      {isChangingDay && (
+      {openKind === 'day' && (
         <DayChangePanel
-          membership={membership}
-          today={today}
-          onCancel={closeDayChange}
-          onSaved={showSaved}
-          onRejected={onOutdated}
-          onSavingChange={(isSaving) => onSavingDayChange(isSaving ? membership.id : null)}
+          {...panelProps('day')}
+          onCancel={() => cancelPanel(changeDayButtonRef.current)}
+          onSaved={showDaySaved}
         />
       )}
-      {savedMessage !== null && (
-        <Notice tone="success" title={savedMessage.title} detail={savedMessage.detail} />
+      {openKind === 'close' && (
+        <ClosingPanel
+          {...panelProps('close')}
+          onCancel={() => cancelPanel(closeButtonRef.current)}
+          onClosed={showClosed}
+        />
       )}
-      {savedChange !== null && savedChange.warning !== null && (
-        <Notice tone="warning" title={savedChange.warning} />
-      )}
+      {!isActive && rejection !== null && <Notice tone="error" title={rejection} />}
+      {saved !== null && <Notice tone="success" title={saved.title} detail={saved.detail} />}
+      {saved !== null && saved.warning !== null && <Notice tone="warning" title={saved.warning} />}
       {membership.charges.length === 0 ? (
         <p className={styles.muted}>{NO_CHARGES_YET_LABEL}</p>
       ) : (
@@ -196,8 +260,8 @@ export function MembershipsSection({
 }: MembershipsSectionProps) {
   const [load, setLoad] = useState<LoadState>({ status: 'loading', isRetry: false });
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const [openDayId, setOpenDayId] = useState<number | null>(null);
-  const [savingDayId, setSavingDayId] = useState<number | null>(null);
+  const [openPanel, setOpenPanel] = useState<OpenPanel | null>(null);
+  const [savingPanel, setSavingPanel] = useState<OpenPanel | null>(null);
   const requestCountRef = useRef(0);
   const isFocusPendingAfterRetryRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -308,10 +372,11 @@ export function MembershipsSection({
             membership={membership}
             today={load.data.today}
             onOutdated={() => void refreshMemberships()}
-            openDayId={openDayId}
-            savingDayId={savingDayId}
-            onOpenDayChange={setOpenDayId}
-            onSavingDayChange={setSavingDayId}
+            openPanel={openPanel}
+            savingPanel={savingPanel}
+            onOpenPanel={setOpenPanel}
+            onSavingPanel={setSavingPanel}
+            onStageChanged={onStageChanged}
           />
         ))}
 

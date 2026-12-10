@@ -12,7 +12,6 @@ import {
   dayChangedMessage,
   dayChangeErrorView,
   dayComparisonLabel,
-  isChangeDayBlocked,
   readDayInput,
 } from '../src/renderer/src/memberships/membership-day-view';
 import type { Charge, ContactMembership, DayChange, Membership } from '../src/shared/membership';
@@ -78,16 +77,6 @@ describe('día actual según la vista previa', () => {
 
   it('deja confirmar un día distinto del guardado, aunque la tarjeta muestre otro', () => {
     expect(currentDayMessage(preview(28, 15))).toBeNull();
-  });
-});
-
-describe('un guardado en curso', () => {
-  it.each([
-    [null, 1, false],
-    [1, 1, false],
-    [1, 2, true],
-  ])('con guardado en %s, la membresía %i queda bloqueada: %s', (savingId, id, blocked) => {
-    expect(isChangeDayBlocked(savingId, id)).toBe(blocked);
   });
 });
 

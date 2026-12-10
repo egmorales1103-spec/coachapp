@@ -30,7 +30,7 @@ type DayChangePanelProps = {
   today: IsoDate;
   onCancel: () => void;
   onSaved: (change: DayChange) => void;
-  onRejected: () => void;
+  onRejected: (message: string | null) => void;
   onSavingChange: (isSaving: boolean) => void;
 };
 
@@ -89,11 +89,9 @@ export function DayChangePanel({
         setPreview(result.value);
         return;
       }
-      setError({
-        ...dayChangeErrorView(result.errors, DAY_PREVIEW_UNEXPECTED_MESSAGE),
-        failedStep: 'preview',
-      });
-      onRejected();
+      const view = dayChangeErrorView(result.errors, DAY_PREVIEW_UNEXPECTED_MESSAGE);
+      setError({ ...view, failedStep: 'preview' });
+      onRejected(view.generalMessage);
     } catch {
       setError({
         ...dayChangeErrorView([], DAY_PREVIEW_UNEXPECTED_MESSAGE),
@@ -116,7 +114,7 @@ export function DayChangePanel({
         return;
       }
       const view = dayChangeErrorView(result.errors, DAY_CHANGE_UNEXPECTED_MESSAGE);
-      onRejected();
+      onRejected(view.generalMessage);
       if (view.isPreviewOutdated) {
         setOutdatedMessage(view.generalMessage);
         await loadPreview(shown.newDay);
@@ -125,7 +123,7 @@ export function DayChangePanel({
       setError({ ...view, failedStep: 'save' });
     } catch {
       setError({ ...dayChangeErrorView([], DAY_CHANGE_UNEXPECTED_MESSAGE), failedStep: 'save' });
-      onRejected();
+      onRejected(DAY_CHANGE_UNEXPECTED_MESSAGE);
     } finally {
       onSavingChange(false);
     }

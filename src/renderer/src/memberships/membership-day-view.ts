@@ -40,10 +40,6 @@ export function currentDayMessage(preview: DayChangePreview): string | null {
   return preview.currentDay === preview.newDay ? CURRENT_DAY_MESSAGE : null;
 }
 
-export function isChangeDayBlocked(savingId: number | null, membershipId: number): boolean {
-  return savingId !== null && savingId !== membershipId;
-}
-
 export function dayComparisonLabel(currentDay: number, newDay: number): string {
   return `Día actual: ${currentDay}. Día nuevo: ${newDay}.`;
 }
