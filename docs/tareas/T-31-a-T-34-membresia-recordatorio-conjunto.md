@@ -273,7 +273,7 @@ Caso normal
 - Con «hoy» fijo, la base cargada tiene los estados de la lista de arriba, y `charges:list` devuelve para cada filtro exactamente la cantidad y el total de la tabla a mano.
 - El ex cliente está en «ex cliente», con su membresía cerrada y el cambio en el historial de etapas.
 - La membresía cerrada con cobro vencido aparece en «Por cobrar» con la marca «membresía cerrada».
-- Al arrancar con `npm run dev:ficticio`, la generación al abrir crea los cobros de los meses sin abrir y el aviso de T-25 los anuncia.
+- Al arrancar con `npm run dev:ficticio`, la generación al abrir crea los cobros de los meses sin abrir sin mostrar aviso: el de T-25 solo aparece cuando hay problemas.
 - Dos cargas con el mismo «hoy» dan el mismo contenido salvo los id; arrancar dos veces no duplica.
 
 Dato inválido o faltante

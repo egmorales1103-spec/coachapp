@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { generateMissingCharges } from '../src/main/charge-generation/generate';
+import { listChargesHandler } from '../src/main/charges/list';
 import { createContactHandler } from '../src/main/contacts/handlers';
 import { openDatabase } from '../src/main/db/open';
 import {
@@ -14,9 +16,11 @@ import {
   shouldLoadFictitiousData,
 } from '../src/main/dev/fictitious-data';
 import { listPendingFollowUpsHandler } from '../src/main/follow-ups/handlers';
+import type { ChargeFilter } from '../src/shared/charge-list';
 import { fail } from '../src/shared/result';
 
 const forcedConversionFailure = vi.hoisted(() => ({ enabled: false }));
+const forcedRejection = vi.hoisted(() => ({ handler: null as string | null }));
 
 vi.mock('../src/main/memberships/handlers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/main/memberships/handlers')>();
@@ -29,7 +33,39 @@ vi.mock('../src/main/memberships/handlers', async (importOriginal) => {
   };
 });
 
+vi.mock('../src/main/charges/handlers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/main/charges/handlers')>();
+  const rejectable =
+    (name: 'payChargeHandler' | 'voidPaymentHandler' | 'voidChargeHandler') =>
+    (...args: Parameters<typeof actual.payChargeHandler>) =>
+      forcedRejection.handler === name
+        ? fail('rule-changed', 'Una regla cambió.')
+        : actual[name](...args);
+  return {
+    ...actual,
+    payChargeHandler: rejectable('payChargeHandler'),
+    voidPaymentHandler: rejectable('voidPaymentHandler'),
+    voidChargeHandler: rejectable('voidChargeHandler'),
+  };
+});
+
+vi.mock('../src/main/memberships/closing', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/main/memberships/closing')>();
+  return {
+    ...actual,
+    previewCloseHandler: (...args: Parameters<typeof actual.previewCloseHandler>) =>
+      forcedRejection.handler === 'previewCloseHandler'
+        ? fail('rule-changed', 'Una regla cambió.')
+        : actual.previewCloseHandler(...args),
+    closeMembershipHandler: (...args: Parameters<typeof actual.closeMembershipHandler>) =>
+      forcedRejection.handler === 'closeMembershipHandler'
+        ? fail('rule-changed', 'Una regla cambió.')
+        : actual.closeMembershipHandler(...args),
+  };
+});
+
 const TODAY = '2026-12-07';
+const LOAD_DAY = '2026-09-07';
 const today = () => TODAY;
 
 let folder: string;
@@ -57,6 +93,7 @@ const USER_TABLES = [
   'follow_ups',
   'memberships',
   'charges',
+  'charge_events',
 ] as const;
 
 const countOf = (db: Database.Database, table: (typeof USER_TABLES)[number]) =>
@@ -143,6 +180,34 @@ const DAY_31_CHARGES_BY_HAND = [
   monthly('2026-11', '2026-11-30'),
 ];
 
+const lastSeenOn = (db: Database.Database) =>
+  db.prepare('SELECT last_seen_on FROM app_state').pluck().get();
+
+const loadAndOpen = (clock: () => string = today) => {
+  const db = loadInFolder(folder, clock);
+  const report = generateMissingCharges(db, clock);
+  return { db, report };
+};
+
+const listed = (db: Database.Database, filter: ChargeFilter, clock: () => string = today) => {
+  const list = listChargesHandler(db, { filter }, clock);
+  if (!list.ok) throw new Error('no se pudieron listar los cobros');
+  return list.value;
+};
+
+const totalsOf = (db: Database.Database, filter: ChargeFilter) => {
+  const { count, totalCents } = listed(db, filter);
+  return { count, totalCents };
+};
+
+const TOTALS_BY_HAND: [ChargeFilter, number, number][] = [
+  ['por-cobrar', 22, 61_000_000],
+  ['vencido', 20, 54_500_000],
+  ['pagado', 2, 6_500_000],
+  ['anulado', 1, 4_000_000],
+  ['todos', 25, 71_500_000],
+];
+
 const catchError = (action: () => unknown): unknown => {
   try {
     action();
@@ -165,6 +230,7 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'coachdesk-ficticio-'));
   opened = [];
   forcedConversionFailure.enabled = false;
+  forcedRejection.handler = null;
 });
 
 afterEach(() => {
@@ -219,16 +285,18 @@ describe('loadFictitiousData, caso normal', () => {
     const db = loadInFolder();
     expect(counts(db)).toEqual({
       plans: 3,
-      contacts: 8,
-      contact_stage_changes: 7,
+      contacts: 11,
+      contact_stage_changes: 11,
       follow_ups: 3,
-      memberships: 2,
-      charges: 12,
+      memberships: 5,
+      charges: 16,
+      charge_events: 5,
     });
+    expect(lastSeenOn(db)).toBe(LOAD_DAY);
     expect(plans(db)).toEqual([
       { name: 'Mensual', price_cents: 2_500_000, currency: 'CRC', deactivated_on: null },
       { name: 'Pareja', price_cents: 4_000_000, currency: 'CRC', deactivated_on: null },
-      { name: 'Promo 2025', price_cents: 1_800_000, currency: 'CRC', deactivated_on: TODAY },
+      { name: 'Promo 2025', price_cents: 1_800_000, currency: 'CRC', deactivated_on: LOAD_DAY },
     ]);
     expect(contacts(db)).toEqual([
       { name: 'Lucía Ficticia Mora', stage: 'lead', phone: null },
@@ -239,12 +307,15 @@ describe('loadFictitiousData, caso normal', () => {
       { name: 'Felipe Ficticio Jiménez', stage: 'contactado', phone: '+50610000006' },
       { name: 'Gabriela Ficticia Núñez', stage: 'cliente', phone: '+50610000007' },
       { name: 'Hugo Ficticio Araya', stage: 'cliente', phone: '+50610000008' },
+      { name: 'Irene Ficticia Salas', stage: 'cliente', phone: '+50610000009' },
+      { name: 'Javier Ficticio Quesada', stage: 'ex_cliente', phone: '+50610000010' },
+      { name: 'Karla Ficticia Brenes', stage: 'cliente', phone: null },
     ]);
     const change = (name: string, from: string, to: string) => ({
       name,
       from_stage: from,
       to_stage: to,
-      changed_on: TODAY,
+      changed_on: LOAD_DAY,
     });
     expect(stageHistory(db)).toEqual([
       change('Andrés Ficticio Solís', 'lead', 'contactado'),
@@ -254,6 +325,10 @@ describe('loadFictitiousData, caso normal', () => {
       change('Felipe Ficticio Jiménez', 'perdido', 'contactado'),
       change('Gabriela Ficticia Núñez', 'lead', 'cliente'),
       change('Hugo Ficticio Araya', 'lead', 'cliente'),
+      change('Irene Ficticia Salas', 'lead', 'cliente'),
+      change('Javier Ficticio Quesada', 'lead', 'cliente'),
+      change('Javier Ficticio Quesada', 'cliente', 'ex_cliente'),
+      change('Karla Ficticia Brenes', 'lead', 'cliente'),
     ]);
     expect(followUps(db)).toEqual([
       { name: 'Andrés Ficticio Solís', due_on: '2026-12-04', done_on: null },
@@ -272,17 +347,123 @@ describe('loadFictitiousData, caso normal', () => {
       {
         name: 'Hugo Ficticio Araya',
         plan: 'Pareja',
-        start_on: TODAY,
+        start_on: LOAD_DAY,
         day_of_month: 7,
         price_cents: 4_000_000,
         currency: 'CRC',
       },
+      {
+        name: 'Irene Ficticia Salas',
+        plan: 'Mensual',
+        start_on: '2026-07-07',
+        day_of_month: 7,
+        price_cents: 2_500_000,
+        currency: 'CRC',
+      },
+      {
+        name: 'Javier Ficticio Quesada',
+        plan: 'Pareja',
+        start_on: '2026-08-07',
+        day_of_month: 7,
+        price_cents: 4_000_000,
+        currency: 'CRC',
+      },
+      {
+        name: 'Karla Ficticia Brenes',
+        plan: 'Mensual',
+        start_on: '2026-08-07',
+        day_of_month: 7,
+        price_cents: 2_500_000,
+        currency: 'CRC',
+      },
     ]);
-    expect(chargesOf(db, 'Gabriela Ficticia Núñez')).toEqual(DAY_31_CHARGES_BY_HAND);
+    expect(chargesOf(db, 'Gabriela Ficticia Núñez')).toEqual(DAY_31_CHARGES_BY_HAND.slice(0, 8));
     expect(chargesOf(db, 'Hugo Ficticio Araya')).toEqual([
-      { period: '2026-12', due_on: TODAY, amount_cents: 4_000_000, currency: 'CRC' },
+      { period: '2026-09', due_on: LOAD_DAY, amount_cents: 4_000_000, currency: 'CRC' },
     ]);
   });
+
+  it('abrir el mismo día de la carga no crea cobros que la conversión ya creó', () => {
+    const db = loadInFolder();
+    const report = generateMissingCharges(db, () => LOAD_DAY);
+    expect(report).toMatchObject({ outcome: 'generated', generated: [], skipped: [] });
+    expect(countOf(db, 'charges')).toBe(16);
+  });
+
+  it('al abrir con hoy se generan los tres meses sin abrir, sin duplicar al repetir', () => {
+    const { db, report } = loadAndOpen();
+    expect(report).toMatchObject({ outcome: 'generated', lastSeenOn: LOAD_DAY, skipped: [] });
+    expect(report.generated.map(({ chargeCount }) => chargeCount)).toEqual([3, 3, 3]);
+    expect(chargesOf(db, 'Gabriela Ficticia Núñez')).toEqual(DAY_31_CHARGES_BY_HAND);
+    expect(lastSeenOn(db)).toBe(TODAY);
+    expect(generateMissingCharges(db, today).generated).toEqual([]);
+    expect(countOf(db, 'charges')).toBe(25);
+  });
+
+  it.each(TOTALS_BY_HAND)(
+    'el filtro %s devuelve %i cobros por %i céntimos, calculados a mano',
+    (filter, count, totalCents) => {
+      const { db } = loadAndOpen();
+      expect(totalsOf(db, filter)).toEqual({ count, totalCents });
+    },
+  );
+
+  it('hay cobros pendientes y uno con el pago anulado que vuelve a vencido', () => {
+    const { db } = loadAndOpen();
+    const pending = listed(db, 'todos').charges.filter(({ status }) => status === 'pendiente');
+    expect(pending.map(({ contact_name, due_on }) => ({ contact_name, due_on }))).toEqual(
+      expect.arrayContaining([
+        { contact_name: 'Hugo Ficticio Araya', due_on: TODAY },
+        { contact_name: 'Karla Ficticia Brenes', due_on: TODAY },
+      ]),
+    );
+    expect(pending).toHaveLength(2);
+    const paymentVoided = db
+      .prepare("SELECT charge_id FROM charge_events WHERE kind = 'payment_voided'")
+      .pluck()
+      .all();
+    const reopened = listed(db, 'vencido').charges.filter(({ id }) => paymentVoided.includes(id));
+    expect(reopened.map(({ contact_name, period }) => ({ contact_name, period }))).toEqual([
+      { contact_name: 'Karla Ficticia Brenes', period: '2026-08' },
+    ]);
+  });
+
+  it('la membresía cerrada con deuda sigue en por cobrar con la marca de cerrada', () => {
+    const { db } = loadAndOpen();
+    const closed = listed(db, 'por-cobrar').charges.filter(
+      ({ membership_closed_on }) => membership_closed_on !== null,
+    );
+    expect(
+      closed.map(({ contact_name, period, status, membership_closed_on }) => ({
+        contact_name,
+        period,
+        status,
+        membership_closed_on,
+      })),
+    ).toEqual(
+      ['2026-08', '2026-09'].map((period) => ({
+        contact_name: 'Irene Ficticia Salas',
+        period,
+        status: 'vencido',
+        membership_closed_on: LOAD_DAY,
+      })),
+    );
+  });
+
+  it.each(['2026-12-31', '2027-01-01', '2027-05-29', '2027-05-31', '2027-07-31', '2028-02-29'])(
+    'con hoy = %s cada filtro tiene cobros y hay pendientes',
+    (day) => {
+      const clock = () => day;
+      const { db, report } = loadAndOpen(clock);
+      expect(report.outcome).toBe('generated');
+      for (const [filter] of TOTALS_BY_HAND) {
+        expect(listed(db, filter, clock).count).toBeGreaterThan(0);
+      }
+      expect(listed(db, 'por-cobrar', clock).count).toBeGreaterThan(
+        listed(db, 'vencido', clock).count,
+      );
+    },
+  );
 
   it('el seguimiento atrasado sigue atrasado y el de hoy sigue siendo de hoy con otra fecha', () => {
     const otherDay = '2027-03-15';
@@ -314,7 +495,7 @@ describe('loadFictitiousData, caso normal', () => {
     first.close();
     const second = loadInFolder();
     expect(withoutIds(second)).toEqual(firstContent);
-    expect(countOf(second, 'contacts')).toBe(8);
+    expect(countOf(second, 'contacts')).toBe(11);
   });
 
   it('no toca datos.db de la misma carpeta', () => {
@@ -341,6 +522,20 @@ describe('loadFictitiousData, dato inválido o falla a mitad', () => {
     expect((error as Error).message).toContain(
       'falló «convertir a cliente de Gabriela Ficticia Núñez» (rule-changed)',
     );
+    expect(counts(readOnly(fictitiousPath()))).toEqual(EMPTY_COUNTS);
+  });
+
+  it.each([
+    ['payChargeHandler', 'registrar un pago de Irene Ficticia Salas'],
+    ['voidChargeHandler', 'anular un cobro de Javier Ficticio Quesada'],
+    ['voidPaymentHandler', 'anular un pago de Karla Ficticia Brenes'],
+    ['previewCloseHandler', 'calcular el cierre de Irene Ficticia Salas'],
+    ['closeMembershipHandler', 'cerrar la membresía de Irene Ficticia Salas'],
+  ])('si %s rechaza una pieza, dice cuál y no deja nada', (handler, piece) => {
+    forcedRejection.handler = handler;
+    const error = catchError(() => loadInFolder());
+    expect(error).toBeInstanceOf(FictitiousDataError);
+    expect((error as Error).message).toContain(`falló «${piece}» (rule-changed)`);
     expect(counts(readOnly(fictitiousPath()))).toEqual(EMPTY_COUNTS);
   });
 
@@ -377,6 +572,23 @@ describe('loadFictitiousData, archivo o disco con problemas', () => {
     expect(counts(db)).toEqual(EMPTY_COUNTS);
   });
 
+  it('disco lleno al anotar la última apertura: no queda nada a medias', () => {
+    const db = track(openDatabase(join(folder, 'lleno-al-final.db')));
+    const originalPrepare = db.prepare.bind(db);
+    vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
+      if (/^\s*UPDATE\s+app_state/i.test(sql)) {
+        throw new Database.SqliteError('database or disk is full', 'SQLITE_FULL');
+      }
+      return originalPrepare(sql);
+    });
+    const error = catchError(() => loadFictitiousData(db, today));
+    expect(error).toBeInstanceOf(FictitiousDataError);
+    expect((error as Error).message).toContain('anotar la última apertura');
+    vi.restoreAllMocks();
+    expect(counts(db)).toEqual(EMPTY_COUNTS);
+    expect(lastSeenOn(db)).toBeNull();
+  });
+
   it('archivo ficticio bloqueado por otra instancia: error de arranque claro y datos.db intacto', () => {
     const { manualPath, bytesBefore } = createManualTestingDatabase();
     loadInFolder().close();
@@ -387,7 +599,7 @@ describe('loadFictitiousData, archivo o disco con problemas', () => {
     expect((error as Error).message).toBe(FILE_PROBLEM_MESSAGE);
     otherInstance.exec('ROLLBACK');
     otherInstance.close();
-    expect(countOf(readOnly(fictitiousPath()), 'contacts')).toBe(8);
+    expect(countOf(readOnly(fictitiousPath()), 'contacts')).toBe(11);
     expect(readFileSync(manualPath)).toEqual(bytesBefore);
   });
 

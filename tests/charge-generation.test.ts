@@ -247,7 +247,7 @@ describe('generateMissingCharges, caso normal', () => {
     const before = countCharges(db);
     expect(before).toBeGreaterThan(0);
 
-    const report = generateMissingCharges(db, on('2026-12-07'));
+    const report = generateMissingCharges(db, on('2026-09-07'));
 
     expect(report.outcome).toBe('generated');
     expect(report.generated).toEqual([]);
