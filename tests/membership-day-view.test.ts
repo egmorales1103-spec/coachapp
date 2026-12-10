@@ -3,7 +3,6 @@ import {
   BORN_STATUS_LABELS,
   bornStatus,
   CURRENT_DAY_MESSAGE,
-  canChangeDay,
   changeDayButtonName,
   createdChargesHeading,
   currentDayMessage,
@@ -32,11 +31,6 @@ const membership: ContactMembership = {
 };
 
 describe('botón de cambiar día', () => {
-  it('se muestra solo en membresías activas', () => {
-    expect(canChangeDay(membership)).toBe(true);
-    expect(canChangeDay({ ...membership, closed_on: '2026-12-01' })).toBe(false);
-  });
-
   it('nombra el plan para distinguir una membresía de otra', () => {
     expect(changeDayButtonName('Mensual')).toBe('Cambiar día: Mensual');
   });

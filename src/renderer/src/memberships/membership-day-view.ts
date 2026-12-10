@@ -1,4 +1,4 @@
-import type { ContactMembership, DayChange, DayChangePreview } from '../../../shared/membership';
+import type { DayChange, DayChangePreview } from '../../../shared/membership';
 import type { RuleError } from '../../../shared/result';
 import { chargeStatus, type PlannedCharge } from '../../../shared/rules/billing';
 import type { IsoDate } from '../../../shared/rules/date';
@@ -16,10 +16,6 @@ export const DAY_CHANGE_UNEXPECTED_MESSAGE =
   'No se pudo confirmar el cambio de día. Revisá la membresía antes de intentar de nuevo.';
 export const REFRESH_FAILED_TITLE =
   'No se pudo actualizar la pantalla; puede mostrar datos anteriores.';
-
-export function canChangeDay(membership: ContactMembership): boolean {
-  return membership.closed_on === null;
-}
 
 export function changeDayButtonName(planName: string): string {
   return `${CHANGE_DAY_LABEL}: ${planName}`;
