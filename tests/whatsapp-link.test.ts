@@ -1,33 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildReminderText,
-  buildWhatsAppLink,
-  isWhatsAppLink,
-  normalizePhone,
-} from '../src/main/whatsapp/link';
+import { buildReminderText, buildWhatsAppLink, isWhatsAppLink } from '../src/main/whatsapp/link';
 
-// Todos los datos son ficticios.
 const TEXT = 'Hola Ana, tu pago vence el 5 de diciembre';
-
-describe('normalizePhone', () => {
-  it('toma 8 dígitos como +506 (D22)', () => {
-    expect(normalizePhone('8888 7777')).toEqual({ ok: true, digits: '50688887777' });
-  });
-
-  it('acepta código de país con +, espacios y guiones', () => {
-    expect(normalizePhone('+506 8888-7777')).toEqual({ ok: true, digits: '50688887777' });
-    expect(normalizePhone('+1 (305) 555-0123')).toEqual({ ok: true, digits: '13055550123' });
-  });
-
-  it('rechaza teléfono vacío, corto, largo o con letras', () => {
-    expect(normalizePhone('')).toEqual({ ok: false, reason: 'phone-missing' });
-    expect(normalizePhone('   ')).toEqual({ ok: false, reason: 'phone-missing' });
-    expect(normalizePhone('1234567')).toEqual({ ok: false, reason: 'phone-invalid' });
-    expect(normalizePhone('1234567890123456')).toEqual({ ok: false, reason: 'phone-invalid' });
-    expect(normalizePhone('8888abcd')).toEqual({ ok: false, reason: 'phone-invalid' });
-    expect(normalizePhone('88887777; rm')).toEqual({ ok: false, reason: 'phone-invalid' });
-  });
-});
 
 describe('buildWhatsAppLink', () => {
   it('arma el enlace normal', () => {
@@ -37,13 +11,22 @@ describe('buildWhatsAppLink', () => {
     });
   });
 
+  it.each([
+    ['8888 7777', '50688887777'],
+    ['+506 8888-7777', '50688887777'],
+    ['00506 8888 7777', '50688887777'],
+    ['+1 (305) 555-0123', '13055550123'],
+  ])('usa la regla del teléfono de la app: %s', (phone, digits) => {
+    const result = buildWhatsAppLink(phone, 'hola');
+    expect(result).toEqual({ ok: true, url: `https://wa.me/${digits}?text=hola` });
+  });
+
   it('codifica tildes, ñ, saltos de línea y & # % ?', () => {
     const text = 'Año ñandú, canción\nlínea 2 & #3 100% ¿listo?';
     const result = buildWhatsAppLink('88887777', text);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    // Después de "?text=" no debe quedar ningún carácter que cambie el sentido de la dirección.
     const encodedPart = result.url.split('?text=')[1] ?? '';
     expect(encodedPart).not.toMatch(/[&#?\s]/);
     expect(encodedPart).toContain('%0A');
@@ -52,14 +35,22 @@ describe('buildWhatsAppLink', () => {
     expect(encodedPart).toContain('%25');
     expect(encodedPart).toContain('%3F');
 
-    // Ida y vuelta: leído como lo lee un navegador, el texto es idéntico al original.
     expect(new URL(result.url).searchParams.get('text')).toBe(text);
     expect(isWhatsAppLink(result.url)).toBe(true);
   });
 
-  it('rechaza teléfono inválido o faltante sin armar enlace', () => {
-    expect(buildWhatsAppLink('123', TEXT)).toEqual({ ok: false, reason: 'phone-invalid' });
-    expect(buildWhatsAppLink('', TEXT)).toEqual({ ok: false, reason: 'phone-missing' });
+  it.each([
+    ['', 'phone-missing'],
+    ['   ', 'phone-missing'],
+    ['123', 'phone-invalid'],
+    ['1234567', 'phone-invalid'],
+    ['50688887777', 'phone-invalid'],
+    ['1234567890123456', 'phone-invalid'],
+    ['+506 888', 'phone-invalid'],
+    ['8888abcd', 'phone-invalid'],
+    ['88887777; rm', 'phone-invalid'],
+  ])('no arma enlace con el teléfono «%s»', (phone, reason) => {
+    expect(buildWhatsAppLink(phone, TEXT)).toEqual({ ok: false, reason });
   });
 
   it('rechaza texto vacío o con un carácter suelto inválido', () => {
@@ -99,14 +90,14 @@ describe('isWhatsAppLink', () => {
 });
 
 describe('buildReminderText', () => {
-  it('incluye nombre, monto y fecha límite', () => {
+  it('arma el texto fijo de D29 con nombre, monto y fecha límite', () => {
     const text = buildReminderText({
       name: 'Ana Ficticia',
       amount: '₡25 000',
-      dueDate: '5/12/2026',
+      dueDate: '5 de diciembre de 2026',
     });
-    expect(text).toContain('Ana Ficticia');
-    expect(text).toContain('₡25 000');
-    expect(text).toContain('5/12/2026');
+    expect(text).toBe(
+      'Hola Ana Ficticia: te escribo para recordarte el pago de ₡25 000, con fecha límite el 5 de diciembre de 2026. ¡Gracias!',
+    );
   });
 });
