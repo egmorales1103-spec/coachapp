@@ -12,7 +12,8 @@ Un cliente sin membresías activas puede pasar a ex cliente desde el mismo lugar
 2. «Ver efecto» pide una vista previa al proceso principal. No guarda nada.
 3. El panel muestra los cobros que se van a generar, los posteriores al cierre y dos deudas: la
    que hay hasta el cierre y la de los posteriores que no se marcaron para anular.
-4. Si marca un posterior para anularlo, tiene que escribir el motivo.
+4. Si marca un posterior para anularlo, tiene que escribir el motivo y «Confirmar» pasa al estilo
+   de peligro.
 5. «Confirmar» manda la fecha, lo marcado y la lista de posteriores que vio.
 6. El proceso principal compara esa lista con la actual. Si cambió, no guarda y la pantalla pide
    la vista previa de nuevo.
@@ -31,6 +32,7 @@ Un cliente sin membresías activas puede pasar a ex cliente desde el mismo lugar
 | `memberships/membership-closing-view.ts` | Deudas, validación, textos y errores del cierre, sin React |
 | `memberships/memberships-view.ts` | Se agregó la regla de qué botones bloquear mientras se guarda |
 | `contacts/ContactDetail.tsx` | Decide cuándo las secciones se vuelven a cargar |
+| `contacts/stage-view.ts` | Texto de ayuda de la etapa «cliente» |
 
 Las rutas son relativas a `src/renderer/src/`.
 
@@ -51,6 +53,12 @@ proceso principal lo compara dentro de la misma transacción que guarda.
 solo si la sección lo pidió **y** la membresía sigue activa. Así un panel no puede sobrevivir a una
 membresía cerrada.
 
+**Envío implícito de un formulario.** Al apretar Enter en un campo, el navegador «hace clic» en el
+primer botón de envío del formulario, aunque la persona no lo haya pedido. En este panel ese botón
+es «Ver efecto», que recalculaba la vista previa y borraba las casillas; después «Confirmar» cerraba
+sin anular nada. Ahora la vista previa cancela el Enter con `preventDefault`. En la fecha, Enter
+sigue pidiendo la vista previa.
+
 **Subir el estado.** «Solo un panel a la vez» es una regla entre tarjetas, así que la variable vive
 en la sección, que es la que las ve a todas.
 
@@ -58,14 +66,18 @@ en la sección, que es la que las ve a todas.
 
 - La deuda de la tarjeta se suma en la interfaz con los cobros que el canal ya manda. Agregarla al
   canal obligaba a tocar el proceso principal sin necesidad.
-- Después de cada acción se vuelven a pedir las membresías. Editarlas a mano en la pantalla
+- Después de cada acción, incluido pasar a ex cliente, se vuelven a pedir las membresías. Editarlas a mano en la pantalla
   duplicaría las reglas y podría mostrar algo que no está guardado.
 - Pagar y anular cobros sigue en Cobros, para no tener dos lugares que hagan lo mismo.
+- Recalcular con la misma fecha conserva el motivo y las marcas que sigan siendo válidas
+  (`keptChoices`). Cambiar la fecha las borra, porque es otro cierre.
 - Cuando el canal rechaza porque los datos cambiaron, se borran las casillas marcadas: el coach
   decide de nuevo sobre lo que ve ahora. El motivo escrito se conserva.
 
 ## 6. Qué podría romperse
 
+- Un campo nuevo del panel puesto fuera de la vista previa podría volver a enviar el formulario con
+  Enter.
 - Un cambio nuevo en las membresías hecho desde otra parte del detalle tendría que subir el
   contador, o la sección quedaría con datos viejos.
 - Un código de error nuevo del cierre se muestra como aviso general. Si significa «la vista previa
