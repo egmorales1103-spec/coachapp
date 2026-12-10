@@ -57,6 +57,9 @@ describe('stageActionsFor', () => {
 describe('stageSectionHint', () => {
   it('explica cómo sale un cliente y que el reingreso conserva el historial', () => {
     expect(stageSectionHint('cliente')).toBe(CLIENT_STAGE_HINT);
+    expect(CLIENT_STAGE_HINT).toBe(
+      'Podés pasarlo a ex cliente cuando no le quede ninguna membresía activa.',
+    );
     expect(stageSectionHint('perdido')).toBe(REENTRY_HINT);
     expect(stageSectionHint('ex_cliente')).toBe(REENTRY_HINT);
   });

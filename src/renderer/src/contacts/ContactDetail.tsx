@@ -39,6 +39,8 @@ export function ContactDetail({
 }: ContactDetailProps) {
   const [state, setState] = useState<DetailState>({ status: 'loading' });
   const [isEditing, setIsEditing] = useState(false);
+  const [stageSectionChanges, setStageSectionChanges] = useState(0);
+  const [formerClientChanges, setFormerClientChanges] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   const fetchContact = useCallback(async () => {
@@ -62,7 +64,10 @@ export function ContactDetail({
     await fetchContact();
   }, [fetchContact]);
 
-  const refreshContact = useCallback(() => void fetchContact(), [fetchContact]);
+  const refreshContact = useCallback(() => {
+    setStageSectionChanges((count) => count + 1);
+    void fetchContact();
+  }, [fetchContact]);
 
   useEffect(() => {
     void loadContact();
@@ -112,6 +117,16 @@ export function ContactDetail({
     setState({ status: 'loaded', contact: saved });
   }
 
+  function showStageSectionChange(saved: Contact) {
+    setStageSectionChanges((count) => count + 1);
+    showSaved(saved);
+  }
+
+  function showFormerClient(saved: Contact) {
+    if (saved.stage !== contact.stage) setFormerClientChanges((count) => count + 1);
+    showSaved(saved);
+  }
+
   function finishEditing(saved: Contact) {
     showSaved(saved);
     setIsEditing(false);
@@ -138,16 +153,18 @@ export function ContactDetail({
       </dl>
 
       <StageSection
+        key={`stage-${formerClientChanges}`}
         contact={contact}
-        onChanged={showSaved}
+        onChanged={showStageSectionChange}
         onReload={() => void loadContact()}
         onRefresh={refreshContact}
         onGoToPlans={onGoToPlans}
       />
       <MembershipsSection
-        key={`memberships-${contact.stage}`}
+        key={`memberships-${stageSectionChanges}`}
         contactId={contact.id}
         stage={contact.stage}
+        onStageChanged={showFormerClient}
         onHiddenAfterRetry={focusTitle}
       />
       <FollowUpSection key={contact.stage} contactId={contact.id} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ContactStage } from '../../../shared/contact';
+import type { Contact, ContactStage } from '../../../shared/contact';
 import type { ContactMembership, ContactMemberships, DayChange } from '../../../shared/membership';
 import type { IsoDate } from '../../../shared/rules/date';
 import { Button } from '../components/Button';
@@ -8,7 +8,16 @@ import { Table } from '../components/Table';
 import { Tag } from '../components/Tag';
 import { Amount } from '../money/Amount';
 import { DayChangePanel } from './DayChangePanel';
+import { FormerClientAction } from './FormerClientAction';
 import styles from './MembershipsSection.module.css';
+import {
+  canBecomeFormerClient,
+  chargeCountLabel,
+  closedOnText,
+  DEBT_LABEL,
+  owedDebt,
+  UP_TO_DATE_LABEL,
+} from './membership-closing-view';
 import {
   CHANGE_DAY_LABEL,
   canChangeDay,
@@ -39,6 +48,7 @@ import {
 type MembershipsSectionProps = {
   contactId: number;
   stage: ContactStage;
+  onStageChanged: (contact: Contact) => void;
   onHiddenAfterRetry: () => void;
 };
 
@@ -78,6 +88,7 @@ function MembershipCard({
   const [savedChange, setSavedChange] = useState<DayChange | null>(null);
   const changeDayButtonRef = useRef<HTMLButtonElement>(null);
   const savedMessage = savedChange === null ? null : dayChangedMessage(savedChange);
+  const debt = owedDebt(membership.charges, membership.currency);
 
   function closeDayChange() {
     onOpenDayChange(null);
@@ -100,6 +111,22 @@ function MembershipCard({
         <span>{formatStartOn(membership.start_on)}</span>
         <span>{formatDayOfMonth(membership.day_of_month)}</span>
       </p>
+      <div className={styles.standing}>
+        {membership.closed_on !== null && (
+          <Tag tone="neutral" icon="circle-slash">
+            {closedOnText(membership.closed_on)}
+          </Tag>
+        )}
+        {debt.chargeCount === 0 ? (
+          <Tag tone="success" icon="circle-check">
+            {UP_TO_DATE_LABEL}
+          </Tag>
+        ) : (
+          <span>
+            {DEBT_LABEL}: <Amount money={debt.total} /> en {chargeCountLabel(debt.chargeCount)}
+          </span>
+        )}
+      </div>
       {canChangeDay(membership) && (
         <div className={styles.actions}>
           <Button
@@ -164,6 +191,7 @@ function MembershipCard({
 export function MembershipsSection({
   contactId,
   stage,
+  onStageChanged,
   onHiddenAfterRetry,
 }: MembershipsSectionProps) {
   const [load, setLoad] = useState<LoadState>({ status: 'loading', isRetry: false });
@@ -286,6 +314,18 @@ export function MembershipsSection({
             onSavingDayChange={setSavingDayId}
           />
         ))}
+
+      {load.status === 'loaded' && (
+        <FormerClientAction
+          contactId={contactId}
+          isAvailable={canBecomeFormerClient(stage, load.data.memberships)}
+          onMoved={(contact) => {
+            onStageChanged(contact);
+            void refreshMemberships();
+          }}
+          onRejected={() => void refreshMemberships()}
+        />
+      )}
     </section>
   );
 }
