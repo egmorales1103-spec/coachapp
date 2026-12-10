@@ -1,7 +1,7 @@
 import {
   type ChargeFilter,
   type ChargeList,
-  type ListedCharge,
+  type ChargeListRow,
   parseChargeFilter,
 } from '../../shared/charge-list';
 import { readOwnField } from '../../shared/own-field';
@@ -12,10 +12,13 @@ import { ACCEPTED_CURRENCIES } from '../../shared/rules/money';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
 import { readToday } from '../handler-input';
+import { reminderBlockOf } from '../whatsapp/eligibility';
 import { CHARGE_COLUMNS, chargeStateOf } from './repository';
 import { sumChargeAmounts } from './totals';
 
-type ListedRow = Omit<ListedCharge, 'status'>;
+type SelectedRow = Omit<ChargeListRow, 'status' | 'reminder_blocked_by'> & {
+  contact_phone: string | null;
+};
 
 interface FilterPlan {
   where: string;
@@ -69,11 +72,11 @@ const chargesLoadFailed = () =>
     'No se pudieron leer los cobros. Intentá de nuevo; si sigue pasando, revisá que el archivo no esté abierto en otro programa.',
   );
 
-function selectChargeRows(db: AppDatabase, plan: FilterPlan, today: IsoDate): ListedRow[] {
-  const sql = `SELECT ${QUALIFIED_CHARGE_COLUMNS}, m.contact_id AS contact_id, m.closed_on AS membership_closed_on, ct.name AS contact_name, p.name AS plan_name FROM charges c JOIN memberships m ON m.id = c.membership_id JOIN contacts ct ON ct.id = m.contact_id JOIN plans p ON p.id = m.plan_id WHERE ${plan.where} ORDER BY ${plan.orderBy}`;
+function selectChargeRows(db: AppDatabase, plan: FilterPlan, today: IsoDate): SelectedRow[] {
+  const sql = `SELECT ${QUALIFIED_CHARGE_COLUMNS}, m.contact_id AS contact_id, m.closed_on AS membership_closed_on, ct.name AS contact_name, ct.phone AS contact_phone, p.name AS plan_name FROM charges c JOIN memberships m ON m.id = c.membership_id JOIN contacts ct ON ct.id = m.contact_id JOIN plans p ON p.id = m.plan_id WHERE ${plan.where} ORDER BY ${plan.orderBy}`;
   return plan.usesToday
-    ? db.prepare<[IsoDate], ListedRow>(sql).all(today)
-    : db.prepare<[], ListedRow>(sql).all();
+    ? db.prepare<[IsoDate], SelectedRow>(sql).all(today)
+    : db.prepare<[], SelectedRow>(sql).all();
 }
 
 export function listChargesHandler(
@@ -87,11 +90,17 @@ export function listChargesHandler(
     const todayDate = readToday(today);
     if (!todayDate.ok) return todayDate;
     const plan = FILTER_PLANS[filter.value];
-    const charges: ListedCharge[] = [];
+    const charges: ChargeListRow[] = [];
     for (const row of selectChargeRows(db, plan, todayDate.value)) {
       const status = chargeStatus(chargeStateOf(row), todayDate.value);
       if (!status.ok) return chargesLoadFailed();
-      if (plan.statuses.includes(status.value)) charges.push({ ...row, status: status.value });
+      if (!plan.statuses.includes(status.value)) continue;
+      const { contact_phone, ...charge } = row;
+      charges.push({
+        ...charge,
+        status: status.value,
+        reminder_blocked_by: reminderBlockOf(status.value, contact_phone),
+      });
     }
     const total = sumChargeAmounts(charges, ACCEPTED_CURRENCIES[0]);
     return ok({

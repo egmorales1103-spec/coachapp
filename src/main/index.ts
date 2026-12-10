@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from 'electron';
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
 import { IPC, IPC_EVENTS, type SystemStatus } from '../shared/ipc';
 import { createDayWatcher, type DayWatcher } from './charge-generation/day-watcher';
@@ -51,6 +51,7 @@ import {
   reactivatePlanHandler,
   updatePlanHandler,
 } from './plans/handlers';
+import { openReminderHandler } from './whatsapp/reminder';
 
 const isDevelopment = !app.isPackaged;
 const usesFictitiousData = shouldLoadFictitiousData({
@@ -151,6 +152,9 @@ function registerHandlers(db: AppDatabase): void {
   );
   ipcMain.handle(IPC.membershipsUpdateDay, (_event, input: unknown) =>
     updateMembershipDayHandler(db, input),
+  );
+  ipcMain.handle(IPC.remindersOpen, (_event, input: unknown) =>
+    openReminderHandler(db, input, (url) => shell.openExternal(url)),
   );
 }
 

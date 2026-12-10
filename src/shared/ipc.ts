@@ -54,6 +54,7 @@ export const IPC = {
   chargesList: 'charges:list',
   membershipsPreviewDayChange: 'memberships:previewDayChange',
   membershipsUpdateDay: 'memberships:updateDay',
+  remindersOpen: 'reminders:open',
 } as const;
 
 export const IPC_EVENTS = {
@@ -151,4 +152,5 @@ export interface AppApi {
   updateMembershipDay(
     input: DayChangeDraft & { expectedChargeCount: unknown },
   ): Promise<Result<DayChange>>;
+  openReminder(input: { chargeId: unknown }): Promise<Result<null>>;
 }
