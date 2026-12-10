@@ -1,5 +1,10 @@
-import type { ChargeFilter, ListedCharge } from '../../../shared/charge-list';
-import type { RuleError } from '../../../shared/result';
+import type {
+  ChargeFilter,
+  ChargeListRow,
+  ListedCharge,
+  ReminderBlock,
+} from '../../../shared/charge-list';
+import type { Result, RuleError } from '../../../shared/result';
 import { type ChargeStatus, VOID_REASON_MAX_LENGTH } from '../../../shared/rules/billing';
 import type { Currency } from '../../../shared/rules/money';
 import { formatCreatedOn } from '../contacts/contacts-view';
@@ -27,6 +32,12 @@ export const REASON_LABEL = 'Motivo';
 export const REASON_REQUIRED_MESSAGE = 'Escribí el motivo.';
 export const PAID_ON_REQUIRED_MESSAGE = 'Elegí la fecha en que se recibió el pago.';
 export const PAID_ON_FUTURE_MESSAGE = 'La fecha de pago no puede ser posterior a hoy.';
+export const REMINDER_LABEL = 'Recordar por WhatsApp';
+export const REMINDER_OPENING_LABEL = 'Abriendo…';
+export const REMINDER_ATTEMPTED_MESSAGE =
+  'Se intentó abrir WhatsApp con el mensaje escrito. Si no se abrió, revisá tu conexión o que WhatsApp esté instalado.';
+export const REMINDER_UNEXPECTED_MESSAGE =
+  'No se pudo completar el recordatorio. Revisá si WhatsApp se abrió antes de intentar de nuevo.';
 
 export const CHARGE_FILTER_OPTIONS: readonly { value: ChargeFilter; label: string }[] = [
   { value: 'por-cobrar', label: 'Por cobrar' },
@@ -174,3 +185,36 @@ export const ACTION_UNEXPECTED_ERROR_VIEW: ActionErrorView = {
   reasonMessage: null,
   generalMessage: CHARGES_ACTION_UNEXPECTED_MESSAGE,
 };
+
+export type PageNotice = { tone: 'success' | 'error'; text: string };
+
+const REMINDER_BLOCK_REASONS: Record<Exclude<ReminderBlock, 'charge-not-remindable'>, string> = {
+  'phone-missing': 'Sin teléfono',
+  'phone-invalid': 'Teléfono no válido',
+};
+
+export function reminderButtonFor({
+  reminder_blocked_by: block,
+}: ChargeListRow): { blockedReason: string | null } | null {
+  if (block === 'charge-not-remindable') return null;
+  return { blockedReason: block === null ? null : REMINDER_BLOCK_REASONS[block] };
+}
+
+export async function openReminderOnce(
+  chargeId: number,
+  openingIds: Set<number>,
+  openReminder: (input: { chargeId: number }) => Promise<Result<null>>,
+): Promise<PageNotice | null> {
+  if (openingIds.has(chargeId)) return null;
+  openingIds.add(chargeId);
+  try {
+    const result = await openReminder({ chargeId });
+    return result.ok
+      ? { tone: 'success', text: REMINDER_ATTEMPTED_MESSAGE }
+      : { tone: 'error', text: result.errors[0]?.message ?? REMINDER_UNEXPECTED_MESSAGE };
+  } catch {
+    return { tone: 'error', text: REMINDER_UNEXPECTED_MESSAGE };
+  } finally {
+    openingIds.delete(chargeId);
+  }
+}

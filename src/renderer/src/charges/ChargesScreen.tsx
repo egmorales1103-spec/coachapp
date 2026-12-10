@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import type { ChargeFilter, ChargeList, ListedCharge } from '../../../shared/charge-list';
+import type { ChargeFilter, ChargeList, ChargeListRow } from '../../../shared/charge-list';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
@@ -24,7 +24,12 @@ import {
   emptyChargesView,
   isActionAvailable,
   MEMBERSHIP_CLOSED_LABEL,
+  openReminderOnce,
+  type PageNotice,
   paidOnLabel,
+  REMINDER_LABEL,
+  REMINDER_OPENING_LABEL,
+  reminderButtonFor,
 } from './charges-view';
 
 type LoadState =
@@ -34,8 +39,6 @@ type LoadState =
 
 type OpenAction = { chargeId: number; kind: ChargeActionKind };
 
-type PageNotice = { tone: 'success' | 'error'; text: string };
-
 type ChargesScreenProps = { onGoToPlans: () => void };
 
 export function ChargesScreen({ onGoToPlans }: ChargesScreenProps) {
@@ -44,10 +47,18 @@ export function ChargesScreen({ onGoToPlans }: ChargesScreenProps) {
   const [openAction, setOpenAction] = useState<OpenAction | null>(null);
   const [notice, setNotice] = useState<PageNotice | null>(null);
   const [detailId, setDetailId] = useState<number | null>(null);
+  const [openingIds, setOpeningIds] = useState<ReadonlySet<number>>(new Set());
+  const [reminderNotices, setReminderNotices] = useState<ReadonlyMap<number, PageNotice>>(
+    new Map(),
+  );
+  const openingIdsRef = useRef(new Set<number>());
   const filterRef = useRef(filter);
   const requestCountRef = useRef(0);
   const lastFailureRef = useRef<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const revealRow = useCallback((row: HTMLTableRowElement | null) => {
+    row?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   const loadCharges = useCallback(async (isSilent: boolean) => {
     const requestId = ++requestCountRef.current;
@@ -86,6 +97,7 @@ export function ChargesScreen({ onGoToPlans }: ChargesScreenProps) {
 
   function chooseFilter(next: ChargeFilter) {
     setNotice(null);
+    setReminderNotices(new Map());
     setOpenAction(null);
     setFilter(next);
   }
@@ -98,6 +110,7 @@ export function ChargesScreen({ onGoToPlans }: ChargesScreenProps) {
 
   function actionSucceeded(message: string) {
     setOpenAction(null);
+    setReminderNotices(new Map());
     lastFailureRef.current = null;
     setNotice({ tone: 'success', text: message });
     titleRef.current?.focus();
@@ -107,6 +120,16 @@ export function ChargesScreen({ onGoToPlans }: ChargesScreenProps) {
   function actionFailed(message: string) {
     lastFailureRef.current = message;
     void loadCharges(true);
+  }
+
+  async function remind(chargeId: number) {
+    const pending = openReminderOnce(chargeId, openingIdsRef.current, window.api.openReminder);
+    setOpeningIds(new Set(openingIdsRef.current));
+    const outcome = await pending;
+    setOpeningIds(new Set(openingIdsRef.current));
+    if (outcome !== null) {
+      setReminderNotices((current) => new Map(current).set(chargeId, outcome));
+    }
   }
 
   if (detailId !== null) {
@@ -131,10 +154,13 @@ export function ChargesScreen({ onGoToPlans }: ChargesScreenProps) {
         ? 'Sin datos'
         : 'Cargando…';
 
-  function renderRow(charge: ListedCharge, list: ChargeList) {
+  function renderRow(charge: ChargeListRow, list: ChargeList) {
     const status = chargeStatusView(charge.status);
     const isOpen = openAction?.chargeId === charge.id;
     const period = formatPeriod(charge.period);
+    const reminder = reminderButtonFor(charge);
+    const reminderReasonId = `reminder-reason-${charge.id}`;
+    const reminderNotice = reminderNotices.get(charge.id);
     return (
       <Fragment key={charge.id}>
         <tr>
@@ -179,9 +205,37 @@ export function ChargesScreen({ onGoToPlans }: ChargesScreenProps) {
                   {actionView(kind).rowLabel}
                 </Button>
               ))}
+              {reminder !== null && (
+                <span className={styles.reminder}>
+                  <Button
+                    aria-label={`${REMINDER_LABEL}: ${charge.contact_name}, ${period}`}
+                    aria-describedby={reminder.blockedReason ? reminderReasonId : undefined}
+                    disabled={reminder.blockedReason !== null}
+                    isLoading={openingIds.has(charge.id)}
+                    loadingLabel={REMINDER_OPENING_LABEL}
+                    onClick={(event) => {
+                      if (event.detail <= 1) void remind(charge.id);
+                    }}
+                  >
+                    {REMINDER_LABEL}
+                  </Button>
+                </span>
+              )}
             </div>
+            {reminder?.blockedReason && (
+              <p id={reminderReasonId} className={styles.support}>
+                {reminder.blockedReason}
+              </p>
+            )}
           </td>
         </tr>
+        {reminderNotice && (
+          <tr ref={revealRow}>
+            <td colSpan={CHARGE_TABLE_HEADERS.length}>
+              <Notice tone={reminderNotice.tone} title={reminderNotice.text} />
+            </td>
+          </tr>
+        )}
         {isOpen && (
           <tr>
             <td colSpan={CHARGE_TABLE_HEADERS.length}>
