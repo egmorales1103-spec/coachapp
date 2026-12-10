@@ -39,3 +39,51 @@
 .date {
   font-variant-numeric: tabular-nums;
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-2);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.preview:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.preview p,
+.preview ul {
+  margin: 0;
+}
+
+.preview ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: 0;
+  list-style: none;
+}
+
+.preview li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-4);
+  font-variant-numeric: tabular-nums;
+}
