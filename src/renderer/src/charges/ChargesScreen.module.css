@@ -85,6 +85,21 @@
   gap: var(--esp-2);
 }
 
+.reminder {
+  display: flex;
+  width: 0;
+  min-width: 100%;
+}
+
+.reminder button {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: var(--alto-control);
+  padding-block: var(--esp-1);
+  line-height: 1.2;
+  white-space: normal;
+}
+
 .panel {
   display: flex;
   flex-wrap: wrap;
