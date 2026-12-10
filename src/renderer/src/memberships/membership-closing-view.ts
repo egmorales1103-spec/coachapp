@@ -100,6 +100,15 @@ export type ClosingChoices = {
   becomeFormerClient: boolean;
 };
 
+export function keptChoices(choices: ClosingChoices, preview: ClosingPreview): ClosingChoices {
+  const voidableIds = preview.posteriorCharges.filter(isOwed).map((charge) => charge.id);
+  return {
+    voidChargeIds: choices.voidChargeIds.filter((id) => voidableIds.includes(id)),
+    reason: choices.reason,
+    becomeFormerClient: preview.asksFormerClient && choices.becomeFormerClient,
+  };
+}
+
 export function closingRequest(
   membershipId: number,
   preview: ClosingPreview,

@@ -11,6 +11,7 @@ import {
   closingRequest,
   generatedChargesHeading,
   isActiveMembership,
+  keptChoices,
   owedDebt,
   remainingPosteriorDebt,
   voidCheckboxLabel,
@@ -180,6 +181,29 @@ describe('formulario del cierre', () => {
     );
 
     expect(request.becomeFormerClient).toBe(false);
+  });
+});
+
+describe('lo que se conserva al recalcular con la misma fecha', () => {
+  const marked = { voidChargeIds: [1, 2], reason: 'Se va', becomeFormerClient: true };
+
+  it('conserva las marcas, el motivo y la casilla de ex cliente', () => {
+    expect(keptChoices(marked, preview)).toEqual(marked);
+  });
+
+  it('quita lo que ya está pagado, anulado o dejó de ser posterior', () => {
+    const choices = { ...marked, voidChargeIds: [1, 3, 4, 99] };
+
+    expect(keptChoices(choices, preview)).toEqual({ ...marked, voidChargeIds: [1] });
+  });
+
+  it('quita la casilla de ex cliente si ya no se ofrece y no marca nada nuevo', () => {
+    expect(keptChoices(marked, { ...preview, asksFormerClient: false }).becomeFormerClient).toBe(
+      false,
+    );
+    expect(
+      keptChoices({ ...marked, voidChargeIds: [], becomeFormerClient: false }, preview),
+    ).toEqual({ voidChargeIds: [], reason: 'Se va', becomeFormerClient: false });
   });
 });
 

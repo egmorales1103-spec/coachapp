@@ -319,7 +319,10 @@ export function MembershipsSection({
         <FormerClientAction
           contactId={contactId}
           isAvailable={canBecomeFormerClient(stage, load.data.memberships)}
-          onMoved={onStageChanged}
+          onMoved={(contact) => {
+            onStageChanged(contact);
+            void refreshMemberships();
+          }}
           onRejected={() => void refreshMemberships()}
         />
       )}

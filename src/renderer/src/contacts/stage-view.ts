@@ -13,7 +13,8 @@ export type StageAction = {
 
 export const STAGE_SECTION_TITLE = 'Etapa';
 export const REENTRY_HINT = 'Se conserva su historial.';
-export const CLIENT_STAGE_HINT = 'Pasa a ex cliente al cerrar su última membresía.';
+export const CLIENT_STAGE_HINT =
+  'Podés pasarlo a ex cliente cuando no le quede ninguna membresía activa.';
 export const STAGE_CHANGE_UNEXPECTED_MESSAGE = 'No se pudo cambiar la etapa. Intentá de nuevo.';
 export const LOSE_CONFIRM_LABEL = 'Marcar como perdido';
 export const STAGE_CHANGING_LABEL = 'Moviendo…';
