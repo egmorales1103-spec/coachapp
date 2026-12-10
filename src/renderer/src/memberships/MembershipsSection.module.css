@@ -80,6 +80,21 @@
   margin: 0;
 }
 
+.debt {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.check input {
+  accent-color: var(--color-acento);
+}
+
 .preview ul {
   display: flex;
   flex-direction: column;
