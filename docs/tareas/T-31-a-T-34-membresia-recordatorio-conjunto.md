@@ -79,7 +79,7 @@ Dato inválido o faltante
 - Fecha de cierre vacía o futura: no deja confirmar; si igual llega, se muestra el error del canal.
 - Posterior marcado sin motivo, con solo espacios o con más de 200 caracteres: no deja confirmar.
 - Vista previa vieja (otro cobro generado entre medio): `charge-count-changed` o `posterior-charges-changed`, se vuelve a pedir la vista previa y no se guarda nada.
-- Doble clic en confirmar: el botón queda desactivado mientras se guarda; si igual llegan dos, la segunda muestra el error del canal y la tarjeta queda bien.
+- Doble clic en confirmar: el botón queda desactivado mientras se guarda; si igual llegan dos, al cerrar la segunda muestra el error del canal; al cambiar el día la segunda responde éxito sin cambios (T-30), porque el día ya es el pedido. En ambos casos la tarjeta queda bien.
 
 Servicio externo caído
 - Archivo bloqueado o disco lleno al cambiar el día o cerrar: mensaje del canal; la membresía y sus cobros siguen como estaban.
