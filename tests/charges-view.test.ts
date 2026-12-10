@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ACTION_UNEXPECTED_ERROR_VIEW,
   actionErrorView,
@@ -10,12 +10,19 @@ import {
   DEFAULT_CHARGE_FILTER,
   emptyChargesView,
   isActionAvailable,
+  openReminderOnce,
   paidOnError,
   paidOnLabel,
+  REMINDER_ATTEMPTED_MESSAGE,
+  REMINDER_LABEL,
+  REMINDER_OPENING_LABEL,
+  REMINDER_UNEXPECTED_MESSAGE,
   reasonCounterLabel,
   reasonError,
+  reminderButtonFor,
 } from '../src/renderer/src/charges/charges-view';
-import type { ListedCharge } from '../src/shared/charge-list';
+import type { ChargeListRow, ListedCharge, ReminderBlock } from '../src/shared/charge-list';
+import type { Result } from '../src/shared/result';
 
 function chargeWithStatus(status: ListedCharge['status']): ListedCharge {
   return {
@@ -192,5 +199,99 @@ describe('errores de los canales', () => {
       'Mensaje del canal.',
     );
     expect(chargesLoadFailureMessage([])).toContain('No se pudieron cargar los cobros');
+  });
+});
+
+function rowBlockedBy(
+  block: ReminderBlock | null,
+  status: ListedCharge['status'] = 'pendiente',
+): ChargeListRow {
+  return { ...chargeWithStatus(status), reminder_blocked_by: block };
+}
+
+describe('botón de recordatorio', () => {
+  it('está activo en un cobro pendiente o vencido que se puede recordar', () => {
+    expect(reminderButtonFor(rowBlockedBy(null, 'pendiente'))).toEqual({ blockedReason: null });
+    expect(reminderButtonFor(rowBlockedBy(null, 'vencido'))).toEqual({ blockedReason: null });
+  });
+
+  it('dice por qué no se puede recordar', () => {
+    expect(reminderButtonFor(rowBlockedBy('phone-missing'))).toEqual({
+      blockedReason: 'Sin teléfono',
+    });
+    expect(reminderButtonFor(rowBlockedBy('phone-invalid', 'vencido'))).toEqual({
+      blockedReason: 'Teléfono no válido',
+    });
+  });
+
+  it('no aparece en cobros pagados ni anulados', () => {
+    expect(reminderButtonFor(rowBlockedBy('charge-not-remindable', 'pagado'))).toBeNull();
+    expect(reminderButtonFor(rowBlockedBy('charge-not-remindable', 'anulado'))).toBeNull();
+  });
+
+  it('usa los textos de la ficha', () => {
+    expect(REMINDER_LABEL).toBe('Recordar por WhatsApp');
+    expect(REMINDER_OPENING_LABEL).toBe('Abriendo…');
+    expect(REMINDER_ATTEMPTED_MESSAGE).toBe(
+      'Se intentó abrir WhatsApp con el mensaje escrito. Si no se abrió, revisá tu conexión o que WhatsApp esté instalado.',
+    );
+  });
+});
+
+describe('abrir el recordatorio', () => {
+  it('llama al canal con el id de la fila y avisa que se intentó', async () => {
+    const openReminder = vi.fn(async (): Promise<Result<null>> => ({ ok: true, value: null }));
+    await expect(openReminderOnce(7, new Set(), openReminder)).resolves.toEqual({
+      tone: 'success',
+      text: REMINDER_ATTEMPTED_MESSAGE,
+    });
+    expect(openReminder).toHaveBeenCalledExactlyOnceWith({ chargeId: 7 });
+  });
+
+  it.each(['charge-not-remindable', 'whatsapp-open-failed', 'whatsapp-open-timeout'])(
+    'muestra el mensaje del canal cuando responde %s',
+    async (code) => {
+      const openingIds = new Set<number>();
+      const outcome = await openReminderOnce(7, openingIds, async () => ({
+        ok: false,
+        errors: [{ code, message: `Mensaje de ${code}.` }],
+      }));
+      expect(outcome).toEqual({ tone: 'error', text: `Mensaje de ${code}.` });
+      expect(openingIds.size).toBe(0);
+    },
+  );
+
+  it('un error sin mensaje o un canal que falla muestran un aviso claro', async () => {
+    const expected = { tone: 'error', text: REMINDER_UNEXPECTED_MESSAGE };
+    await expect(
+      openReminderOnce(7, new Set(), async () => ({ ok: false, errors: [] })),
+    ).resolves.toEqual(expected);
+    const openingIds = new Set<number>();
+    await expect(
+      openReminderOnce(7, openingIds, () => Promise.reject(new Error('canal caído'))),
+    ).resolves.toEqual(expected);
+    expect(openingIds.size).toBe(0);
+  });
+
+  it('un doble clic hace una sola llamada hasta que termina la primera', async () => {
+    const openingIds = new Set<number>();
+    let finish: (result: Result<null>) => void = () => {};
+    const openReminder = vi.fn(
+      () =>
+        new Promise<Result<null>>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const first = openReminderOnce(7, openingIds, openReminder);
+    await expect(openReminderOnce(7, openingIds, openReminder)).resolves.toBeNull();
+    expect(openReminder).toHaveBeenCalledTimes(1);
+    expect([...openingIds]).toEqual([7]);
+
+    finish({ ok: true, value: null });
+    await first;
+    const third = openReminderOnce(7, openingIds, openReminder);
+    expect(openReminder).toHaveBeenCalledTimes(2);
+    finish({ ok: true, value: null });
+    await third;
   });
 });
