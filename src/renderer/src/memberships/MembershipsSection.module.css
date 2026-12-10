@@ -26,6 +26,13 @@
   color: var(--color-texto-2);
 }
 
+.standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+}
+
 .muted {
   margin: 0;
   color: var(--color-texto-2);
@@ -43,6 +50,7 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--esp-2);
 }
 
