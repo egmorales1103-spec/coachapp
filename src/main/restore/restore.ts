@@ -86,6 +86,10 @@ function removeStaleSidecars(dataFilePath: string): boolean {
   return true;
 }
 
+function removeStagingFiles(stagingPath: string): void {
+  for (const suffix of ['', '-wal', '-shm']) rmSync(`${stagingPath}${suffix}`, { force: true });
+}
+
 function pruneOldPreRestoreCopies(folder: string, keepName: string, isDevelopment: boolean): void {
   try {
     removeSurplusCopies(folder, 'pre-restore', {
@@ -125,6 +129,7 @@ function runRestore(
   const date = parseIsoDate(today);
   if (!date.ok) return failure('restore-failed');
 
+  if (!isSameFile(db.name, dataFilePath)) return failure('restore-failed');
   if (isSameFile(copyPath, dataFilePath) || isSameFile(copyPath, stagingPath)) {
     return failure('restore-copy-invalid');
   }
@@ -145,18 +150,18 @@ function runRestore(
     return failure('restore-pre-copy-failed');
   }
 
-  rmSync(stagingPath, { force: true });
+  removeStagingFiles(stagingPath);
   try {
     copyFileSync(copyPath, stagingPath);
     const staged = inspectCopy(stagingPath, appSchemaVersion);
     if (!staged.ok) {
-      rmSync(stagingPath, { force: true });
+      removeStagingFiles(stagingPath);
       return failure(
         staged.problem === 'newer-version' ? 'restore-copy-newer-version' : 'restore-copy-invalid',
       );
     }
   } catch {
-    rmSync(stagingPath, { force: true });
+    removeStagingFiles(stagingPath);
     return failure('restore-failed');
   }
 
@@ -166,7 +171,7 @@ function runRestore(
     if (!removeStaleSidecars(dataFilePath)) throw new Error('El registro de la base no está vacío');
     renameSync(stagingPath, dataFilePath);
   } catch {
-    rmSync(stagingPath, { force: true });
+    removeStagingFiles(stagingPath);
     return failure('restore-replace-failed', true);
   }
 

@@ -1,7 +1,6 @@
-import { lstatSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { DATABASE_BUSY_TIMEOUT_MS } from '../../shared/app-config';
 import type { RestoreCandidateView, RestoreCopyKind } from '../../shared/restore';
 import { listFileNames } from '../backup/folder';
 import { parseCopyName } from '../backup/rules';
@@ -31,6 +30,13 @@ function classifyFailure(error: unknown): CopyProblem {
   return 'invalid';
 }
 
+const JOURNAL_MODE_BYTES = [18, 19] as const;
+
+function asRollbackJournalImage(image: Buffer): Buffer {
+  for (const offset of JOURNAL_MODE_BYTES) if (image[offset] === 2) image[offset] = 1;
+  return image;
+}
+
 function countRows(db: Database.Database, table: string): number {
   return db.prepare<[], number>(`SELECT COUNT(*) FROM ${table}`).pluck().get() ?? 0;
 }
@@ -49,11 +55,7 @@ export function inspectCopy(
   let copy: Database.Database | undefined;
   try {
     if (!lstatSync(copyPath).isFile()) return { ok: false, problem: 'invalid' };
-    copy = new Database(copyPath, {
-      readonly: true,
-      fileMustExist: true,
-      timeout: DATABASE_BUSY_TIMEOUT_MS,
-    });
+    copy = new Database(asRollbackJournalImage(readFileSync(copyPath)));
     const schemaVersion = copy.pragma('user_version', { simple: true }) as number;
     if (schemaVersion > appSchemaVersion) return { ok: false, problem: 'newer-version' };
     if (copy.pragma('integrity_check', { simple: true }) !== 'ok') {

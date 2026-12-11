@@ -15,12 +15,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MIGRATIONS } from '../src/main/db/migrations';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { loadFictitiousData } from '../src/main/dev/fictitious-data';
+import { listRestoreCandidates } from '../src/main/restore/inspect';
 import { type RestoreOptions, restoreFromCopy } from '../src/main/restore/restore';
 
 const failures = vi.hoisted(() => ({
   renameInto: null as string | null,
   copyFileInto: null as string | null,
   removeNames: new Set<string>(),
+  unreadableName: null as string | null,
 }));
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -38,6 +40,12 @@ vi.mock('node:fs', async (importOriginal) => {
         throw Object.assign(new Error('simulado'), { code: 'ENOSPC' });
       }
       real.copyFileSync(from, to);
+    },
+    readFileSync: (path: string, ...rest: unknown[]) => {
+      if (failures.unreadableName !== null && String(path).endsWith(failures.unreadableName)) {
+        throw busy();
+      }
+      return (real.readFileSync as (...args: unknown[]) => unknown)(path, ...rest);
     },
     rmSync: (path: string, options?: Parameters<typeof real.rmSync>[1]) => {
       if ([...failures.removeNames].some((name) => String(path).endsWith(name))) throw busy();
@@ -133,6 +141,7 @@ beforeEach(() => {
   failures.renameInto = null;
   failures.copyFileInto = null;
   failures.removeNames.clear();
+  failures.unreadableName = null;
 });
 
 afterEach(() => {
@@ -396,16 +405,10 @@ describe('restaurar: fallas del entorno', () => {
 
   it('una copia tomada por otro programa se informa y no cambia nada', () => {
     const { db, copyPath } = seededDatabaseWithBackup();
-    const holder = new Database(copyPath);
-    holder.exec('BEGIN EXCLUSIVE');
+    failures.unreadableName = 'coachapp-respaldo-2026-12-10.db';
     const namesBefore = filesIn(dataFolder);
 
-    try {
-      expectError(restoreFromCopy(db, optionsFor(copyPath)), 'restore-copy-unreadable');
-    } finally {
-      holder.exec('ROLLBACK');
-      holder.close();
-    }
+    expectError(restoreFromCopy(db, optionsFor(copyPath)), 'restore-copy-unreadable');
     expect(db.open).toBe(true);
     expect(filesIn(dataFolder)).toEqual(namesBefore);
   });
@@ -475,5 +478,81 @@ describe('restaurar: fallas del entorno', () => {
     failures.renameInto = null;
 
     expectError(restoreFromCopy(db, optionsFor(copyPath)), 'restore-in-progress');
+  });
+});
+
+describe('restaurar: copia cruda en modo WAL y conexión', () => {
+  function rawWalCopy(name: string): { path: string; tables: unknown[] } {
+    const source = join(root, 'origen.db');
+    const db = new Database(source);
+    db.pragma('journal_mode = WAL');
+    db.close();
+    const sourceDb = openDatabase(source);
+    loadFictitiousData(sourceDb, () => TODAY);
+    sourceDb.pragma('wal_checkpoint(TRUNCATE)');
+    sourceDb.close();
+    const tables = tablesOf(source);
+    rmSync(`${source}-wal`, { force: true });
+    rmSync(`${source}-shm`, { force: true });
+    const path = join(backupFolder, name);
+    copyFileSync(source, path);
+    expect(readFileSync(path)[18]).toBe(2);
+    return { path, tables };
+  }
+
+  it('listar y restaurar una copia cruda en WAL no deja archivos auxiliares junto a ella', () => {
+    const raw = rawWalCopy('coachapp-respaldo-2026-12-10.db');
+    expect(listRestoreCandidates({ dataFolder, backupFolder })[0]).toMatchObject({
+      problem: null,
+      kind: 'daily',
+    });
+    expect(filesIn(backupFolder)).toEqual(['coachapp-respaldo-2026-12-10.db']);
+    const db = openData();
+
+    expect(restoreFromCopy(db, optionsFor(raw.path))).toMatchObject({ ok: true });
+
+    expect(filesIn(backupFolder)).toEqual(['coachapp-respaldo-2026-12-10.db']);
+    expect(tablesOf(dataFile)).toEqual(raw.tables);
+    expect(filesIn(dataFolder).filter((name) => name.includes('restaurando'))).toEqual([]);
+  });
+
+  it('borra los auxiliares del archivo de preparación, con éxito y con falla', () => {
+    const raw = rawWalCopy('coachapp-respaldo-2026-12-10.db');
+    const staleFiles = ['-wal', '-shm'].map((suffix) => `${dataFile}.restaurando${suffix}`);
+    for (const stale of staleFiles) writeFileSync(stale, 'resto');
+    const db = openData();
+    failures.renameInto = 'datos.db';
+
+    expectError(restoreFromCopy(db, optionsFor(raw.path)), 'restore-replace-failed');
+    expect(filesIn(dataFolder).filter((name) => name.includes('restaurando'))).toEqual([]);
+
+    for (const stale of staleFiles) writeFileSync(stale, 'resto');
+    failures.renameInto = null;
+    const next = openData();
+    expect(restoreFromCopy(next, optionsFor(raw.path))).toMatchObject({ ok: true });
+    expect(filesIn(dataFolder).filter((name) => name.includes('restaurando'))).toEqual([]);
+  });
+
+  it('rechaza un dataFilePath distinto del archivo de la conexión', () => {
+    const { db, copyPath } = seededDatabaseWithBackup();
+    const otherFile = join(dataFolder, 'otro.db');
+    writeFileSync(otherFile, 'no es la conexión');
+    const namesBefore = filesIn(dataFolder);
+
+    expectError(
+      restoreFromCopy(db, optionsFor(copyPath, { dataFilePath: otherFile })),
+      'restore-failed',
+    );
+    expect(db.open).toBe(true);
+    expect(filesIn(dataFolder)).toEqual(namesBefore);
+    expect(readFileSync(otherFile, 'utf8')).toBe('no es la conexión');
+  });
+
+  it('rechaza una conexión en memoria', () => {
+    const { copyPath } = seededDatabaseWithBackup();
+    const memory = track(openDatabase(':memory:'));
+
+    expectError(restoreFromCopy(memory, optionsFor(copyPath)), 'restore-failed');
+    expect(memory.open).toBe(true);
   });
 });
