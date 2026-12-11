@@ -86,7 +86,7 @@ Dato inválido o faltante
 - Un cobro con estado imposible (pagado y anulado a la vez, forzado en la prueba quitando la restricción): `dashboard-load-failed`, sin ningún dato.
 
 Servicio externo caído
-- Archivo bloqueado por otro programa: `dashboard-load-failed` enseguida (gracias al `busy_timeout` de T-57), sin datos parciales.
+- Con otro programa escribiendo, el dashboard muestra lo último guardado, completo (la base está en WAL y ese bloqueo no impide leer). Si el archivo no se puede leer: `dashboard-load-failed`, sin datos parciales. (Reescrito el 11 dic 2026 por hallazgo del verificador; antes pedía fallar enseguida ante cualquier bloqueo.)
 
 ### Verificación
 

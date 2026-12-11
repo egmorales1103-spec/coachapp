@@ -201,9 +201,9 @@ const totalsOf = (db: Database.Database, filter: ChargeFilter) => {
 };
 
 const TOTALS_BY_HAND: [ChargeFilter, number, number][] = [
-  ['por-cobrar', 22, 61_000_000],
-  ['vencido', 20, 54_500_000],
-  ['pagado', 2, 6_500_000],
+  ['por-cobrar', 21, 58_500_000],
+  ['vencido', 19, 52_000_000],
+  ['pagado', 3, 9_000_000],
   ['anulado', 1, 4_000_000],
   ['todos', 25, 71_500_000],
 ];
@@ -285,12 +285,12 @@ describe('loadFictitiousData, caso normal', () => {
     const db = loadInFolder();
     expect(counts(db)).toEqual({
       plans: 3,
-      contacts: 11,
+      contacts: 12,
       contact_stage_changes: 11,
       follow_ups: 3,
       memberships: 5,
       charges: 16,
-      charge_events: 5,
+      charge_events: 6,
     });
     expect(lastSeenOn(db)).toBe(LOAD_DAY);
     expect(plans(db)).toEqual([
@@ -310,6 +310,7 @@ describe('loadFictitiousData, caso normal', () => {
       { name: 'Irene Ficticia Salas', stage: 'cliente', phone: '+50610000009' },
       { name: 'Javier Ficticio Quesada', stage: 'ex_cliente', phone: '+50610000010' },
       { name: 'Karla Ficticia Brenes', stage: 'cliente', phone: null },
+      { name: 'Mario Ficticio León', stage: 'lead', phone: '+50610000012' },
     ]);
     const change = (name: string, from: string, to: string) => ({
       name,
@@ -380,6 +381,27 @@ describe('loadFictitiousData, caso normal', () => {
     expect(chargesOf(db, 'Gabriela Ficticia Núñez')).toEqual(DAY_31_CHARGES_BY_HAND.slice(0, 8));
     expect(chargesOf(db, 'Hugo Ficticio Araya')).toEqual([
       { period: '2026-09', due_on: LOAD_DAY, amount_cents: 4_000_000, currency: 'CRC' },
+    ]);
+  });
+
+  it('un solo lead se crea con el hoy real y el resto tres meses antes', () => {
+    const db = loadInFolder();
+    expect(
+      db.prepare('SELECT name, created_on FROM contacts WHERE created_on <> ?').all(LOAD_DAY),
+    ).toEqual([{ name: 'Mario Ficticio León', created_on: TODAY }]);
+  });
+
+  it('el cobro más antiguo de Gabriela queda pagado con fecha de hoy', () => {
+    const { db } = loadAndOpen();
+    const paidToday = listed(db, 'pagado').charges.filter(({ paid_on }) => paid_on === TODAY);
+    expect(
+      paidToday.map(({ contact_name, period, amount_cents }) => ({
+        contact_name,
+        period,
+        amount_cents,
+      })),
+    ).toEqual([
+      { contact_name: 'Gabriela Ficticia Núñez', period: '2026-01', amount_cents: 2_500_000 },
     ]);
   });
 
@@ -495,7 +517,7 @@ describe('loadFictitiousData, caso normal', () => {
     first.close();
     const second = loadInFolder();
     expect(withoutIds(second)).toEqual(firstContent);
-    expect(countOf(second, 'contacts')).toBe(11);
+    expect(countOf(second, 'contacts')).toBe(12);
   });
 
   it('no toca datos.db de la misma carpeta', () => {
@@ -526,7 +548,7 @@ describe('loadFictitiousData, dato inválido o falla a mitad', () => {
   });
 
   it.each([
-    ['payChargeHandler', 'registrar un pago de Irene Ficticia Salas'],
+    ['payChargeHandler', 'registrar un pago de Gabriela Ficticia Núñez'],
     ['voidChargeHandler', 'anular un cobro de Javier Ficticio Quesada'],
     ['voidPaymentHandler', 'anular un pago de Karla Ficticia Brenes'],
     ['previewCloseHandler', 'calcular el cierre de Irene Ficticia Salas'],
@@ -599,7 +621,7 @@ describe('loadFictitiousData, archivo o disco con problemas', () => {
     expect((error as Error).message).toBe(FILE_PROBLEM_MESSAGE);
     otherInstance.exec('ROLLBACK');
     otherInstance.close();
-    expect(countOf(readOnly(fictitiousPath()), 'contacts')).toBe(11);
+    expect(countOf(readOnly(fictitiousPath()), 'contacts')).toBe(12);
     expect(readFileSync(manualPath)).toEqual(bytesBefore);
   });
 

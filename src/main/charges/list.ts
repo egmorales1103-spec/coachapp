@@ -79,6 +79,27 @@ function selectChargeRows(db: AppDatabase, plan: FilterPlan, today: IsoDate): Se
     : db.prepare<[], SelectedRow>(sql).all();
 }
 
+export function readListedCharges(
+  db: AppDatabase,
+  filter: ChargeFilter,
+  today: IsoDate,
+): ChargeListRow[] {
+  const plan = FILTER_PLANS[filter];
+  const charges: ChargeListRow[] = [];
+  for (const row of selectChargeRows(db, plan, today)) {
+    const status = chargeStatus(chargeStateOf(row), today);
+    if (!status.ok) throw new Error('hay un cobro en un estado imposible');
+    if (!plan.statuses.includes(status.value)) continue;
+    const { contact_phone, ...charge } = row;
+    charges.push({
+      ...charge,
+      status: status.value,
+      reminder_blocked_by: reminderBlockOf(status.value, contact_phone),
+    });
+  }
+  return charges;
+}
+
 export function listChargesHandler(
   db: AppDatabase,
   input: unknown,
@@ -89,19 +110,7 @@ export function listChargesHandler(
   try {
     const todayDate = readToday(today);
     if (!todayDate.ok) return todayDate;
-    const plan = FILTER_PLANS[filter.value];
-    const charges: ChargeListRow[] = [];
-    for (const row of selectChargeRows(db, plan, todayDate.value)) {
-      const status = chargeStatus(chargeStateOf(row), todayDate.value);
-      if (!status.ok) return chargesLoadFailed();
-      if (!plan.statuses.includes(status.value)) continue;
-      const { contact_phone, ...charge } = row;
-      charges.push({
-        ...charge,
-        status: status.value,
-        reminder_blocked_by: reminderBlockOf(status.value, contact_phone),
-      });
-    }
+    const charges = readListedCharges(db, filter.value, todayDate.value);
     const total = sumChargeAmounts(charges, ACCEPTED_CURRENCIES[0]);
     return ok({
       today: todayDate.value,

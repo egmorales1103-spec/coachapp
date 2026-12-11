@@ -41,6 +41,7 @@ const api: AppApi = {
   previewDayChange: (input) => ipcRenderer.invoke(IPC.membershipsPreviewDayChange, input),
   updateMembershipDay: (input) => ipcRenderer.invoke(IPC.membershipsUpdateDay, input),
   openReminder: (input) => ipcRenderer.invoke(IPC.remindersOpen, input),
+  getDashboard: () => ipcRenderer.invoke(IPC.dashboardGet),
 };
 
 contextBridge.exposeInMainWorld('api', api);
