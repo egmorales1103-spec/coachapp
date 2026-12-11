@@ -7,13 +7,15 @@ import { ChargesScreen } from './charges/ChargesScreen';
 import { Icon } from './components/Icon';
 import { Tag } from './components/Tag';
 import { ContactsScreen } from './contacts/ContactsScreen';
+import { DashboardScreen } from './dashboard/DashboardScreen';
 import { FollowUpsScreen } from './follow-ups/FollowUpsScreen';
 import { PipelineScreen } from './pipeline/PipelineScreen';
 import { PlansScreen } from './plans/PlansScreen';
 
-type Section = 'contacts' | 'pipeline' | 'followUps' | 'plans' | 'charges';
+type Section = 'dashboard' | 'contacts' | 'pipeline' | 'followUps' | 'plans' | 'charges';
 
 const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
+  { id: 'dashboard', label: 'Inicio', icon: 'layout-dashboard' },
   { id: 'contacts', label: 'Contactos', icon: 'users' },
   { id: 'pipeline', label: 'Pipeline', icon: 'kanban' },
   { id: 'followUps', label: 'Seguimientos', icon: 'calendar-check' },
@@ -23,7 +25,7 @@ const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
 
 export function App() {
   const [isDevelopment, setIsDevelopment] = useState(false);
-  const [section, setSection] = useState<Section>('contacts');
+  const [section, setSection] = useState<Section>('dashboard');
   const [navigationCount, setNavigationCount] = useState(0);
 
   useEffect(() => {
@@ -62,6 +64,9 @@ export function App() {
       </aside>
       <main className={styles.main}>
         <GenerationNotice />
+        {section === 'dashboard' && (
+          <DashboardScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
+        )}
         {section === 'contacts' && (
           <ContactsScreen key={navigationCount} onGoToPlans={() => goTo('plans')} />
         )}
