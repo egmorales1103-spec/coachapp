@@ -24,6 +24,7 @@ import {
   listContactsHandler,
   updateContactHandler,
 } from './contacts/handlers';
+import { getDashboardHandler } from './dashboard/handler';
 import { type AppDatabase, getSqliteVersion, openDatabase } from './db/open';
 import { describeStartupError } from './db/startup-error';
 import {
@@ -156,6 +157,7 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.remindersOpen, (_event, input: unknown) =>
     openReminderHandler(db, input, (url) => shell.openExternal(url)),
   );
+  ipcMain.handle(IPC.dashboardGet, () => getDashboardHandler(db));
 }
 
 function startDayWatcher(

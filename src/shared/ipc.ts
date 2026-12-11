@@ -1,6 +1,7 @@
 import type { ChargeGenerationSummary } from './charge-generation';
 import type { ChargeList } from './charge-list';
 import type { Contact } from './contact';
+import type { Dashboard } from './dashboard';
 import type { ContactFollowUps, PendingFollowUps } from './follow-up';
 import type {
   ClosingPreview,
@@ -55,6 +56,7 @@ export const IPC = {
   membershipsPreviewDayChange: 'memberships:previewDayChange',
   membershipsUpdateDay: 'memberships:updateDay',
   remindersOpen: 'reminders:open',
+  dashboardGet: 'dashboard:get',
 } as const;
 
 export const IPC_EVENTS = {
@@ -153,4 +155,5 @@ export interface AppApi {
     input: DayChangeDraft & { expectedChargeCount: unknown },
   ): Promise<Result<DayChange>>;
   openReminder(input: { chargeId: unknown }): Promise<Result<null>>;
+  getDashboard(): Promise<Result<Dashboard>>;
 }
