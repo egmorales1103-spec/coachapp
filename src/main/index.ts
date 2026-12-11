@@ -58,6 +58,13 @@ import {
   reactivatePlanHandler,
   updatePlanHandler,
 } from './plans/handlers';
+import {
+  chooseRestoreFileHandler,
+  createCopyTokens,
+  listRestoreCopiesHandler,
+  type RestoreContext,
+  restoreCopyHandler,
+} from './restore/handlers';
 import { openReminderHandler } from './whatsapp/reminder';
 
 const isDevelopment = !app.isPackaged;
@@ -172,6 +179,42 @@ function registerBackupHandlers(context: BackupContext): void {
   ipcMain.handle(IPC.backupRunNow, () => runBackupNowHandler(context));
 }
 
+function registerRestoreHandlers(context: RestoreContext): void {
+  ipcMain.handle(IPC.restoreListCopies, () => listRestoreCopiesHandler(context));
+  ipcMain.handle(IPC.restoreChooseFile, () => chooseRestoreFileHandler(context));
+  ipcMain.handle(IPC.restoreRun, (_event, input: unknown) => restoreCopyHandler(context, input));
+}
+
+async function pickRestoreFile(): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Elegí la copia de respaldo que querés restaurar',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Copias de respaldo', extensions: ['db', 'bak'] },
+      { name: 'Todos los archivos', extensions: ['*'] },
+    ],
+  };
+  const parent = BrowserWindow.getFocusedWindow();
+  const { canceled, filePaths } = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
+  return canceled ? null : (filePaths[0] ?? null);
+}
+
+async function showRestoreFailureNotice(message: string): Promise<void> {
+  await dialog.showMessageBox({
+    type: 'error',
+    title: APP_NAME,
+    message,
+    buttons: ['Aceptar'],
+  });
+}
+
+function restartApp(): void {
+  app.relaunch();
+  app.exit(0);
+}
+
 async function pickBackupFolder(): Promise<string | null> {
   const options: Electron.OpenDialogOptions = {
     title: 'Elegí la carpeta de las copias de respaldo',
@@ -237,9 +280,21 @@ if (!app.requestSingleInstanceLock()) {
     registerHandlers(db);
     registerBackupHandlers(backupContext);
     const dayWatcher = startDayWatcher(db, createWindow(), initialReport, backUpThenGenerate);
+    registerRestoreHandlers({
+      db,
+      settingsPath: backupContext.settingsPath,
+      dataFolder: dataPath,
+      isDevelopment,
+      usesFictitiousData,
+      tokens: createCopyTokens(),
+      pickFile: pickRestoreFile,
+      showFailureNotice: showRestoreFailureNotice,
+      stopDayWatcher: dayWatcher.stop,
+      restartApp,
+    });
     app.on('will-quit', () => {
       dayWatcher.stop();
-      db.close();
+      if (db.open) db.close();
     });
   });
 

@@ -45,6 +45,9 @@ const api: AppApi = {
   getBackupStatus: () => ipcRenderer.invoke(IPC.backupGetStatus),
   chooseBackupFolder: () => ipcRenderer.invoke(IPC.backupChooseFolder),
   runBackupNow: () => ipcRenderer.invoke(IPC.backupRunNow),
+  listRestoreCopies: () => ipcRenderer.invoke(IPC.restoreListCopies),
+  chooseRestoreFile: () => ipcRenderer.invoke(IPC.restoreChooseFile),
+  restoreCopy: (input) => ipcRenderer.invoke(IPC.restoreRun, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);

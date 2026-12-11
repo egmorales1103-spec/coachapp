@@ -27,3 +27,9 @@ export type RestoreErrorCode =
 export type RestoreResult =
   | { ok: true; restoredFrom: string; preRestoreCopy: string; databaseClosed: true }
   | { ok: false; code: RestoreErrorCode; message: string; databaseClosed: boolean };
+
+export type RestoreChannelErrorCode = 'restore-id-invalid' | 'restore-file-not-chosen';
+
+export interface RestoreStarted {
+  restarting: true;
+}

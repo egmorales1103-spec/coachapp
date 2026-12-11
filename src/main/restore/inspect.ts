@@ -1,5 +1,5 @@
 import { lstatSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import Database from 'better-sqlite3';
 import type { RestoreCandidateView, RestoreCopyKind } from '../../shared/restore';
 import { listFileNames } from '../backup/folder';
@@ -101,6 +101,20 @@ function namesIn(folder: string): string[] {
   }
 }
 
+function inspectionFields(inspection: CopyInspection) {
+  if (inspection.ok) {
+    const { schemaVersion, contactCount, chargeCount } = inspection;
+    return { schemaVersion, contactCount, chargeCount, problem: null };
+  }
+  return {
+    schemaVersion: null,
+    contactCount: null,
+    chargeCount: null,
+    problem:
+      inspection.problem === 'newer-version' ? ('newer-version' as const) : ('unreadable' as const),
+  };
+}
+
 function describeCandidate(
   folder: string,
   name: string,
@@ -112,17 +126,28 @@ function describeCandidate(
 ): RestoreCandidate {
   const path = join(folder, name);
   const inspection = inspectCopy(path, appSchemaVersion, maxInspectableBytes);
-  const base = { id: `${source}:${name}`, kind, date, path, name };
-  if (inspection.ok) {
-    const { schemaVersion, contactCount, chargeCount } = inspection;
-    return { ...base, schemaVersion, contactCount, chargeCount, problem: null };
-  }
   return {
-    ...base,
-    schemaVersion: null,
-    contactCount: null,
-    chargeCount: null,
-    problem: inspection.problem === 'newer-version' ? 'newer-version' : 'unreadable',
+    id: `${source}:${name}`,
+    kind,
+    date,
+    path,
+    name,
+    ...inspectionFields(inspection),
+  };
+}
+
+export function describeExternalCandidate(
+  path: string,
+  appSchemaVersion?: number,
+  maxInspectableBytes?: number,
+): RestoreCandidate {
+  return {
+    id: 'external',
+    kind: 'external',
+    date: null,
+    path,
+    name: basename(path),
+    ...inspectionFields(inspectCopy(path, appSchemaVersion, maxInspectableBytes)),
   };
 }
 
