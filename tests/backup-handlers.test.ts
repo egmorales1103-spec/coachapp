@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -340,6 +348,32 @@ describe('respaldo.json escrito a mano con la carpeta de datos', () => {
     expect(files(join(dataFolder, 'sub'))).toEqual([]);
     expect(files(join(dataFolder, '..foo'))).toEqual([]);
     expect(readFileSync(settingsPath(), 'utf8')).toBe(content);
+  });
+
+  it('una subcarpeta inexistente bajo un alias de la carpeta de datos cuenta como dentro', () => {
+    const alias = join(root, 'alias');
+    symlinkSync(dataFolder, alias, 'junction');
+    const content = writeByHand(join(alias, 'futura', 'mas'));
+
+    expect(statusOf(getBackupStatusHandler(context)).folder).toBeNull();
+    expect(statusOf(runBackupNowHandler(context)).lastAttempt?.outcome).toBe('no-folder');
+    expect(files(dataFolder)).toEqual([BACKUP_SETTINGS_FILE]);
+    expect(readFileSync(settingsPath(), 'utf8')).toBe(content);
+  });
+
+  it('elegir por un alias de la carpeta de datos se rechaza', async () => {
+    const alias = join(root, 'alias');
+    symlinkSync(dataFolder, alias, 'junction');
+    mkdirSync(join(dataFolder, 'sub'));
+    picked = join(alias, 'sub');
+
+    expect(errorOf(await chooseBackupFolderHandler(context)).code).toBe('folder-is-data-folder');
+  });
+
+  it('una subcarpeta inexistente bajo una carpeta hermana válida sigue siendo válida', () => {
+    writeByHand(join(backupFolder, 'futura'));
+
+    expect(statusOf(getBackupStatusHandler(context)).folder).toBe(join(backupFolder, 'futura'));
   });
 
   it('una carpeta hermana válida sigue funcionando', () => {
