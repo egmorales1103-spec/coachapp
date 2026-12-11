@@ -184,21 +184,38 @@ describe('copias que se quitan', () => {
     expect(removed).toEqual(['coachapp-respaldo-2026-09-30.db', 'coachapp-respaldo-2026-12-31.db']);
   });
 
-  it('de 5 previas a migrar quita las 2 más viejas y no toca las diarias', () => {
-    const copies = [1, 2, 3, 4, 5].map((day) => preMigration(1, `2026-12-0${day}`));
+  it('de 5 previas a migrar de versiones distintas quita las 2 más viejas y no toca las diarias', () => {
+    const copies = [1, 2, 3, 4, 5].map((version) => preMigration(version, `2026-12-0${version}`));
     const names = shuffled([...decemberDailies(12), ...copies]);
-    expect(removeFolderCopies(names, 'pre-migration', preMigration(1, '2026-12-05'))).toEqual(
+    expect(removeFolderCopies(names, 'pre-migration', preMigration(5, '2026-12-05'))).toEqual(
       copies.slice(0, 2),
     );
+  });
+
+  it('de las previas a migrar conserva la más reciente de cada una de las últimas 3 versiones', () => {
+    const names = [
+      preMigration(2, '2026-12-11', '-3'),
+      preMigration(1, '2026-12-11'),
+      preMigration(2, '2026-12-11', '-2'),
+      preMigration(2, '2026-12-11'),
+    ];
+    expect(removeFolderCopies(names, 'pre-migration', preMigration(2, '2026-12-11', '-3'))).toEqual(
+      [preMigration(2, '2026-12-11'), preMigration(2, '2026-12-11', '-2')],
+    );
+  });
+
+  it('de las previas a migrar conserva siempre la recién hecha aunque no sea la más reciente de su versión', () => {
+    const date = '2026-12-11';
+    const names = [preMigration(1, date, '-2'), preMigration(1, date)];
+    expect(removeFolderCopies(names, 'pre-migration', preMigration(1, date))).toEqual([]);
   });
 
   it('en la misma fecha, la de mayor repetición es la más nueva', () => {
     const date = '2026-12-11';
     const names = ['-10', '-3', '', '-2', '-9'].map((suffix) => preMigration(1, date, suffix));
-    expect(removeFolderCopies(names, 'pre-migration', preMigration(1, date, '-10'))).toEqual([
-      preMigration(1, date),
-      preMigration(1, date, '-2'),
-    ]);
+    expect(removeFolderCopies(names, 'pre-migration', preMigration(1, date, '-10'))).toEqual(
+      ['', '-2', '-3', '-9'].map((suffix) => preMigration(1, date, suffix)),
+    );
   });
 
   it('en la misma fecha, la de una versión posterior es la más nueva', () => {
@@ -272,7 +289,7 @@ describe('copias que se quitan', () => {
         keepName: newCopy,
         isDevelopment: false,
       }),
-    ).toEqual(sameDay);
+    ).toEqual([preMigration(1, date, '-2')]);
   });
 
   it.each([

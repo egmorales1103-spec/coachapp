@@ -20,6 +20,7 @@ import {
 import { dailyBackupName } from '../src/main/backup/rules';
 import { BACKUP_SETTINGS_FILE, saveBackupFolder } from '../src/main/backup/settings';
 import { createDayWatcher } from '../src/main/charge-generation/day-watcher';
+import { localToday } from '../src/main/clock';
 import type { Migration } from '../src/main/db/migrate';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { createPremigrationCopy } from '../src/main/db/premigration-copy';
@@ -386,6 +387,16 @@ describe('copias previas a migrar: numeración y limpieza', () => {
   const dataFile = () => inData('datos.db');
   const oldCopy = (day: number) => `datos.db.desde-v1-2026-01-0${day}.bak`;
 
+  const extraMigration = (version: number): Migration => ({
+    version,
+    description: 'prueba',
+    up: (db) => db.exec(`CREATE TABLE nota_${version} (texto TEXT)`),
+  });
+
+  function assertFailure(): never {
+    throw new Error('migración rota a propósito');
+  }
+
   function seedVersionOne(): void {
     track(openDatabase(dataFile(), migrations.slice(0, 1))).close();
   }
@@ -418,21 +429,70 @@ describe('copias previas a migrar: numeración y limpieza', () => {
     for (const name of existing) expect(readFileSync(inData(name), 'utf8')).toBe(name);
   });
 
-  it('con 3 anteriores quedan 3, la nueva incluida', () => {
-    seedVersionOne();
-    for (const day of [1, 2, 3]) writeFileSync(inData(oldCopy(day)), 'vieja');
-    writeFileSync(inData('foto.jpg'), 'ajeno');
+  const copyOf = (version: number, stamp = '2026-01-01', suffix = '') =>
+    `datos.db.desde-v${version}-${stamp}${suffix}.bak`;
+  const writeCopies = (names: string[]) => {
+    for (const name of names) writeFileSync(inData(name), 'vieja');
+  };
+  const failingThird = { ...extraMigration(3), up: () => assertFailure() };
+  const startFailing = () =>
+    expect(() =>
+      openDatabase(dataFile(), [...migrations, failingThird], { isDevelopment: false }),
+    ).toThrow(/versión 3/);
 
-    track(openDatabase(dataFile(), migrations, { isDevelopment: false }));
+  it('conserva la más reciente de cada una de las últimas 3 versiones y la nueva', () => {
+    const upToFour = [...migrations, extraMigration(3), extraMigration(4)];
+    track(openDatabase(dataFile(), upToFour)).close();
+    writeCopies([copyOf(1), copyOf(2), copyOf(3), copyOf(3, '2026-01-02'), 'foto.jpg']);
 
-    expect(copies()).toHaveLength(3);
-    expect(copies()).toEqual(expect.arrayContaining([oldCopy(2), oldCopy(3)]));
+    track(openDatabase(dataFile(), [...upToFour, extraMigration(5)], { isDevelopment: false }));
+
+    expect(copies()).toEqual([
+      copyOf(2),
+      copyOf(3, '2026-01-02'),
+      `datos.db.desde-v4-${localToday()}.bak`,
+    ]);
     expect(existsSync(inData('foto.jpg'))).toBe(true);
+  });
+
+  it('con una migración que falla no quita ninguna, ni tras 4 arranques', () => {
+    seedVersionOne();
+
+    for (let start = 1; start <= 4; start++) {
+      startFailing();
+      expect(copies().filter((name) => name.includes('.desde-v1-'))).toHaveLength(1);
+    }
+
+    expect(copies()).toHaveLength(4);
+  });
+
+  it('tras esos arranques fallidos, una migración que funciona conserva desde-v1', () => {
+    seedVersionOne();
+    for (let start = 1; start <= 4; start++) startFailing();
+
+    track(openDatabase(dataFile(), [...migrations, extraMigration(3)], { isDevelopment: false }));
+
+    const stamp = localToday();
+    expect(copies()).toEqual([
+      `datos.db.desde-v1-${stamp}.bak`,
+      `datos.db.desde-v2-${stamp}-4.bak`,
+    ]);
+  });
+
+  it('sin migraciones pendientes no quita nada', () => {
+    seedVersionOne();
+    writeCopies([1, 2, 3, 4, 5].map((day) => oldCopy(day)));
+
+    track(openDatabase(dataFile(), migrations.slice(0, 1), { isDevelopment: false }));
+
+    expect(copies()).toHaveLength(5);
   });
 
   it('en desarrollo no quita ninguna', () => {
     seedVersionOne();
-    for (const day of [1, 2, 3]) writeFileSync(inData(oldCopy(day)), 'vieja');
+    for (const stamp of ['desde-v1-2026-01-01', 'desde-v1-2026-01-02', 'desde-v1-2026-01-03']) {
+      writeFileSync(inData(`datos.db.${stamp}.bak`), 'vieja');
+    }
 
     track(openDatabase(dataFile(), migrations));
 
@@ -441,14 +501,15 @@ describe('copias previas a migrar: numeración y limpieza', () => {
 
   it('si no puede borrar la vieja, la apertura sigue y el aviso no lleva la ruta', () => {
     seedVersionOne();
-    for (const day of [1, 2, 3]) writeFileSync(inData(oldCopy(day)), 'vieja');
+    writeCopies([oldCopy(1), oldCopy(2)]);
     lockedFiles.add(inData(oldCopy(1)));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const db = track(openDatabase(dataFile(), migrations, { isDevelopment: false }));
 
     expect(db.pragma('user_version', { simple: true })).toBe(2);
-    expect(copies()).toHaveLength(4);
+    expect(copies()).toHaveLength(2);
+    expect(existsSync(inData(oldCopy(1)))).toBe(true);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls.flat().join(' ')).not.toContain(root);
   });
