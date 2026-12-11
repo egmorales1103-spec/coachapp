@@ -1,5 +1,5 @@
-import { realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { BackupStatus } from '../../shared/backup';
 import { fail, ok, type Result } from '../../shared/result';
 import type { IsoDate } from '../../shared/rules/date';
@@ -9,7 +9,13 @@ import { readToday } from '../handler-input';
 import { latestDailyBackupResult, runDailyBackupAndKeepResult } from './daily';
 import { listFileNames } from './folder';
 import { parseCopyName } from './rules';
-import { isNetworkPath, readBackupFolder, saveBackupFolder } from './settings';
+import {
+  isInsideDataFolder,
+  isNetworkPath,
+  readBackupFolder,
+  realPathOf,
+  saveBackupFolder,
+} from './settings';
 
 export interface BackupContext {
   db: AppDatabase;
@@ -49,7 +55,7 @@ function newestBackupDate(folder: string | null, today: IsoDate): IsoDate | null
 function readStatus(context: BackupContext): Result<BackupStatus> {
   const today = readToday(context.today ?? localToday);
   if (!today.ok) return today;
-  const folder = readBackupFolder(context.settingsPath);
+  const folder = readBackupFolder(context.settingsPath, context.dataFolder);
   return ok({
     folder,
     lastBackupOn: newestBackupDate(folder, today.value),
@@ -71,11 +77,6 @@ export function runBackupNowHandler(context: BackupContext): Result<BackupStatus
   return getBackupStatusHandler(context);
 }
 
-function isInside(folder: string, container: string): boolean {
-  const path = relative(container, folder);
-  return path === '' || (path.split(sep)[0] !== '..' && !isAbsolute(path));
-}
-
 function canWriteInside(folder: string): boolean {
   const probe = join(folder, `.coachdesk-prueba-${process.pid}-${Date.now()}`);
   try {
@@ -85,14 +86,6 @@ function canWriteInside(folder: string): boolean {
   } catch {
     rmSync(probe, { force: true });
     return false;
-  }
-}
-
-function realPathOf(path: string): string | null {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return null;
   }
 }
 
@@ -114,7 +107,7 @@ export async function chooseBackupFolderHandler(
   if (folder !== null && isNetworkPath(folder)) return fail('folder-is-network', FOLDER_IS_NETWORK);
   if (folder === null || !isDirectory(folder))
     return fail('folder-not-writable', FOLDER_NOT_WRITABLE);
-  if (isInside(folder, realPathOf(context.dataFolder) ?? context.dataFolder)) {
+  if (isInsideDataFolder(folder, context.dataFolder)) {
     return fail('folder-is-data-folder', FOLDER_IS_DATA_FOLDER);
   }
   if (!canWriteInside(folder)) return fail('folder-not-writable', FOLDER_NOT_WRITABLE);

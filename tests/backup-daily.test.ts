@@ -66,7 +66,7 @@ function openData(): AppDatabase {
 }
 
 const backUp = (db: AppDatabase, today = TODAY, isDevelopment = false) =>
-  runDailyBackup(db, { settingsPath: settingsPath(), today, isDevelopment });
+  runDailyBackup(db, { settingsPath: settingsPath(), dataFolder, today, isDevelopment });
 
 function writeOldBackups(count: number): string[] {
   const names = Array.from({ length: count }, (_unused, index) => dayName(index + 1));
@@ -300,6 +300,7 @@ describe('copia diaria: carpeta, disco o archivo con problemas', () => {
 describe('respaldo antes de generar los cobros', () => {
   const options = (today: () => string, usesFictitiousData = false) => ({
     settingsPath: settingsPath(),
+    dataFolder,
     isDevelopment: false,
     usesFictitiousData,
     today,

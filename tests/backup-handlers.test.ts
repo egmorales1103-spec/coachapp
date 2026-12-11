@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { backUpThenGenerateCharges } from '../src/main/backup/daily';
 import {
   type BackupContext,
   chooseBackupFolderHandler,
@@ -98,7 +99,7 @@ describe('backup:chooseFolder: caso normal', () => {
   it('guarda la carpeta, hace la copia de hoy y devuelve el estado nuevo', async () => {
     const status = statusOf(await chooseBackupFolderHandler(context));
 
-    expect(readBackupFolder(settingsPath())).toBe(status.folder);
+    expect(readBackupFolder(settingsPath(), dataFolder)).toBe(status.folder);
     expect(status.folder).toMatch(/respaldo$/);
     expect(status).toMatchObject({
       lastBackupOn: TODAY,
@@ -162,7 +163,7 @@ describe('backup:chooseFolder: dato inválido', () => {
 
     expect(errorOf(await chooseBackupFolderHandler(context)).code).toBe('folder-is-data-folder');
     expect(files(dataFolder)).toEqual(before);
-    expect(readBackupFolder(settingsPath())).toBeNull();
+    expect(readBackupFolder(settingsPath(), dataFolder)).toBeNull();
   });
 
   it.each(['\\\\servidor\\respaldos\\coach', '//servidor/respaldos/coach'])(
@@ -171,7 +172,7 @@ describe('backup:chooseFolder: dato inválido', () => {
       picked = network;
 
       expect(errorOf(await chooseBackupFolderHandler(context)).code).toBe('folder-is-network');
-      expect(readBackupFolder(settingsPath())).toBeNull();
+      expect(readBackupFolder(settingsPath(), dataFolder)).toBeNull();
     },
   );
 
@@ -179,7 +180,7 @@ describe('backup:chooseFolder: dato inválido', () => {
     overrides.resolve = () => '\\\\servidor\\respaldos\\coach';
 
     expect(errorOf(await chooseBackupFolderHandler(context)).code).toBe('folder-is-network');
-    expect(readBackupFolder(settingsPath())).toBeNull();
+    expect(readBackupFolder(settingsPath(), dataFolder)).toBeNull();
   });
 
   it.each([
@@ -195,7 +196,7 @@ describe('backup:chooseFolder: dato inválido', () => {
     picked = pick();
 
     expect(errorOf(await chooseBackupFolderHandler(context)).code).toBe('folder-not-writable');
-    expect(readBackupFolder(settingsPath())).toBeNull();
+    expect(readBackupFolder(settingsPath(), dataFolder)).toBeNull();
   });
 });
 
@@ -205,7 +206,7 @@ describe('backup:chooseFolder: servicio externo caído', () => {
 
     expect(errorOf(await chooseBackupFolderHandler(context)).code).toBe('folder-not-writable');
     expect(files(backupFolder)).toEqual([]);
-    expect(readBackupFolder(settingsPath())).toBeNull();
+    expect(readBackupFolder(settingsPath(), dataFolder)).toBeNull();
   });
 
   it('con una carpeta que sí deja escribir no queda el archivo de prueba', async () => {
@@ -309,6 +310,42 @@ describe('backup:runNow', () => {
     closeDialog(backupFolder);
 
     expect(statusOf(await choosing).lastAttempt?.outcome).toBe('created');
+    expect(files(backupFolder)).toEqual([TODAY_COPY]);
+  });
+});
+
+describe('respaldo.json escrito a mano con la carpeta de datos', () => {
+  const writeByHand = (folder: string) => {
+    const content = JSON.stringify({ version: 1, folder });
+    writeFileSync(settingsPath(), content);
+    return content;
+  };
+
+  it.each([
+    ['la carpeta de datos', (data: string) => data],
+    ['la de datos en mayúsculas', (data: string) => data.toUpperCase()],
+    ['una subcarpeta', (data: string) => join(data, 'sub')],
+    ['una subcarpeta «..foo»', (data: string) => join(data, '..foo')],
+    ['una subcarpeta que todavía no existe', (data: string) => join(data, 'futura')],
+  ])('con %s cuenta como sin carpeta en el estado, el reintento y el arranque', (_name, pick) => {
+    mkdirSync(join(dataFolder, 'sub'));
+    mkdirSync(join(dataFolder, '..foo'));
+    const content = writeByHand(pick(dataFolder));
+
+    expect(statusOf(getBackupStatusHandler(context)).folder).toBeNull();
+    expect(statusOf(runBackupNowHandler(context)).lastAttempt?.outcome).toBe('no-folder');
+    backUpThenGenerateCharges(context.db, { ...context, today: () => TODAY });
+
+    expect(files(dataFolder).filter((name) => name.startsWith('coachapp'))).toEqual([]);
+    expect(files(join(dataFolder, 'sub'))).toEqual([]);
+    expect(files(join(dataFolder, '..foo'))).toEqual([]);
+    expect(readFileSync(settingsPath(), 'utf8')).toBe(content);
+  });
+
+  it('una carpeta hermana válida sigue funcionando', () => {
+    writeByHand(backupFolder);
+
+    expect(statusOf(runBackupNowHandler(context)).lastAttempt?.outcome).toBe('created');
     expect(files(backupFolder)).toEqual([TODAY_COPY]);
   });
 });

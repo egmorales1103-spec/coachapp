@@ -32,6 +32,7 @@ const FOLDER_MISSING: DailyBackupResult = {
 
 export interface DailyBackupOptions {
   settingsPath: string;
+  dataFolder: string;
   today: string;
   isDevelopment: boolean;
 }
@@ -59,9 +60,9 @@ function pruneDailyBackups(folder: string, newName: string, isDevelopment: boole
 
 export function runDailyBackup(
   db: AppDatabase,
-  { settingsPath, today, isDevelopment }: DailyBackupOptions,
+  { settingsPath, dataFolder, today, isDevelopment }: DailyBackupOptions,
 ): DailyBackupResult {
-  const folder = readBackupFolder(settingsPath);
+  const folder = readBackupFolder(settingsPath, dataFolder);
   if (folder === null) return NO_FOLDER;
   if (!isExistingFolder(folder)) return FOLDER_MISSING;
 
@@ -82,6 +83,7 @@ export function runDailyBackup(
 
 export interface StartupBackupOptions {
   settingsPath: string;
+  dataFolder: string;
   isDevelopment: boolean;
   usesFictitiousData: boolean;
   today?: () => string;
@@ -93,11 +95,17 @@ export const latestDailyBackupResult = (): DailyBackupResult | null => latestRes
 
 export function runDailyBackupAndKeepResult(
   db: AppDatabase,
-  { settingsPath, isDevelopment, usesFictitiousData, today = localToday }: StartupBackupOptions,
+  {
+    settingsPath,
+    dataFolder,
+    isDevelopment,
+    usesFictitiousData,
+    today = localToday,
+  }: StartupBackupOptions,
 ): DailyBackupResult {
   latestResult = usesFictitiousData
     ? { outcome: 'disabled-fictitious' }
-    : runDailyBackup(db, { settingsPath, today: today(), isDevelopment });
+    : runDailyBackup(db, { settingsPath, dataFolder, today: today(), isDevelopment });
   return latestResult;
 }
 

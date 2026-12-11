@@ -10,6 +10,7 @@ import {
 
 let folder: string;
 const settingsPath = () => join(folder, BACKUP_SETTINGS_FILE);
+const dataFolder = () => join(folder, 'datos');
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'coachdesk-ajuste-'));
@@ -25,18 +26,18 @@ describe('ajuste de la carpeta de respaldo', () => {
 
     expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({ version: 1, folder });
     expect(readdirSync(folder)).toEqual([BACKUP_SETTINGS_FILE]);
-    expect(readBackupFolder(settingsPath())).toBe(folder);
+    expect(readBackupFolder(settingsPath(), dataFolder())).toBe(folder);
   });
 
   it('elegir otra carpeta reemplaza la anterior', () => {
     saveBackupFolder(settingsPath(), join(folder, 'una'));
     saveBackupFolder(settingsPath(), join(folder, 'otra'));
 
-    expect(readBackupFolder(settingsPath())).toBe(join(folder, 'otra'));
+    expect(readBackupFolder(settingsPath(), dataFolder())).toBe(join(folder, 'otra'));
   });
 
   it('sin archivo no hay carpeta', () => {
-    expect(readBackupFolder(settingsPath())).toBeNull();
+    expect(readBackupFolder(settingsPath(), dataFolder())).toBeNull();
   });
 
   it.each([
@@ -54,14 +55,14 @@ describe('ajuste de la carpeta de respaldo', () => {
   ])('un ajuste dañado (%s) cuenta como sin carpeta y no se sobrescribe', (_name, content) => {
     writeFileSync(settingsPath(), content);
 
-    expect(readBackupFolder(settingsPath())).toBeNull();
+    expect(readBackupFolder(settingsPath(), dataFolder())).toBeNull();
     expect(readFileSync(settingsPath(), 'utf8')).toBe(content);
   });
 
   it('un ajuste que no se puede leer cuenta como sin carpeta', () => {
     mkdirSync(settingsPath());
 
-    expect(readBackupFolder(settingsPath())).toBeNull();
+    expect(readBackupFolder(settingsPath(), dataFolder())).toBeNull();
   });
 
   it.each(['\\\\servidor\\respaldos', '//servidor/respaldos'])(
@@ -70,7 +71,7 @@ describe('ajuste de la carpeta de respaldo', () => {
       const content = JSON.stringify({ version: 1, folder: network });
       writeFileSync(settingsPath(), content);
 
-      expect(readBackupFolder(settingsPath())).toBeNull();
+      expect(readBackupFolder(settingsPath(), dataFolder())).toBeNull();
       expect(readFileSync(settingsPath(), 'utf8')).toBe(content);
       expect(() => saveBackupFolder(settingsPath(), network)).toThrow(TypeError);
     },
