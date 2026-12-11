@@ -242,6 +242,17 @@ describe('dashboard:get, leads nuevos y seguimientos', () => {
     });
   });
 
+  it('con el reloj atrasado, lo fechado después del mes de hoy no cuenta', () => {
+    insertContact('lead', '2027-02-01');
+    insertCharge(insertMembership(), { amountCents: 9, paidOn: '2027-02-01' });
+    expect(dashboardOf(db, '2027-01-31')).toMatchObject({
+      month: '2027-01',
+      income: amount(0, 0),
+      newLeads: { count: 0 },
+      contactCount: 2,
+    });
+  });
+
   it.each<[string, ContactStage, string | null, string | null, number]>([
     ['de un perdido', 'perdido', '2026-12-01', null, 0],
     ['de un cliente', 'cliente', '2026-12-06', null, 1],
@@ -300,7 +311,7 @@ describe('dashboard:get con la base en problemas', () => {
     return db;
   };
 
-  it('archivo bloqueado por otro programa: falla enseguida y sin datos', async () => {
+  it('si el archivo no se puede leer: dashboard-load-failed sin datos', async () => {
     openFileDatabase().pragma('journal_mode = DELETE');
     holder = startLockHolder(filePath(), 'EXCLUSIVE', 20_000);
     await holder.locked;
@@ -312,7 +323,7 @@ describe('dashboard:get con la base en problemas', () => {
     expect(dashboardOf().contactCount).toBe(1);
   });
 
-  it('otro programa escribiendo con WAL: se lee lo último guardado, completo', async () => {
+  it('con otro programa escribiendo, muestra lo último guardado, completo', async () => {
     openFileDatabase();
     holder = startLockHolder(filePath(), 'IMMEDIATE', 20_000);
     await holder.locked;
