@@ -184,7 +184,7 @@ Entra:
 - `dailyBackupName(date)` y `preRestoreCopyName(date, sequence)`.
 - `parseCopyName(name)`: devuelve tipo, fecha y número de repetición, o «no es una copia». Solo acepta el nombre exacto, en minúsculas y con una fecha que exista; todo lo demás (otros archivos del coach, `.parcial`, mayúsculas, fechas imposibles) es «no es una copia».
 - `needsDailyBackup(names, today)`: sí, si entre los nombres no hay una copia diaria con la fecha de hoy.
-- `copiesToRemove(names, kind, { keep, keepName, isDevelopment })`: los nombres que sobran de ese tipo, ordenados de la más vieja a la más nueva por fecha y repetición (nunca por fecha del archivo). Se conservan las últimas `keep` (10 diarias; 3 de cada tipo en la carpeta de datos, D30) y **nunca** `keepName`, la copia recién hecha, aunque su fecha sea anterior a otras (reloj atrasado). En desarrollo devuelve siempre una lista vacía (D30).
+- `copiesToRemove(names, kind, { keep, keepName, isDevelopment })`: los nombres que sobran de ese tipo, ordenados de la más vieja a la más nueva por fecha, versión de origen (solo las previas a migrar) y repetición, todo sacado del nombre (nunca por fecha del archivo). Se conservan las últimas `keep` (10 diarias; 3 de cada tipo en la carpeta de datos, D30) y **nunca** `keepName`, la copia recién hecha, aunque su fecha sea anterior a otras (reloj atrasado). En desarrollo devuelve siempre una lista vacía (D30). **Reloj atrasado** (aprobado el 11 dic 2026): si alguna copia del mismo tipo tiene fecha posterior a la de `keepName`, o `keepName` no es un nombre de copia de ese tipo, no se quita ninguna.
 - Constantes `DAILY_BACKUPS_KEPT = 10` y `FOLDER_COPIES_KEPT = 3`.
 
 No entra:
@@ -214,7 +214,7 @@ Servicio externo caído
 - No aplica: son funciones puras. Los casos de disco van en T-38.
 
 Además
-- Reloj atrasado: la copia recién hecha con fecha 2026-11-01, entre 10 copias de diciembre, no se quita.
+- Reloj atrasado: con la copia recién hecha fechada 2026-11-01 entre 10 copias de diciembre, no se quita ninguna. Una copia de otro tipo con fecha futura no frena la poda.
 - En desarrollo: ninguna para quitar, con cualquier cantidad.
 
 ### Verificación
@@ -260,6 +260,8 @@ Entra, **PR 1: copia diaria** (sin canales ni pantalla):
 - Arranque: después de abrir la base y **antes** de generar los cobros del día (la copia guarda lo que el coach dejó). También cuando el vigilante detecta un día nuevo, antes de generar (decisión 12), sin cambiar `day-watcher.ts`: se agrega en la función `generate` que le pasa `index.ts`.
 - Una falla del respaldo **nunca** impide abrir la app.
 - Con el conjunto ficticio no se respalda: el resultado es `disabled-fictitious` (decisión 14).
+- Número de repetición (aprobado el 11 dic 2026): quien nombra una copia usa el número más alto que exista para ese día (y esa versión) más 1, no el primer nombre libre, para que un número mayor siempre sea una copia más nueva. Vale para la previa a migrar aquí y para la previa a restaurar en T-40.
+- Antes de renombrar el `.parcial` se comprueba que el destino no exista (en Windows, un archivo igual salvo mayúsculas se pisaría); `keepName` va sin ruta y a las reglas solo se les pasan archivos, no carpetas.
 - Copias previas a migrar: después de crear una nueva en `openDatabase`, se quitan las que sobran con `copiesToRemove` (3, `keepName` = la nueva). Si falla el borrado, la apertura sigue.
 - El último resultado se guarda en memoria para el canal del PR 2.
 
