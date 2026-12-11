@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { APP_NAME } from '../../shared/app-config';
 import styles from './App.module.css';
 import type { IconName } from './assets/icons/lucide-icons';
+import { BackupNotice } from './backup/BackupNotice';
+import { BackupScreen } from './backup/BackupScreen';
+import { useBackupStatus } from './backup/useBackupStatus';
 import { GenerationNotice } from './charge-generation/GenerationNotice';
 import { ChargesScreen } from './charges/ChargesScreen';
 import { Icon } from './components/Icon';
@@ -12,7 +15,7 @@ import { FollowUpsScreen } from './follow-ups/FollowUpsScreen';
 import { PipelineScreen } from './pipeline/PipelineScreen';
 import { PlansScreen } from './plans/PlansScreen';
 
-type Section = 'dashboard' | 'contacts' | 'pipeline' | 'followUps' | 'plans' | 'charges';
+type Section = 'dashboard' | 'contacts' | 'pipeline' | 'followUps' | 'plans' | 'charges' | 'backup';
 
 const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
   { id: 'dashboard', label: 'Inicio', icon: 'layout-dashboard' },
@@ -21,12 +24,14 @@ const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
   { id: 'followUps', label: 'Seguimientos', icon: 'calendar-check' },
   { id: 'plans', label: 'Planes', icon: 'tag' },
   { id: 'charges', label: 'Cobros', icon: 'wallet' },
+  { id: 'backup', label: 'Respaldo', icon: 'hard-drive' },
 ];
 
 export function App() {
   const [isDevelopment, setIsDevelopment] = useState(false);
   const [section, setSection] = useState<Section>('dashboard');
   const [navigationCount, setNavigationCount] = useState(0);
+  const backup = useBackupStatus();
 
   useEffect(() => {
     window.api
@@ -63,6 +68,7 @@ export function App() {
         </nav>
       </aside>
       <main className={styles.main}>
+        <BackupNotice controller={backup} />
         <GenerationNotice />
         {section === 'dashboard' && (
           <DashboardScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
@@ -88,6 +94,7 @@ export function App() {
         {section === 'charges' && (
           <ChargesScreen key={navigationCount} onGoToPlans={() => goTo('plans')} />
         )}
+        {section === 'backup' && <BackupScreen key={navigationCount} controller={backup} />}
       </main>
     </div>
   );

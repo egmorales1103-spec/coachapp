@@ -1,0 +1,14 @@
+.backupNotice {
+  margin-bottom: var(--esp-5);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.actionMessage {
+  margin: var(--esp-2) 0 0;
+  color: var(--color-texto-2);
+}
