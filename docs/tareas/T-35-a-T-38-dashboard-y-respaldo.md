@@ -262,12 +262,12 @@ Entra, **PR 1: copia diaria** (sin canales ni pantalla):
 - Con el conjunto ficticio no se respalda: el resultado es `disabled-fictitious` (decisión 14).
 - Número de repetición (aprobado el 11 dic 2026): quien nombra una copia usa el número más alto que exista para ese día (y esa versión) más 1, no el primer nombre libre, para que un número mayor siempre sea una copia más nueva. Vale para la previa a migrar aquí y para la previa a restaurar en T-40.
 - Antes de renombrar el `.parcial` se comprueba que el destino no exista (en Windows, un archivo igual salvo mayúsculas se pisaría); `keepName` va sin ruta y a las reglas solo se les pasan archivos, no carpetas.
-- Copias previas a migrar: después de crear una nueva en `openDatabase`, se quitan las que sobran con `copiesToRemove` (3, `keepName` = la nueva). Si falla el borrado, la apertura sigue.
+- Copias previas a migrar (regla cambiada el 11 dic 2026 por un hallazgo del verificador: cuatro arranques con una migración que fallaba borraban la copia que permitía volver al instalador anterior): se quitan las que sobran **solo después de que `runMigrations` terminó bien**; si la migración falla, no se quita ninguna (las copias se acumulan mientras siga fallando). Se conserva la copia más reciente de cada una de las últimas 3 versiones de origen distintas, más `keepName` (la nueva). Esto reemplaza «las últimas 3» de D30 para esta clase. Si falla el borrado, la apertura sigue.
 - El último resultado se guarda en memoria para el canal del PR 2.
 
 Entra, **PR 2: canales**:
-- **`backup:getStatus`** → `getBackupStatus`: `folder` (o `null`), `lastBackupOn` (fecha de la copia diaria más nueva de la carpeta, o `null`), `lastAttempt` (el resultado del punto anterior) y `today`.
-- **`backup:chooseFolder`** → `chooseBackupFolder`: abre el diálogo de Windows **desde el proceso principal**; la interfaz nunca manda una ruta (decisión 15). Valida que la carpeta exista, que se pueda escribir (crea y borra un archivo de prueba) y que no sea la carpeta de datos ni esté dentro de ella; rechaza rutas de red `\\servidor\...` (decisión 16). Guarda el ajuste y corre `runDailyBackup` enseguida. Devuelve el estado nuevo.
+- **`backup:getStatus`** → `getBackupStatus`: `folder` (o `null`), `lastBackupOn` (fecha de la copia diaria más nueva de la carpeta con fecha de hoy o anterior, o `null`; una copia con fecha futura, por un reloj adelantado, no cuenta, para que no esconda que los respaldos recientes fallan: aprobado el 11 dic 2026), `lastAttempt` (el resultado del punto anterior) y `today`.
+- **`backup:chooseFolder`** → `chooseBackupFolder`: abre el diálogo de Windows **desde el proceso principal**; la interfaz nunca manda una ruta (decisión 15). Valida que la carpeta exista, que se pueda escribir (crea y borra un archivo de prueba) y que no sea la carpeta de datos ni esté dentro de ella; rechaza rutas de red `\\servidor\...` (decisión 16); al leer `respaldo.json`, una ruta de red escrita a mano se ignora como si no hubiera carpeta (aprobado el 11 dic 2026). Guarda el ajuste y corre `runDailyBackup` enseguida. Devuelve el estado nuevo.
 - **`backup:runNow`** → `runBackupNow`: corre `runDailyBackup` otra vez (para el botón «Reintentar» de T-39) y devuelve el estado.
 - Errores: `folder-not-chosen` (canceló el diálogo; no cambia nada), `folder-not-writable`, `folder-is-data-folder`, `folder-is-network`, `settings-save-failed` y los resultados de `runDailyBackup`. Mensajes en español; **la ruta no va en logs** (puede traer el usuario de Windows).
 
@@ -290,7 +290,7 @@ Caso normal
 - Con 10 copias de días anteriores: queda la nueva y se quita la más vieja; quedan 10.
 - Cambio de día con la app abierta: se hace la copia del día nuevo antes de generar sus cobros.
 - Elegir carpeta: se guarda `respaldo.json`, se hace la copia de hoy y `getBackupStatus` la informa.
-- Nueva copia previa a migrar con 3 anteriores: quedan 3, la nueva incluida.
+- Nueva copia previa a migrar con copias de 3 versiones anteriores: se conservan las últimas 3 versiones y se quita la más vieja. Base en v1 y migraciones `[1, 2, 3 que falla]`, con 4 arranques seguidos: la copia `desde-v1` sigue después de cada uno; y si luego una migración funciona, también sigue.
 
 Dato inválido o faltante
 - Sin carpeta elegida: `no-folder`, la app abre y genera cobros igual.
