@@ -40,6 +40,14 @@ export const lucideIcons = {
       <path d="M19 3v18" />
     </>
   ),
+  'layout-dashboard': (
+    <>
+      <rect width="7" height="9" x="3" y="3" rx="1" />
+      <rect width="7" height="5" x="14" y="3" rx="1" />
+      <rect width="7" height="9" x="14" y="12" rx="1" />
+      <rect width="7" height="5" x="3" y="16" rx="1" />
+    </>
+  ),
   'loader-circle': <path d="M21 12a9 9 0 1 1-6.219-8.56" />,
   plus: (
     <>
