@@ -51,7 +51,7 @@ function required<T>(piece: string, result: Result<T>): T {
   throw loadFailure(piece, result.errors.map((error) => error.code).join(', '));
 }
 
-type ChargeHistory = 'paid' | 'payment-voided' | 'voided';
+type ChargeHistory = 'paid' | 'paid-on-opening-day' | 'payment-voided' | 'voided';
 
 interface FictitiousMembership {
   planName: string;
@@ -64,6 +64,7 @@ interface FictitiousContact {
   name: string;
   phone?: string;
   stages: ContactStage[];
+  createdOnOpeningDay?: boolean;
   followUp?: { daysFromToday: number; note: string };
   membership?: FictitiousMembership;
 }
@@ -100,7 +101,11 @@ const CONTACTS: readonly FictitiousContact[] = [
     name: 'Gabriela Ficticia Núñez',
     phone: '1000 0007',
     stages: [],
-    membership: { planName: 'Mensual', startOn: DAY_31_MEMBERSHIP_START as IsoDate },
+    membership: {
+      planName: 'Mensual',
+      startOn: DAY_31_MEMBERSHIP_START as IsoDate,
+      chargeHistory: ['paid-on-opening-day'],
+    },
   },
   {
     name: 'Hugo Ficticio Araya',
@@ -139,6 +144,7 @@ const CONTACTS: readonly FictitiousContact[] = [
       chargeHistory: ['payment-voided'],
     },
   },
+  { name: 'Mario Ficticio León', phone: '1000 0012', stages: [], createdOnOpeningDay: true },
 ];
 
 function monthsBefore(date: IsoDate, months: number): IsoDate {
@@ -183,9 +189,11 @@ function recordChargeHistory(
   charge: Charge,
   history: ChargeHistory,
   piece: PieceName,
-  loadDate: IsoDate,
+  { todayDate, loadDate }: LoadDates,
 ): void {
-  const today = () => loadDate;
+  const paidOnOpeningDay = history === 'paid-on-opening-day';
+  const recordedOn = paidOnOpeningDay ? todayDate : loadDate;
+  const today = () => recordedOn;
   const chargeId = charge.id;
   if (history === 'voided') {
     const reason = 'Motivo ficticio: mes de cortesía';
@@ -194,7 +202,7 @@ function recordChargeHistory(
   }
   required(
     piece('registrar un pago'),
-    payChargeHandler(db, { chargeId, paidOn: charge.due_on }, today),
+    payChargeHandler(db, { chargeId, paidOn: paidOnOpeningDay ? todayDate : charge.due_on }, today),
   );
   if (history === 'payment-voided') {
     const reason = 'Motivo ficticio: pago anotado por error';
@@ -233,8 +241,9 @@ function createMembership(
   membership: FictitiousMembership,
   planIds: Map<string, number>,
   piece: PieceName,
-  loadDate: IsoDate,
+  dates: LoadDates,
 ): void {
+  const { loadDate } = dates;
   const today = () => loadDate;
   const { startOn, chargeHistory = [], closing } = membership;
   const conversion = {
@@ -253,7 +262,7 @@ function createMembership(
   );
   for (const [index, charge] of created.charges.entries()) {
     const history = chargeHistory[index];
-    if (history) recordChargeHistory(db, charge, history, piece, loadDate);
+    if (history) recordChargeHistory(db, charge, history, piece, dates);
   }
   if (closing) closeFictitiousMembership(db, created.membership.id, closing, piece, loadDate);
 }
@@ -262,13 +271,15 @@ function createContact(
   db: AppDatabase,
   contact: FictitiousContact,
   planIds: Map<string, number>,
-  { todayDate, loadDate }: LoadDates,
+  dates: LoadDates,
 ): void {
+  const { todayDate, loadDate } = dates;
   const today = () => loadDate;
+  const createdOn = contact.createdOnOpeningDay ? todayDate : loadDate;
   const piece = (action: string) => `${action} de ${contact.name}`;
   const { id } = required(
     piece('crear el contacto'),
-    createContactHandler(db, { name: contact.name, phone: contact.phone ?? null }, today),
+    createContactHandler(db, { name: contact.name, phone: contact.phone ?? null }, () => createdOn),
   );
   for (const stage of contact.stages) {
     required(piece(`pasar a ${stage}`), changeContactStageHandler(db, { id, stage }, today));
@@ -281,7 +292,7 @@ function createContact(
     );
   }
   if (contact.membership) {
-    createMembership(db, id, contact.membership, planIds, piece, loadDate);
+    createMembership(db, id, contact.membership, planIds, piece, dates);
   }
 }
 
