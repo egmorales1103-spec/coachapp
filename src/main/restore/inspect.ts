@@ -16,6 +16,8 @@ export type CopyInspection =
 
 const UNREADABLE_SQLITE_CODE = /^SQLITE_(BUSY|LOCKED|CANTOPEN|PERM|READONLY|IOERR|AUTH)/;
 
+export const MAX_INSPECTABLE_COPY_BYTES = 200 * 1024 * 1024;
+
 export const CURRENT_SCHEMA_VERSION = MIGRATIONS.length;
 
 function classifyFailure(error: unknown): CopyProblem {
@@ -51,10 +53,13 @@ function hasRequiredTables(db: Database.Database): boolean {
 export function inspectCopy(
   copyPath: string,
   appSchemaVersion: number = CURRENT_SCHEMA_VERSION,
+  maxBytes: number = MAX_INSPECTABLE_COPY_BYTES,
 ): CopyInspection {
   let copy: Database.Database | undefined;
   try {
-    if (!lstatSync(copyPath).isFile()) return { ok: false, problem: 'invalid' };
+    const stats = lstatSync(copyPath);
+    if (!stats.isFile()) return { ok: false, problem: 'invalid' };
+    if (stats.size > maxBytes) return { ok: false, problem: 'unreadable' };
     copy = new Database(asRollbackJournalImage(readFileSync(copyPath)));
     const schemaVersion = copy.pragma('user_version', { simple: true }) as number;
     if (schemaVersion > appSchemaVersion) return { ok: false, problem: 'newer-version' };
@@ -84,6 +89,7 @@ export interface ListCandidatesOptions {
   dataFolder: string;
   backupFolder: string | null;
   appSchemaVersion?: number;
+  maxInspectableBytes?: number;
 }
 
 function namesIn(folder: string): string[] {
@@ -102,9 +108,10 @@ function describeCandidate(
   kind: Exclude<RestoreCopyKind, 'external'>,
   date: string,
   appSchemaVersion: number | undefined,
+  maxInspectableBytes: number | undefined,
 ): RestoreCandidate {
   const path = join(folder, name);
-  const inspection = inspectCopy(path, appSchemaVersion);
+  const inspection = inspectCopy(path, appSchemaVersion, maxInspectableBytes);
   const base = { id: `${source}:${name}`, kind, date, path, name };
   if (inspection.ok) {
     const { schemaVersion, contactCount, chargeCount } = inspection;
@@ -123,6 +130,7 @@ export function listRestoreCandidates({
   dataFolder,
   backupFolder,
   appSchemaVersion,
+  maxInspectableBytes,
 }: ListCandidatesOptions): RestoreCandidate[] {
   const sources = [
     ...(backupFolder === null ? [] : [{ folder: backupFolder, source: 'backup' as const }]),
@@ -142,6 +150,7 @@ export function listRestoreCandidates({
             parsed.kind,
             parsed.date,
             appSchemaVersion,
+            maxInspectableBytes,
           ),
           sequence: parsed.sequence,
         },

@@ -45,6 +45,7 @@ export interface RestoreOptions {
   isDevelopment: boolean;
   usesFictitiousData: boolean;
   appSchemaVersion?: number;
+  maxInspectableBytes?: number;
   freeBytesIn?: (folder: string) => number;
 }
 
@@ -123,7 +124,8 @@ function runRestore(
   options: RestoreOptions,
   markClosed: () => void,
 ): RestoreResult {
-  const { copyPath, dataFilePath, today, isDevelopment, appSchemaVersion } = options;
+  const { copyPath, dataFilePath, today, isDevelopment, appSchemaVersion, maxInspectableBytes } =
+    options;
   const dataFolder = dirname(dataFilePath);
   const stagingPath = `${dataFilePath}.restaurando`;
   const date = parseIsoDate(today);
@@ -133,7 +135,7 @@ function runRestore(
   if (isSameFile(copyPath, dataFilePath) || isSameFile(copyPath, stagingPath)) {
     return failure('restore-copy-invalid');
   }
-  const inspection = inspectCopy(copyPath, appSchemaVersion);
+  const inspection = inspectCopy(copyPath, appSchemaVersion, maxInspectableBytes);
   if (!inspection.ok) return failure(PROBLEM_CODES[inspection.problem]);
 
   const freeBytesIn = options.freeBytesIn ?? freeBytesOf;
@@ -153,7 +155,7 @@ function runRestore(
   removeStagingFiles(stagingPath);
   try {
     copyFileSync(copyPath, stagingPath);
-    const staged = inspectCopy(stagingPath, appSchemaVersion);
+    const staged = inspectCopy(stagingPath, appSchemaVersion, maxInspectableBytes);
     if (!staged.ok) {
       removeStagingFiles(stagingPath);
       return failure(

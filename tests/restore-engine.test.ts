@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MIGRATIONS } from '../src/main/db/migrations';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { loadFictitiousData } from '../src/main/dev/fictitious-data';
-import { listRestoreCandidates } from '../src/main/restore/inspect';
+import { listRestoreCandidates, MAX_INSPECTABLE_COPY_BYTES } from '../src/main/restore/inspect';
 import { type RestoreOptions, restoreFromCopy } from '../src/main/restore/restore';
 
 const failures = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ const failures = vi.hoisted(() => ({
   copyFileInto: null as string | null,
   removeNames: new Set<string>(),
   unreadableName: null as string | null,
+  readPaths: [] as string[],
 }));
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -42,6 +44,7 @@ vi.mock('node:fs', async (importOriginal) => {
       real.copyFileSync(from, to);
     },
     readFileSync: (path: string, ...rest: unknown[]) => {
+      failures.readPaths.push(String(path));
       if (failures.unreadableName !== null && String(path).endsWith(failures.unreadableName)) {
         throw busy();
       }
@@ -142,6 +145,7 @@ beforeEach(() => {
   failures.copyFileInto = null;
   failures.removeNames.clear();
   failures.unreadableName = null;
+  failures.readPaths = [];
 });
 
 afterEach(() => {
@@ -554,5 +558,50 @@ describe('restaurar: copia cruda en modo WAL y conexión', () => {
 
     expectError(restoreFromCopy(memory, optionsFor(copyPath)), 'restore-failed');
     expect(memory.open).toBe(true);
+  });
+});
+
+describe('restaurar: tope de tamaño de la copia', () => {
+  function copyWithSize() {
+    const { db, copyPath, copyTables } = seededDatabaseWithBackup();
+    return { db, copyPath, copyTables, size: statSync(copyPath).size };
+  }
+
+  it('acepta una copia justo en el tope y la lista sin problema', () => {
+    const { db, copyPath, copyTables, size } = copyWithSize();
+
+    expect(
+      listRestoreCandidates({ dataFolder, backupFolder, maxInspectableBytes: size })[0]?.problem,
+    ).toBeNull();
+    expect(restoreFromCopy(db, optionsFor(copyPath, { maxInspectableBytes: size }))).toMatchObject({
+      ok: true,
+    });
+    expect(tablesOf(dataFile)).toEqual(copyTables);
+  });
+
+  it('una copia un byte sobre el tope sale unreadable en el listado', () => {
+    const { size } = copyWithSize();
+
+    expect(
+      listRestoreCandidates({ dataFolder, backupFolder, maxInspectableBytes: size - 1 })[0],
+    ).toMatchObject({ problem: 'unreadable', schemaVersion: null, contactCount: null });
+  });
+
+  it('una copia sobre el tope no se restaura: datos intactos, sin copia previa ni lectura a memoria', () => {
+    const { db, copyPath, size } = copyWithSize();
+    const before = readFileSync(dataFile);
+    const namesBefore = filesIn(dataFolder);
+
+    const result = restoreFromCopy(db, optionsFor(copyPath, { maxInspectableBytes: size - 1 }));
+
+    expectError(result, 'restore-copy-unreadable');
+    expect(failures.readPaths).not.toContain(copyPath);
+    expect(db.open).toBe(true);
+    expect(filesIn(dataFolder)).toEqual(namesBefore);
+    expect(readFileSync(dataFile).equals(before)).toBe(true);
+  });
+
+  it('el tope por defecto es de 200 MB', () => {
+    expect(MAX_INSPECTABLE_COPY_BYTES).toBe(200 * 1024 * 1024);
   });
 });
