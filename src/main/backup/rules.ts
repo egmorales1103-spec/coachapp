@@ -109,3 +109,13 @@ function assertPositiveInteger(value: number, label: string): void {
     throw new RangeError(`${label} debe ser un entero mayor que cero.`);
   }
 }
+
+export function nextPreRestoreSequence(names: readonly string[], date: IsoDate): number {
+  const highest = names.reduce((current, name) => {
+    const copy = parseCopyName(name.replace(/\.parcial$/, ''));
+    return copy?.kind === 'pre-restore' && copy.date === date
+      ? Math.max(current, copy.sequence)
+      : current;
+  }, 0);
+  return highest + 1;
+}
