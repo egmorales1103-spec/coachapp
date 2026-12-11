@@ -3,11 +3,10 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from 'electron';
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
 import { IPC, IPC_EVENTS, type SystemStatus } from '../shared/ipc';
+import { backUpThenGenerateCharges } from './backup/daily';
+import { BACKUP_SETTINGS_FILE } from './backup/settings';
 import { createDayWatcher, type DayWatcher } from './charge-generation/day-watcher';
-import {
-  type ChargeGenerationReport,
-  generateChargesAndKeepReport,
-} from './charge-generation/generate';
+import type { ChargeGenerationReport } from './charge-generation/generate';
 import { getGenerationReportHandler } from './charge-generation/summary';
 import {
   payChargeHandler,
@@ -25,6 +24,7 @@ import {
   updateContactHandler,
 } from './contacts/handlers';
 import { getDashboardHandler } from './dashboard/handler';
+import { MIGRATIONS } from './db/migrations';
 import { type AppDatabase, getSqliteVersion, openDatabase } from './db/open';
 import { describeStartupError } from './db/startup-error';
 import {
@@ -164,10 +164,11 @@ function startDayWatcher(
   db: AppDatabase,
   window: BrowserWindow,
   initialReport: ChargeGenerationReport,
+  generate: () => ChargeGenerationReport,
 ): DayWatcher {
   const dayWatcher = createDayWatcher({
     initialReport,
-    generate: () => generateChargesAndKeepReport(db),
+    generate,
     onReport: (report) => {
       if (window.isDestroyed()) return;
       window.webContents.send(
@@ -190,7 +191,7 @@ if (!app.requestSingleInstanceLock()) {
     try {
       db = usesFictitiousData
         ? openFictitiousDatabase(dataPath)
-        : openDatabase(join(dataPath, 'datos.db'));
+        : openDatabase(join(dataPath, 'datos.db'), MIGRATIONS, { isDevelopment });
     } catch (error) {
       // Sin base no se abre la ventana principal: se explica el problema y se cierra.
       const startupMessage =
@@ -199,9 +200,15 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(1);
       return;
     }
-    const initialReport = generateChargesAndKeepReport(db);
+    const backUpThenGenerate = () =>
+      backUpThenGenerateCharges(db, {
+        settingsPath: join(dataPath, BACKUP_SETTINGS_FILE),
+        isDevelopment,
+        usesFictitiousData,
+      });
+    const initialReport = backUpThenGenerate();
     registerHandlers(db);
-    const dayWatcher = startDayWatcher(db, createWindow(), initialReport);
+    const dayWatcher = startDayWatcher(db, createWindow(), initialReport, backUpThenGenerate);
     app.on('will-quit', () => {
       dayWatcher.stop();
       db.close();

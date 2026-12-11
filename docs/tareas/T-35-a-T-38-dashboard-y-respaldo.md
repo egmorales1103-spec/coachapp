@@ -184,7 +184,7 @@ Entra:
 - `dailyBackupName(date)` y `preRestoreCopyName(date, sequence)`.
 - `parseCopyName(name)`: devuelve tipo, fecha y número de repetición, o «no es una copia». Solo acepta el nombre exacto, en minúsculas y con una fecha que exista; todo lo demás (otros archivos del coach, `.parcial`, mayúsculas, fechas imposibles) es «no es una copia».
 - `needsDailyBackup(names, today)`: sí, si entre los nombres no hay una copia diaria con la fecha de hoy.
-- `copiesToRemove(names, kind, { keep, keepName, isDevelopment })`: los nombres que sobran de ese tipo, ordenados de la más vieja a la más nueva por fecha, versión de origen (solo las previas a migrar) y repetición, todo sacado del nombre (nunca por fecha del archivo). Se conservan las últimas `keep` (10 diarias; 3 de cada tipo en la carpeta de datos, D30) y **nunca** `keepName`, la copia recién hecha, aunque su fecha sea anterior a otras (reloj atrasado). En desarrollo devuelve siempre una lista vacía (D30). **Reloj atrasado** (aprobado el 11 dic 2026): si alguna copia del mismo tipo tiene fecha posterior a la de `keepName`, o `keepName` no es un nombre de copia de ese tipo, no se quita ninguna.
+- `copiesToRemove(names, kind, { keep, keepName, isDevelopment })`: los nombres que sobran de ese tipo, ordenados de la más vieja a la más nueva por fecha, versión de origen (solo las previas a migrar) y repetición, todo sacado del nombre (nunca por fecha del archivo). Se conservan las últimas `keep` (10 diarias; 3 previas a restaurar en la carpeta de datos, D30). Las previas a migrar son la excepción: se conserva la más reciente de cada una de las últimas `keep` versiones de origen (regla de T-38, 11 dic 2026) y **nunca** `keepName`, la copia recién hecha, aunque su fecha sea anterior a otras (reloj atrasado). En desarrollo devuelve siempre una lista vacía (D30). **Reloj atrasado** (aprobado el 11 dic 2026): si alguna copia del mismo tipo tiene fecha posterior a la de `keepName`, o `keepName` no es un nombre de copia de ese tipo, no se quita ninguna.
 - Constantes `DAILY_BACKUPS_KEPT = 10` y `FOLDER_COPIES_KEPT = 3`.
 
 No entra:
@@ -201,7 +201,7 @@ Caso normal
 - `dailyBackupName('2026-12-11')` = `coachapp-respaldo-2026-12-11.db`, y `parseCopyName` lo lee de vuelta.
 - El nombre previo a migrar que genera T-06 hoy, con y sin `-2`, se reconoce como copia previa a migrar.
 - 12 diarias: se quitan las 2 más viejas. 10 o menos: ninguna.
-- 5 previas a migrar: se quitan las 2 más viejas; las diarias de la misma lista no se tocan.
+- 5 previas a restaurar con `keep` 3: se quitan las 2 más viejas; las diarias de la misma lista no se tocan. (Las previas a migrar se podan por versión de origen, no por cantidad: ver T-38.)
 - Misma fecha con `-2` y `-3`: la de mayor repetición es la más nueva.
 - `needsDailyBackup`: no, si ya hay una de hoy; sí, si solo hay de otros días o solo un `.parcial` de hoy.
 
@@ -262,12 +262,12 @@ Entra, **PR 1: copia diaria** (sin canales ni pantalla):
 - Con el conjunto ficticio no se respalda: el resultado es `disabled-fictitious` (decisión 14).
 - Número de repetición (aprobado el 11 dic 2026): quien nombra una copia usa el número más alto que exista para ese día (y esa versión) más 1, no el primer nombre libre, para que un número mayor siempre sea una copia más nueva. Vale para la previa a migrar aquí y para la previa a restaurar en T-40.
 - Antes de renombrar el `.parcial` se comprueba que el destino no exista (en Windows, un archivo igual salvo mayúsculas se pisaría); `keepName` va sin ruta y a las reglas solo se les pasan archivos, no carpetas.
-- Copias previas a migrar: después de crear una nueva en `openDatabase`, se quitan las que sobran con `copiesToRemove` (3, `keepName` = la nueva). Si falla el borrado, la apertura sigue.
+- Copias previas a migrar (regla cambiada el 11 dic 2026 por un hallazgo del verificador: cuatro arranques con una migración que fallaba borraban la copia que permitía volver al instalador anterior): se quitan las que sobran **solo después de que `runMigrations` terminó bien**; si la migración falla, no se quita ninguna (las copias se acumulan mientras siga fallando). Se conserva la copia más reciente de cada una de las últimas 3 versiones de origen distintas, más `keepName` (la nueva). Esto reemplaza «las últimas 3» de D30 para esta clase. Si falla el borrado, la apertura sigue.
 - El último resultado se guarda en memoria para el canal del PR 2.
 
 Entra, **PR 2: canales**:
-- **`backup:getStatus`** → `getBackupStatus`: `folder` (o `null`), `lastBackupOn` (fecha de la copia diaria más nueva de la carpeta, o `null`), `lastAttempt` (el resultado del punto anterior) y `today`.
-- **`backup:chooseFolder`** → `chooseBackupFolder`: abre el diálogo de Windows **desde el proceso principal**; la interfaz nunca manda una ruta (decisión 15). Valida que la carpeta exista, que se pueda escribir (crea y borra un archivo de prueba) y que no sea la carpeta de datos ni esté dentro de ella; rechaza rutas de red `\\servidor\...` (decisión 16). Guarda el ajuste y corre `runDailyBackup` enseguida. Devuelve el estado nuevo.
+- **`backup:getStatus`** → `getBackupStatus`: `folder` (o `null`), `lastBackupOn` (fecha de la copia diaria más nueva de la carpeta con fecha de hoy o anterior, o `null`; una copia con fecha futura, por un reloj adelantado, no cuenta, para que no esconda que los respaldos recientes fallan: aprobado el 11 dic 2026), `lastAttempt` (el resultado del punto anterior) y `today`.
+- **`backup:chooseFolder`** → `chooseBackupFolder`: abre el diálogo de Windows **desde el proceso principal**; la interfaz nunca manda una ruta (decisión 15). Valida que la carpeta exista, que se pueda escribir (crea y borra un archivo de prueba) y que no sea la carpeta de datos ni esté dentro de ella; rechaza rutas de red `\\servidor\...` (decisión 16); al leer `respaldo.json`, una ruta de red escrita a mano se ignora como si no hubiera carpeta (aprobado el 11 dic 2026). Guarda el ajuste y corre `runDailyBackup` enseguida. Devuelve el estado nuevo.
 - **`backup:runNow`** → `runBackupNow`: corre `runDailyBackup` otra vez (para el botón «Reintentar» de T-39) y devuelve el estado.
 - Errores: `folder-not-chosen` (canceló el diálogo; no cambia nada), `folder-not-writable`, `folder-is-data-folder`, `folder-is-network`, `settings-save-failed` y los resultados de `runDailyBackup`. Mensajes en español; **la ruta no va en logs** (puede traer el usuario de Windows).
 
@@ -290,7 +290,7 @@ Caso normal
 - Con 10 copias de días anteriores: queda la nueva y se quita la más vieja; quedan 10.
 - Cambio de día con la app abierta: se hace la copia del día nuevo antes de generar sus cobros.
 - Elegir carpeta: se guarda `respaldo.json`, se hace la copia de hoy y `getBackupStatus` la informa.
-- Nueva copia previa a migrar con 3 anteriores: quedan 3, la nueva incluida.
+- Nueva copia previa a migrar con copias de 3 versiones anteriores: se conservan las últimas 3 versiones y se quita la más vieja. Base en v1 y migraciones `[1, 2, 3 que falla]`, con 4 arranques seguidos: la copia `desde-v1` sigue después de cada uno; y si luego una migración funciona, también sigue.
 
 Dato inválido o faltante
 - Sin carpeta elegida: `no-folder`, la app abre y genera cobros igual.
