@@ -20,6 +20,7 @@ export function openDatabase(
 ): AppDatabase {
   const db = new Database(filePath, { timeout: DATABASE_BUSY_TIMEOUT_MS });
   let copySaved = false;
+  let newCopyName: string | undefined;
   try {
     // SQLite no revisa las claves foráneas si no se le pide en cada conexión.
     db.pragma('foreign_keys = ON');
@@ -29,11 +30,13 @@ export function openDatabase(
     const { current, pending } = planMigrations(db, migrations);
     // Versión 0 es un archivo nuevo: no hay nada que proteger.
     if (current >= 1 && pending.length > 0) {
-      const copyName = createPremigrationCopy(db, filePath, current);
+      newCopyName = createPremigrationCopy(db, filePath, current);
       copySaved = true;
-      prunePremigrationCopies(dirname(filePath), copyName, isDevelopment);
     }
     runMigrations(db, migrations);
+    if (newCopyName !== undefined) {
+      prunePremigrationCopies(dirname(filePath), newCopyName, isDevelopment);
+    }
     // WAL evita que una escritura interrumpida dañe el archivo principal.
     db.pragma('journal_mode = WAL');
     return db;

@@ -71,12 +71,29 @@ export function copiesToRemove(
     })
     .sort(compareByAge);
   if (oldestFirst.some((copy) => copy.date > newCopy.date)) return [];
+  if (kind === 'pre-migration') return surplusPremigrationCopies(oldestFirst, keep, keepName);
   const surplus = Math.max(0, oldestFirst.length - keep);
 
   return oldestFirst
     .map((copy) => copy.name)
     .filter((name) => name !== keepName)
     .slice(0, surplus);
+}
+
+function surplusPremigrationCopies(
+  oldestFirst: readonly (ParsedCopy & { name: string })[],
+  versionsKept: number,
+  keepName: string,
+): string[] {
+  const newestOfVersion = new Map<number, string>();
+  for (const copy of oldestFirst) newestOfVersion.set(copy.fromVersion ?? 0, copy.name);
+  const keptNames = new Set(
+    [...newestOfVersion]
+      .sort(([first], [second]) => second - first)
+      .slice(0, versionsKept)
+      .map(([, name]) => name),
+  ).add(keepName);
+  return oldestFirst.map((copy) => copy.name).filter((name) => !keptNames.has(name));
 }
 
 function compareByAge(first: ParsedCopy, second: ParsedCopy): number {
