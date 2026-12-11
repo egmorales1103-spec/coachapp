@@ -169,7 +169,7 @@ describe('copias que se quitan', () => {
   });
 
   it.each([0, 1, 9, 10])('con %i diarias no quita ninguna', (count) => {
-    expect(removeDailies(decemberDailies(count), dailyBackupName(dayOfDecember(1)))).toEqual([]);
+    expect(removeDailies(decemberDailies(count), dailyBackupName(dayOfDecember(10)))).toEqual([]);
   });
 
   it('ordena por la fecha del nombre aunque cambien el mes y el año', () => {
@@ -231,32 +231,57 @@ describe('copias que se quitan', () => {
     );
   });
 
-  it('nunca marca un archivo ajeno', () => {
-    const names = [...FOREIGN_NAMES, ...decemberDailies(11)];
-    expect(removeDailies(names, dailyBackupName(dayOfDecember(11)))).toEqual(decemberDailies(1));
-    for (const kind of ['daily', 'pre-migration', 'pre-restore'] as const) {
-      expect(
-        copiesToRemove(FOREIGN_NAMES, kind, { keep: 1, keepName: '', isDevelopment: false }),
-      ).toEqual([]);
-    }
-  });
-
-  it('con el reloj atrasado conserva la recién hecha y quedan 10 con ella', () => {
-    const newCopy = dailyBackupName(isoDate('2026-11-01'));
-    const december = decemberDailies(10);
-    expect(removeDailies([...december, newCopy], newCopy)).toEqual(december.slice(0, 1));
-  });
-
-  it('aun conservando una sola, no quita la recién hecha', () => {
-    const newCopy = dailyBackupName(isoDate('2026-11-01'));
-    const december = decemberDailies(3);
+  it.each([
+    ['daily', dailyBackupName(dayOfDecember(11))],
+    ['pre-migration', preMigration(1, '2026-12-11')],
+    ['pre-restore', preRestoreCopyName(dayOfDecember(11), 1)],
+  ] as const)('al quitar copias %s nunca marca un archivo ajeno', (kind, newCopy) => {
+    const names = [...FOREIGN_NAMES, newCopy];
     expect(
-      copiesToRemove([newCopy, ...december], 'daily', {
+      copiesToRemove(names, kind, { keep: 1, keepName: newCopy, isDevelopment: false }),
+    ).toEqual([]);
+  });
+
+  it('con el reloj atrasado no quita ninguna', () => {
+    const newCopy = dailyBackupName(isoDate('2026-11-01'));
+    expect(removeDailies([...decemberDailies(10), newCopy], newCopy)).toEqual([]);
+  });
+
+  it('basta una copia con fecha posterior, aunque sobren muchas más viejas', () => {
+    const newCopy = dailyBackupName(dayOfDecember(12));
+    const names = [...decemberDailies(12), dailyBackupName(isoDate('2027-01-01'))];
+    expect(removeDailies(names, newCopy)).toEqual([]);
+  });
+
+  it('una copia de otro tipo con fecha futura no frena nada', () => {
+    const names = [
+      ...decemberDailies(11),
+      preMigration(1, '2027-01-01'),
+      preRestoreCopyName(isoDate('2027-01-01'), 1),
+    ];
+    expect(removeDailies(names, dailyBackupName(dayOfDecember(11)))).toEqual(decemberDailies(1));
+  });
+
+  it('con la misma fecha que la nueva se sigue podando y no quita la recién hecha', () => {
+    const date = '2026-12-11';
+    const newCopy = preMigration(1, date);
+    const sameDay = [preMigration(1, date, '-2'), preMigration(2, date)];
+    expect(
+      copiesToRemove([newCopy, ...sameDay], 'pre-migration', {
         keep: 1,
         keepName: newCopy,
         isDevelopment: false,
       }),
-    ).toEqual(december);
+    ).toEqual(sameDay);
+  });
+
+  it.each([
+    ['está vacío', ''],
+    ['llega con ruta', `C:\\respaldos\\${dailyBackupName(dayOfDecember(12))}`],
+    ['es un parcial', `${dailyBackupName(dayOfDecember(12))}.parcial`],
+    ['es de otro tipo', preMigration(1, '2026-12-12')],
+  ])('si el nombre de la recién hecha %s no quita ninguna', (_case, keepName) => {
+    expect(removeDailies(decemberDailies(12), keepName)).toEqual([]);
   });
 
   it('en desarrollo no quita ninguna', () => {

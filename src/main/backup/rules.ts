@@ -61,7 +61,8 @@ export function copiesToRemove(
   { keep, keepName, isDevelopment }: { keep: number; keepName: string; isDevelopment: boolean },
 ): string[] {
   assertPositiveInteger(keep, 'La cantidad de copias a conservar');
-  if (isDevelopment) return [];
+  const newCopy = parseCopyName(keepName);
+  if (isDevelopment || newCopy?.kind !== kind) return [];
 
   const oldestFirst = [...new Set(names)]
     .flatMap((name) => {
@@ -69,6 +70,7 @@ export function copiesToRemove(
       return copy?.kind === kind ? [{ name, ...copy }] : [];
     })
     .sort(compareByAge);
+  if (oldestFirst.some((copy) => copy.date > newCopy.date)) return [];
   const surplus = Math.max(0, oldestFirst.length - keep);
 
   return oldestFirst
