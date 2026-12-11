@@ -1,0 +1,42 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  padding: var(--esp-5);
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-1);
+}
+
+.label {
+  margin: 0;
+  font-size: var(--texto-xs);
+  color: var(--color-texto-3);
+}
+
+.folder {
+  margin: var(--esp-1) 0 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.lastBackup {
+  margin: 0;
+  font-weight: 500;
+}
+
+.attempt {
+  margin: var(--esp-1) 0 0;
+  color: var(--color-texto-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
