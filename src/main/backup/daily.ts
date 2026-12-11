@@ -1,0 +1,91 @@
+import { rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import type { DailyBackupResult } from '../../shared/backup';
+import { parseIsoDate } from '../../shared/rules/date';
+import {
+  type ChargeGenerationReport,
+  generateChargesAndKeepReport,
+} from '../charge-generation/generate';
+import { localToday } from '../clock';
+import type { AppDatabase } from '../db/open';
+import { listFileNames, removeSurplusCopies } from './folder';
+import { DAILY_BACKUPS_KEPT, dailyBackupName, needsDailyBackup } from './rules';
+import { readBackupFolder } from './settings';
+import { writeVerifiedCopy } from './verified-copy';
+
+const BACKUP_FAILED: DailyBackupResult = {
+  outcome: 'backup-failed',
+  message:
+    'No se pudo guardar la copia de respaldo de hoy. Revisá que haya espacio en el disco, que tengas permisos para escribir en la carpeta y que el archivo no esté abierto en otro programa. Las copias anteriores se conservan.',
+};
+
+export interface DailyBackupOptions {
+  settingsPath: string;
+  today: string;
+  isDevelopment: boolean;
+}
+
+function isExistingFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function pruneDailyBackups(folder: string, newName: string, isDevelopment: boolean): boolean {
+  try {
+    removeSurplusCopies(folder, 'daily', {
+      keep: DAILY_BACKUPS_KEPT,
+      keepName: newName,
+      isDevelopment,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function runDailyBackup(
+  db: AppDatabase,
+  { settingsPath, today, isDevelopment }: DailyBackupOptions,
+): DailyBackupResult {
+  const folder = readBackupFolder(settingsPath);
+  if (folder === null) return { outcome: 'no-folder' };
+  if (!isExistingFolder(folder)) return { outcome: 'folder-missing' };
+
+  const date = parseIsoDate(today);
+  if (!date.ok) return BACKUP_FAILED;
+  const name = dailyBackupName(date.value);
+  try {
+    const names = listFileNames(folder);
+    if (!needsDailyBackup(names, date.value)) return { outcome: 'already-today' };
+    const leftover = `${name}.parcial`;
+    if (names.includes(leftover)) rmSync(join(folder, leftover));
+    writeVerifiedCopy(db, join(folder, name));
+  } catch {
+    return BACKUP_FAILED;
+  }
+  return { outcome: 'created', pruneFailed: !pruneDailyBackups(folder, name, isDevelopment) };
+}
+
+export interface StartupBackupOptions {
+  settingsPath: string;
+  isDevelopment: boolean;
+  usesFictitiousData: boolean;
+  today?: () => string;
+}
+
+let latestResult: DailyBackupResult | null = null;
+
+export const latestDailyBackupResult = (): DailyBackupResult | null => latestResult;
+
+export function backUpThenGenerateCharges(
+  db: AppDatabase,
+  { settingsPath, isDevelopment, usesFictitiousData, today = localToday }: StartupBackupOptions,
+): ChargeGenerationReport {
+  latestResult = usesFictitiousData
+    ? { outcome: 'disabled-fictitious' }
+    : runDailyBackup(db, { settingsPath, today: today(), isDevelopment });
+  return generateChargesAndKeepReport(db, today);
+}

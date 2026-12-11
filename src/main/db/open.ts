@@ -1,5 +1,8 @@
+import { dirname } from 'node:path';
 import Database from 'better-sqlite3';
 import { DATABASE_BUSY_TIMEOUT_MS } from '../../shared/app-config';
+import { removeSurplusCopies } from '../backup/folder';
+import { FOLDER_COPIES_KEPT } from '../backup/rules';
 import { type Migration, MigrationError, planMigrations, runMigrations } from './migrate';
 import { MIGRATIONS } from './migrations';
 import { createPremigrationCopy } from './premigration-copy';
@@ -13,6 +16,7 @@ export type AppDatabase = Database.Database;
 export function openDatabase(
   filePath: string,
   migrations: readonly Migration[] = MIGRATIONS,
+  { isDevelopment }: { isDevelopment: boolean } = { isDevelopment: true },
 ): AppDatabase {
   const db = new Database(filePath, { timeout: DATABASE_BUSY_TIMEOUT_MS });
   let copySaved = false;
@@ -25,8 +29,9 @@ export function openDatabase(
     const { current, pending } = planMigrations(db, migrations);
     // Versión 0 es un archivo nuevo: no hay nada que proteger.
     if (current >= 1 && pending.length > 0) {
-      createPremigrationCopy(db, filePath, current);
+      const copyName = createPremigrationCopy(db, filePath, current);
       copySaved = true;
+      prunePremigrationCopies(dirname(filePath), copyName, isDevelopment);
     }
     runMigrations(db, migrations);
     // WAL evita que una escritura interrumpida dañe el archivo principal.
@@ -44,6 +49,18 @@ export function openDatabase(
       );
     }
     throw error;
+  }
+}
+
+function prunePremigrationCopies(folder: string, newName: string, isDevelopment: boolean): void {
+  try {
+    removeSurplusCopies(folder, 'pre-migration', {
+      keep: FOLDER_COPIES_KEPT,
+      keepName: newName,
+      isDevelopment,
+    });
+  } catch {
+    console.warn('No se pudieron quitar las copias antiguas previas a migrar.');
   }
 }
 
