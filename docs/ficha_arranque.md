@@ -73,7 +73,7 @@ El recordatorio de WhatsApp es lo único que necesita internet.
 | D27 | Pagos y anulaciones | Anular un pago devuelve el cobro a pendiente o vencido. Un cobro pagado no se anula sin anular antes su pago; pagado y anulado a la vez es un dato inconsistente que la base no acepta (3 dic 2026, T-16 y T-23). Un anulado ocupa su periodo; la app no lo vuelve a generar. Se corrige deshaciendo la anulación con motivo. No se acepta fecha de pago futura | Cobros, pagos |
 | D28 | Cierre de membresía | Se cierra hoy o antes; se generan los cobros que falten hasta el cierre. Los posteriores se muestran y el coach decide cuáles anular. Sí se puede pasar a ex cliente después. Una cerrada no se reabre; se abre otra | Membresías |
 | D29 | Mensaje de WhatsApp | Un solo texto fijo, con nombre, monto y fecha límite. El coach no lo edita | Recordatorio |
-| D30 | Copias | Las copias previas a migrar o restaurar no cuentan entre las 10. Se guardan en la carpeta de datos, las últimas 3 de cada tipo. Si la carpeta no está, avisar y reintentar. En desarrollo no se borra ninguna copia | Respaldo |
+| D30 | Copias | Las copias previas a migrar o restaurar no cuentan entre las 10. Se guardan en la carpeta de datos, las últimas 3 de cada tipo. Si la carpeta no está, avisar y reintentar. En desarrollo no se borra ninguna copia. Las previas a migrar conservan la más reciente de cada una de las últimas 3 versiones de la base y se podan solo tras migrar bien (11 dic 2026, T-38) | Respaldo |
 | D31 | Contraseña | 10 caracteres. Tras usar el código de recuperación, la contraseña y el código se cambian. Un respaldo viejo se abre con la contraseña de su día | Protección |
 
 ### Decisiones pendientes
