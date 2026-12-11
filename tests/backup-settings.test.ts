@@ -64,6 +64,18 @@ describe('ajuste de la carpeta de respaldo', () => {
     expect(readBackupFolder(settingsPath())).toBeNull();
   });
 
+  it.each(['\\\\servidor\\respaldos', '//servidor/respaldos'])(
+    'una ruta de red (%s) en el ajuste cuenta como sin carpeta y no se sobrescribe',
+    (network) => {
+      const content = JSON.stringify({ version: 1, folder: network });
+      writeFileSync(settingsPath(), content);
+
+      expect(readBackupFolder(settingsPath())).toBeNull();
+      expect(readFileSync(settingsPath(), 'utf8')).toBe(content);
+      expect(() => saveBackupFolder(settingsPath(), network)).toThrow(TypeError);
+    },
+  );
+
   it('no guarda una ruta relativa', () => {
     expect(() => saveBackupFolder(settingsPath(), 'respaldo')).toThrow(TypeError);
     expect(readdirSync(folder)).toEqual([]);
