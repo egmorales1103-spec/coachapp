@@ -184,7 +184,7 @@ Entra:
 - `dailyBackupName(date)` y `preRestoreCopyName(date, sequence)`.
 - `parseCopyName(name)`: devuelve tipo, fecha y número de repetición, o «no es una copia». Solo acepta el nombre exacto, en minúsculas y con una fecha que exista; todo lo demás (otros archivos del coach, `.parcial`, mayúsculas, fechas imposibles) es «no es una copia».
 - `needsDailyBackup(names, today)`: sí, si entre los nombres no hay una copia diaria con la fecha de hoy.
-- `copiesToRemove(names, kind, { keep, keepName, isDevelopment })`: los nombres que sobran de ese tipo, ordenados de la más vieja a la más nueva por fecha, versión de origen (solo las previas a migrar) y repetición, todo sacado del nombre (nunca por fecha del archivo). Se conservan las últimas `keep` (10 diarias; 3 de cada tipo en la carpeta de datos, D30) y **nunca** `keepName`, la copia recién hecha, aunque su fecha sea anterior a otras (reloj atrasado). En desarrollo devuelve siempre una lista vacía (D30). **Reloj atrasado** (aprobado el 11 dic 2026): si alguna copia del mismo tipo tiene fecha posterior a la de `keepName`, o `keepName` no es un nombre de copia de ese tipo, no se quita ninguna.
+- `copiesToRemove(names, kind, { keep, keepName, isDevelopment })`: los nombres que sobran de ese tipo, ordenados de la más vieja a la más nueva por fecha, versión de origen (solo las previas a migrar) y repetición, todo sacado del nombre (nunca por fecha del archivo). Se conservan las últimas `keep` (10 diarias; 3 previas a restaurar en la carpeta de datos, D30). Las previas a migrar son la excepción: se conserva la más reciente de cada una de las últimas `keep` versiones de origen (regla de T-38, 11 dic 2026) y **nunca** `keepName`, la copia recién hecha, aunque su fecha sea anterior a otras (reloj atrasado). En desarrollo devuelve siempre una lista vacía (D30). **Reloj atrasado** (aprobado el 11 dic 2026): si alguna copia del mismo tipo tiene fecha posterior a la de `keepName`, o `keepName` no es un nombre de copia de ese tipo, no se quita ninguna.
 - Constantes `DAILY_BACKUPS_KEPT = 10` y `FOLDER_COPIES_KEPT = 3`.
 
 No entra:
@@ -201,7 +201,7 @@ Caso normal
 - `dailyBackupName('2026-12-11')` = `coachapp-respaldo-2026-12-11.db`, y `parseCopyName` lo lee de vuelta.
 - El nombre previo a migrar que genera T-06 hoy, con y sin `-2`, se reconoce como copia previa a migrar.
 - 12 diarias: se quitan las 2 más viejas. 10 o menos: ninguna.
-- 5 previas a migrar: se quitan las 2 más viejas; las diarias de la misma lista no se tocan.
+- 5 previas a restaurar con `keep` 3: se quitan las 2 más viejas; las diarias de la misma lista no se tocan. (Las previas a migrar se podan por versión de origen, no por cantidad: ver T-38.)
 - Misma fecha con `-2` y `-3`: la de mayor repetición es la más nueva.
 - `needsDailyBackup`: no, si ya hay una de hoy; sí, si solo hay de otros días o solo un `.parcial` de hoy.
 
