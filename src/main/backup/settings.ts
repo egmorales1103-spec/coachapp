@@ -4,8 +4,14 @@ import { isAbsolute } from 'node:path';
 export const BACKUP_SETTINGS_FILE = 'respaldo.json';
 const SETTINGS_VERSION = 1;
 
+export const isNetworkPath = (path: string): boolean =>
+  path.startsWith('\\\\') || path.startsWith('//');
+
 const isUsableFolder = (folder: unknown): folder is string =>
-  typeof folder === 'string' && isAbsolute(folder) && !folder.includes('\0');
+  typeof folder === 'string' &&
+  isAbsolute(folder) &&
+  !folder.includes('\0') &&
+  !isNetworkPath(folder);
 
 export function readBackupFolder(settingsPath: string): string | null {
   let stored: unknown;

@@ -4,6 +4,12 @@ import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from 'electr
 import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
 import { IPC, IPC_EVENTS, type SystemStatus } from '../shared/ipc';
 import { backUpThenGenerateCharges } from './backup/daily';
+import {
+  type BackupContext,
+  chooseBackupFolderHandler,
+  getBackupStatusHandler,
+  runBackupNowHandler,
+} from './backup/handlers';
 import { BACKUP_SETTINGS_FILE } from './backup/settings';
 import { createDayWatcher, type DayWatcher } from './charge-generation/day-watcher';
 import type { ChargeGenerationReport } from './charge-generation/generate';
@@ -160,6 +166,24 @@ function registerHandlers(db: AppDatabase): void {
   ipcMain.handle(IPC.dashboardGet, () => getDashboardHandler(db));
 }
 
+function registerBackupHandlers(context: BackupContext): void {
+  ipcMain.handle(IPC.backupGetStatus, () => getBackupStatusHandler(context));
+  ipcMain.handle(IPC.backupChooseFolder, () => chooseBackupFolderHandler(context));
+  ipcMain.handle(IPC.backupRunNow, () => runBackupNowHandler(context));
+}
+
+async function pickBackupFolder(): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Elegí la carpeta de las copias de respaldo',
+    properties: ['openDirectory', 'createDirectory'],
+  };
+  const parent = BrowserWindow.getFocusedWindow();
+  const { canceled, filePaths } = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
+  return canceled ? null : (filePaths[0] ?? null);
+}
+
 function startDayWatcher(
   db: AppDatabase,
   window: BrowserWindow,
@@ -200,14 +224,18 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(1);
       return;
     }
-    const backUpThenGenerate = () =>
-      backUpThenGenerateCharges(db, {
-        settingsPath: join(dataPath, BACKUP_SETTINGS_FILE),
-        isDevelopment,
-        usesFictitiousData,
-      });
+    const backupContext: BackupContext = {
+      db,
+      settingsPath: join(dataPath, BACKUP_SETTINGS_FILE),
+      dataFolder: dataPath,
+      isDevelopment,
+      usesFictitiousData,
+      pickFolder: pickBackupFolder,
+    };
+    const backUpThenGenerate = () => backUpThenGenerateCharges(db, backupContext);
     const initialReport = backUpThenGenerate();
     registerHandlers(db);
+    registerBackupHandlers(backupContext);
     const dayWatcher = startDayWatcher(db, createWindow(), initialReport, backUpThenGenerate);
     app.on('will-quit', () => {
       dayWatcher.stop();

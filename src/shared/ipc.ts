@@ -1,3 +1,4 @@
+import type { BackupStatus } from './backup';
 import type { ChargeGenerationSummary } from './charge-generation';
 import type { ChargeList } from './charge-list';
 import type { Contact } from './contact';
@@ -57,6 +58,9 @@ export const IPC = {
   membershipsUpdateDay: 'memberships:updateDay',
   remindersOpen: 'reminders:open',
   dashboardGet: 'dashboard:get',
+  backupGetStatus: 'backup:getStatus',
+  backupChooseFolder: 'backup:chooseFolder',
+  backupRunNow: 'backup:runNow',
 } as const;
 
 export const IPC_EVENTS = {
@@ -156,4 +160,7 @@ export interface AppApi {
   ): Promise<Result<DayChange>>;
   openReminder(input: { chargeId: unknown }): Promise<Result<null>>;
   getDashboard(): Promise<Result<Dashboard>>;
+  getBackupStatus(): Promise<Result<BackupStatus>>;
+  chooseBackupFolder(): Promise<Result<BackupStatus>>;
+  runBackupNow(): Promise<Result<BackupStatus>>;
 }
