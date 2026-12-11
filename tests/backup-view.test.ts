@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionMessageFromErrors,
+  attemptIsFailure,
   BACKUP_UNREACHABLE_MESSAGE,
   backupAttemptText,
   backupNoticeView,
   dismissBackupNotice,
+  FOLDER_UNREADABLE,
   forgetPruneDismissal,
   isFictitiousBackup,
   lastBackupText,
@@ -63,6 +65,12 @@ describe('lastBackupText', () => {
     );
     expect(lastBackupText(statusWith({ lastBackupOn: null }))).toBe(NO_BACKUP_YET);
   });
+
+  it('says the folder cannot be read when it is missing', () => {
+    expect(lastBackupText(statusWith({ lastBackupOn: null, lastAttempt: missingAttempt }))).toBe(
+      FOLDER_UNREADABLE,
+    );
+  });
 });
 
 describe('backupNoticeView', () => {
@@ -96,7 +104,8 @@ describe('backupNoticeView', () => {
     expect(view).toMatchObject({
       kind: 'folder-missing',
       tone: 'error',
-      detail: 'Conectá la USB.',
+      title: 'Conectá la USB.',
+      detail: null,
       action: 'retry',
       isDismissible: false,
     });
@@ -107,7 +116,8 @@ describe('backupNoticeView', () => {
     expect(view).toMatchObject({
       kind: 'backup-failed',
       tone: 'error',
-      detail: 'Disco lleno.',
+      title: 'Disco lleno.',
+      detail: null,
       action: 'retry',
       isDismissible: false,
     });
@@ -128,6 +138,23 @@ describe('backupNoticeView', () => {
     });
     expect(isFictitiousBackup(status)).toBe(true);
     expect(backupNoticeView(status)).toBeNull();
+  });
+});
+
+describe('attemptIsFailure', () => {
+  it('flags only the attempts that the global notice already shows', () => {
+    expect(attemptIsFailure(missingAttempt)).toBe(true);
+    expect(attemptIsFailure(failedAttempt)).toBe(true);
+    expect(attemptIsFailure({ outcome: 'already-today' })).toBe(false);
+    expect(attemptIsFailure(null)).toBe(false);
+  });
+
+  it('shows each failure message only once in the notice', () => {
+    for (const attempt of [missingAttempt, failedAttempt]) {
+      const view = backupNoticeView(statusWith({ lastAttempt: attempt }));
+      expect(view?.title).toBe(attempt.message);
+      expect(view?.detail).toBeNull();
+    }
   });
 });
 

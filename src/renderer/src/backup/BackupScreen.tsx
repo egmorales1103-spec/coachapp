@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
 import styles from './BackupScreen.module.css';
 import {
+  attemptIsFailure,
   BACKUP_LOAD_ERROR_TITLE,
   BACKUP_TITLE,
   backupAttemptText,
@@ -20,30 +21,50 @@ import {
   RUN_BACKUP_LABEL,
   SAVING_LABEL,
 } from './backup-view';
-import type { BackupController } from './useBackupStatus';
+import type { BackupAction, BackupController } from './useBackupStatus';
 
 type BackupScreenProps = { controller: BackupController };
 
 export function BackupScreen({
   controller: { load, busyAction, actionMessage, reload, run },
 }: BackupScreenProps) {
+  const chooseButtonRef = useRef<HTMLButtonElement>(null);
+  const runButtonRef = useRef<HTMLButtonElement>(null);
+  const triggeredAction = useRef<BackupAction | null>(null);
+
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    if (busyAction !== null || triggeredAction.current === null) return;
+    const button = triggeredAction.current === 'choose' ? chooseButtonRef : runButtonRef;
+    triggeredAction.current = null;
+    button.current?.focus();
+  }, [busyAction]);
+
+  function trigger(action: BackupAction) {
+    triggeredAction.current = action;
+    void run(action);
+  }
 
   const isBusy = busyAction !== null;
   const backup = load.status === 'loaded' ? load.backup : null;
   const isFictitious = backup !== null && isFictitiousBackup(backup);
   const hasFolder = backup !== null && backup.folder !== null;
-  const attemptText = backup === null ? null : backupAttemptText(backup.lastAttempt);
+  const attemptText =
+    backup === null || attemptIsFailure(backup.lastAttempt)
+      ? null
+      : backupAttemptText(backup.lastAttempt);
 
   const chooseButton = (
     <Button
+      ref={chooseButtonRef}
       icon="hard-drive"
       isLoading={busyAction === 'choose'}
       loadingLabel={SAVING_LABEL}
       disabled={isBusy}
-      onClick={() => void run('choose')}
+      onClick={() => trigger('choose')}
     >
       {hasFolder ? CHANGE_FOLDER_LABEL : CHOOSE_FOLDER_LABEL}
     </Button>
@@ -102,12 +123,13 @@ export function BackupScreen({
           <div className={styles.actions}>
             {chooseButton}
             <Button
+              ref={runButtonRef}
               variant="primary"
               icon="refresh-cw"
               isLoading={busyAction === 'run'}
               loadingLabel={SAVING_LABEL}
               disabled={isBusy}
-              onClick={() => void run('run')}
+              onClick={() => trigger('run')}
             >
               {RUN_BACKUP_LABEL}
             </Button>

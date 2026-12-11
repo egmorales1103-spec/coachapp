@@ -27,6 +27,7 @@ export const BACKUP_UNREACHABLE_MESSAGE =
   'No se pudo comunicar con la app. Cerrá y volvé a abrirla; si sigue pasando, avisá al soporte.';
 export const BACKUP_LOAD_ERROR_TITLE = 'No se pudo leer el estado del respaldo.';
 export const NO_BACKUP_YET = 'Todavía no hay copias';
+export const FOLDER_UNREADABLE = 'No se puede leer la carpeta';
 export const FOLDER_NOT_CHOSEN_CODE = 'folder-not-chosen';
 export const EMPTY_BACKUP_TITLE = 'Todavía no elegiste dónde guardar tus copias';
 export const EMPTY_BACKUP_DESCRIPTION =
@@ -45,8 +46,6 @@ export const FOLDER_LABEL = 'Carpeta de las copias';
 const NO_FOLDER_NOTICE_TITLE = 'Tus datos todavía no tienen copia de respaldo.';
 const NO_FOLDER_NOTICE_DETAIL =
   'Elegí una carpeta, de preferencia en una memoria USB, para guardar una copia diaria.';
-const FOLDER_MISSING_NOTICE_TITLE = 'No se encuentra la carpeta de las copias de respaldo.';
-const BACKUP_FAILED_NOTICE_TITLE = 'No se pudo hacer la copia de respaldo de hoy.';
 const PRUNE_FAILED_TEXT = 'Se guardó la copia, pero no se pudieron quitar copias viejas';
 
 export function backupAttemptText(attempt: DailyBackupResult | null): string | null {
@@ -63,7 +62,8 @@ export function backupAttemptText(attempt: DailyBackupResult | null): string | n
   }
 }
 
-export function lastBackupText({ lastBackupOn, today }: BackupStatus): string {
+export function lastBackupText({ lastBackupOn, lastAttempt, today }: BackupStatus): string {
+  if (lastAttempt?.outcome === 'folder-missing') return FOLDER_UNREADABLE;
   if (lastBackupOn === null) return NO_BACKUP_YET;
   return `Último respaldo: ${lastBackupOn === today ? 'Hoy' : formatCreatedOn(lastBackupOn)}`;
 }
@@ -83,8 +83,8 @@ export function backupNoticeView(status: BackupStatus): BackupNoticeView | null 
     return {
       kind: 'folder-missing',
       tone: 'error',
-      title: FOLDER_MISSING_NOTICE_TITLE,
-      detail: attempt.message,
+      title: attempt.message,
+      detail: null,
       action: 'retry',
       isDismissible: false,
     };
@@ -93,8 +93,8 @@ export function backupNoticeView(status: BackupStatus): BackupNoticeView | null 
     return {
       kind: 'backup-failed',
       tone: 'error',
-      title: BACKUP_FAILED_NOTICE_TITLE,
-      detail: attempt.message,
+      title: attempt.message,
+      detail: null,
       action: 'retry',
       isDismissible: false,
     };

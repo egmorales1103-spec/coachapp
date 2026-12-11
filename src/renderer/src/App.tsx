@@ -68,7 +68,7 @@ export function App() {
         </nav>
       </aside>
       <main className={styles.main}>
-        <BackupNotice controller={backup} />
+        <BackupNotice controller={backup} showActionMessage={section !== 'backup'} />
         <GenerationNotice />
         {section === 'dashboard' && (
           <DashboardScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />
