@@ -19,8 +19,20 @@ const BACKUP_FAILED: DailyBackupResult = {
     'No se pudo guardar la copia de respaldo de hoy. Revisá que haya espacio en el disco, que tengas permisos para escribir en la carpeta y que el archivo no esté abierto en otro programa. Las copias anteriores se conservan.',
 };
 
+const NO_FOLDER: DailyBackupResult = {
+  outcome: 'no-folder',
+  message: 'Todavía no elegiste una carpeta para las copias de respaldo.',
+};
+
+const FOLDER_MISSING: DailyBackupResult = {
+  outcome: 'folder-missing',
+  message:
+    'No se encuentra la carpeta de las copias de respaldo. Si es una memoria USB, conectala; se vuelve a intentar al abrir la app.',
+};
+
 export interface DailyBackupOptions {
   settingsPath: string;
+  dataFolder: string;
   today: string;
   isDevelopment: boolean;
 }
@@ -48,11 +60,11 @@ function pruneDailyBackups(folder: string, newName: string, isDevelopment: boole
 
 export function runDailyBackup(
   db: AppDatabase,
-  { settingsPath, today, isDevelopment }: DailyBackupOptions,
+  { settingsPath, dataFolder, today, isDevelopment }: DailyBackupOptions,
 ): DailyBackupResult {
-  const folder = readBackupFolder(settingsPath);
-  if (folder === null) return { outcome: 'no-folder' };
-  if (!isExistingFolder(folder)) return { outcome: 'folder-missing' };
+  const folder = readBackupFolder(settingsPath, dataFolder);
+  if (folder === null) return NO_FOLDER;
+  if (!isExistingFolder(folder)) return FOLDER_MISSING;
 
   const date = parseIsoDate(today);
   if (!date.ok) return BACKUP_FAILED;
@@ -71,6 +83,7 @@ export function runDailyBackup(
 
 export interface StartupBackupOptions {
   settingsPath: string;
+  dataFolder: string;
   isDevelopment: boolean;
   usesFictitiousData: boolean;
   today?: () => string;
@@ -80,12 +93,26 @@ let latestResult: DailyBackupResult | null = null;
 
 export const latestDailyBackupResult = (): DailyBackupResult | null => latestResult;
 
-export function backUpThenGenerateCharges(
+export function runDailyBackupAndKeepResult(
   db: AppDatabase,
-  { settingsPath, isDevelopment, usesFictitiousData, today = localToday }: StartupBackupOptions,
-): ChargeGenerationReport {
+  {
+    settingsPath,
+    dataFolder,
+    isDevelopment,
+    usesFictitiousData,
+    today = localToday,
+  }: StartupBackupOptions,
+): DailyBackupResult {
   latestResult = usesFictitiousData
     ? { outcome: 'disabled-fictitious' }
-    : runDailyBackup(db, { settingsPath, today: today(), isDevelopment });
-  return generateChargesAndKeepReport(db, today);
+    : runDailyBackup(db, { settingsPath, dataFolder, today: today(), isDevelopment });
+  return latestResult;
+}
+
+export function backUpThenGenerateCharges(
+  db: AppDatabase,
+  options: StartupBackupOptions,
+): ChargeGenerationReport {
+  runDailyBackupAndKeepResult(db, options);
+  return generateChargesAndKeepReport(db, options.today);
 }

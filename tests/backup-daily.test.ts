@@ -66,7 +66,7 @@ function openData(): AppDatabase {
 }
 
 const backUp = (db: AppDatabase, today = TODAY, isDevelopment = false) =>
-  runDailyBackup(db, { settingsPath: settingsPath(), today, isDevelopment });
+  runDailyBackup(db, { settingsPath: settingsPath(), dataFolder, today, isDevelopment });
 
 function writeOldBackups(count: number): string[] {
   const names = Array.from({ length: count }, (_unused, index) => dayName(index + 1));
@@ -193,13 +193,13 @@ describe('copia diaria: dato inválido o faltante', () => {
   it('sin carpeta elegida responde no-folder', () => {
     rmSync(settingsPath());
 
-    expect(backUp(openData())).toEqual({ outcome: 'no-folder' });
+    expect(backUp(openData())).toMatchObject({ outcome: 'no-folder' });
   });
 
   it('con el ajuste dañado responde no-folder sin sobrescribirlo', () => {
     writeFileSync(settingsPath(), '{ roto');
 
-    expect(backUp(openData())).toEqual({ outcome: 'no-folder' });
+    expect(backUp(openData())).toMatchObject({ outcome: 'no-folder' });
     expect(readFileSync(settingsPath(), 'utf8')).toBe('{ roto');
   });
 
@@ -236,7 +236,7 @@ describe('copia diaria: carpeta, disco o archivo con problemas', () => {
     const db = openData();
     rmSync(backupFolder, { recursive: true });
 
-    expect(backUp(db)).toEqual({ outcome: 'folder-missing' });
+    expect(backUp(db)).toMatchObject({ outcome: 'folder-missing' });
     expect(existsSync(backupFolder)).toBe(false);
 
     mkdirSync(backupFolder);
@@ -247,7 +247,7 @@ describe('copia diaria: carpeta, disco o archivo con problemas', () => {
     rmSync(backupFolder, { recursive: true });
     writeFileSync(backupFolder, 'no soy carpeta');
 
-    expect(backUp(openData())).toEqual({ outcome: 'folder-missing' });
+    expect(backUp(openData())).toMatchObject({ outcome: 'folder-missing' });
   });
 
   it.each([
@@ -300,6 +300,7 @@ describe('copia diaria: carpeta, disco o archivo con problemas', () => {
 describe('respaldo antes de generar los cobros', () => {
   const options = (today: () => string, usesFictitiousData = false) => ({
     settingsPath: settingsPath(),
+    dataFolder,
     isDevelopment: false,
     usesFictitiousData,
     today,

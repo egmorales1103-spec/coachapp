@@ -42,6 +42,9 @@ const api: AppApi = {
   updateMembershipDay: (input) => ipcRenderer.invoke(IPC.membershipsUpdateDay, input),
   openReminder: (input) => ipcRenderer.invoke(IPC.remindersOpen, input),
   getDashboard: () => ipcRenderer.invoke(IPC.dashboardGet),
+  getBackupStatus: () => ipcRenderer.invoke(IPC.backupGetStatus),
+  chooseBackupFolder: () => ipcRenderer.invoke(IPC.backupChooseFolder),
+  runBackupNow: () => ipcRenderer.invoke(IPC.backupRunNow),
 };
 
 contextBridge.exposeInMainWorld('api', api);
