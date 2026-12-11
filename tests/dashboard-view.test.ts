@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DASHBOARD_FAILED_LABEL,
   DASHBOARD_UNEXPECTED_MESSAGE,
   type DashboardCard,
   dashboardCards,
@@ -119,6 +120,10 @@ describe('estado de la lectura del resumen', () => {
     );
 
     expect(load).toEqual({ status: 'failed', message: 'No se pudo leer el resumen.' });
+  });
+
+  it('el subtítulo del estado de error dice que no se pudo cargar', () => {
+    expect(DASHBOARD_FAILED_LABEL).toBe('No se pudo cargar');
   });
 
   it('si el canal no responde usa un mensaje propio', async () => {

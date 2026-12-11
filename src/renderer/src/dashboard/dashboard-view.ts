@@ -6,7 +6,7 @@ import { loadFailureMessage } from '../follow-ups/next-follow-up-view';
 
 export const DASHBOARD_TITLE = 'Inicio';
 export const DASHBOARD_LOADING_LABEL = 'Cargando…';
-export const DASHBOARD_FAILED_LABEL = 'Sin datos';
+export const DASHBOARD_FAILED_LABEL = 'No se pudo cargar';
 export const DASHBOARD_UNEXPECTED_MESSAGE =
   'No se pudo leer el resumen. Tus datos siguen guardados. Intentá de nuevo.';
 export const DASHBOARD_EMPTY_TITLE = 'Todavía no hay contactos';
