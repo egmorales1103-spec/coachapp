@@ -1,0 +1,92 @@
+import { DATA_FOLDER } from '../../shared/app-config';
+import { type IsoDate, parseIsoDate } from '../../shared/rules/date';
+
+export type CopyKind = 'daily' | 'pre-migration' | 'pre-restore';
+
+export type ParsedCopy = {
+  kind: CopyKind;
+  date: IsoDate;
+  sequence: number;
+  fromVersion: number | null;
+};
+
+export const DAILY_BACKUPS_KEPT = 10;
+export const FOLDER_COPIES_KEPT = 3;
+
+const DATE = String.raw`(?<date>\d{4}-\d{2}-\d{2})`;
+const SEQUENCE = String.raw`(?:-(?<sequence>[2-9]|[1-9]\d+))?`;
+
+const COPY_NAME_PATTERNS: readonly (readonly [CopyKind, RegExp])[] = [
+  ['daily', new RegExp(String.raw`^${DATA_FOLDER}-respaldo-${DATE}\.db$`)],
+  [
+    'pre-migration',
+    new RegExp(String.raw`^datos\.db\.desde-v(?<fromVersion>[1-9]\d*)-${DATE}${SEQUENCE}\.bak$`),
+  ],
+  ['pre-restore', new RegExp(String.raw`^datos\.db\.antes-de-restaurar-${DATE}${SEQUENCE}\.bak$`)],
+];
+
+export function dailyBackupName(date: IsoDate): string {
+  return `${DATA_FOLDER}-respaldo-${date}.db`;
+}
+
+export function preRestoreCopyName(date: IsoDate, sequence: number): string {
+  assertPositiveInteger(sequence, 'El número de repetición');
+  const suffix = sequence === 1 ? '' : `-${sequence}`;
+  return `datos.db.antes-de-restaurar-${date}${suffix}.bak`;
+}
+
+export function parseCopyName(name: string): ParsedCopy | null {
+  for (const [kind, pattern] of COPY_NAME_PATTERNS) {
+    const groups = pattern.exec(name)?.groups;
+    if (!groups) continue;
+    const date = parseIsoDate(groups.date);
+    if (!date.ok) return null;
+    return {
+      kind,
+      date: date.value,
+      sequence: Number(groups.sequence ?? 1),
+      fromVersion: groups.fromVersion ? Number(groups.fromVersion) : null,
+    };
+  }
+  return null;
+}
+
+export function needsDailyBackup(names: readonly string[], today: IsoDate): boolean {
+  return !names.includes(dailyBackupName(today));
+}
+
+export function copiesToRemove(
+  names: readonly string[],
+  kind: CopyKind,
+  { keep, keepName, isDevelopment }: { keep: number; keepName: string; isDevelopment: boolean },
+): string[] {
+  assertPositiveInteger(keep, 'La cantidad de copias a conservar');
+  if (isDevelopment) return [];
+
+  const oldestFirst = [...new Set(names)]
+    .flatMap((name) => {
+      const copy = parseCopyName(name);
+      return copy?.kind === kind ? [{ name, ...copy }] : [];
+    })
+    .sort(compareByAge);
+  const surplus = Math.max(0, oldestFirst.length - keep);
+
+  return oldestFirst
+    .map((copy) => copy.name)
+    .filter((name) => name !== keepName)
+    .slice(0, surplus);
+}
+
+function compareByAge(first: ParsedCopy, second: ParsedCopy): number {
+  return (
+    first.date.localeCompare(second.date) ||
+    (first.fromVersion ?? 0) - (second.fromVersion ?? 0) ||
+    first.sequence - second.sequence
+  );
+}
+
+function assertPositiveInteger(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new RangeError(`${label} debe ser un entero mayor que cero.`);
+  }
+}
