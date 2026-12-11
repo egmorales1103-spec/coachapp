@@ -1,5 +1,5 @@
 import { realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import type { BackupStatus } from '../../shared/backup';
 import { fail, ok, type Result } from '../../shared/result';
 import type { IsoDate } from '../../shared/rules/date';
@@ -73,7 +73,7 @@ export function runBackupNowHandler(context: BackupContext): Result<BackupStatus
 
 function isInside(folder: string, container: string): boolean {
   const path = relative(container, folder);
-  return !path.startsWith('..') && !isAbsolute(path);
+  return path === '' || (path.split(sep)[0] !== '..' && !isAbsolute(path));
 }
 
 function canWriteInside(folder: string): boolean {

@@ -120,6 +120,13 @@ describe('backup:chooseFolder: caso normal', () => {
     expect(files(other)).toEqual([TODAY_COPY]);
   });
 
+  it('una carpeta hermana cuyo nombre empieza por «..» se acepta', async () => {
+    picked = join(root, '..otra');
+    mkdirSync(picked);
+
+    expect(statusOf(await chooseBackupFolderHandler(context)).lastAttempt?.outcome).toBe('created');
+  });
+
   it('una carpeta cerca de la de datos pero fuera de ella se acepta', async () => {
     picked = `${dataFolder}-copias`;
     mkdirSync(picked);
@@ -143,8 +150,13 @@ describe('backup:chooseFolder: dato inválido', () => {
     ['la carpeta de datos', (data: string) => data],
     ['una subcarpeta de la de datos', (data: string) => join(data, 'sub', 'otra')],
     ['la de datos escrita en mayúsculas', (data: string) => data.toUpperCase()],
+    ['la de datos con barra final', (data: string) => `${data}\\`],
+    ['la de datos escrita con «..» al final', (data: string) => join(data, 'sub', '..')],
+    ['una subcarpeta cuyo nombre empieza por «..»', (data: string) => join(data, '..foo')],
+    ['una subcarpeta «..» anidada', (data: string) => join(data, '..foo', '..bar')],
   ])('rechaza %s sin guardar ni escribir', async (_name, pick) => {
     mkdirSync(join(dataFolder, 'sub', 'otra'), { recursive: true });
+    mkdirSync(join(dataFolder, '..foo', '..bar'), { recursive: true });
     picked = pick(dataFolder);
     const before = files(dataFolder);
 
