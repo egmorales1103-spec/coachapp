@@ -171,10 +171,12 @@ describe('base con clave: dato inválido o faltante', () => {
     expect(readdirSync(folder)).toEqual(['datos.db']);
   });
 
-  it('una base cifrada abierta sin clave da el mismo error y no se modifica', () => {
+  it('una base cifrada abierta sin clave da el error crudo de SQLite y no se modifica', () => {
     const { before, modifiedAt } = createEncrypted();
     const error = catchError(() => openPlain('datos.db'));
-    expect(error).toBeInstanceOf(WrongKeyOrCorruptError);
+    expect(error).not.toBeInstanceOf(WrongKeyOrCorruptError);
+    expect((error as Error).message).toMatch(/not a database/);
+    expect(describeStartupError(error)).toMatch(/No se pudo abrir el archivo de datos/);
     const path = join(folder, 'datos.db');
     expect(readFileSync(path).equals(before)).toBe(true);
     expect(statSync(path).mtimeMs).toBe(modifiedAt);
@@ -210,11 +212,11 @@ describe('base con clave: dato inválido o faltante', () => {
     expect(readdirSync(folder)).toEqual([]);
   });
 
-  it('un archivo que no es una base se rechaza con y sin clave sin cambiarlo', () => {
+  it('un archivo que no es una base se rechaza sin cambiarlo: error crudo sin clave y wrong-key-or-corrupt con clave', () => {
     const path = join(folder, 'rota.db');
     writeFileSync(path, 'esto no es una base de datos '.repeat(100));
     const before = readFileSync(path);
-    expect(catchError(() => openPlain('rota.db'))).toBeInstanceOf(WrongKeyOrCorruptError);
+    expect((catchError(() => openPlain('rota.db')) as Error).message).toMatch(/not a database/);
     expect(catchError(() => openWithKey('rota.db'))).toBeInstanceOf(WrongKeyOrCorruptError);
     expect(readFileSync(path).equals(before)).toBe(true);
   });

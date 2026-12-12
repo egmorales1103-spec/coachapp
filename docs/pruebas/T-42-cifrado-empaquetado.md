@@ -38,6 +38,10 @@ Esquema SQLCipher 4 (`cipher = 'sqlcipher'`, `legacy = 4`, clave cruda de 32 byt
 
 El instalador «antes» es el que había en `dist` del árbol principal, de una compilación vieja: sirve de orden de magnitud, no de comparación exacta. La diferencia atribuible a la librería es la del binario.
 
+## Decisión: base cifrada abierta sin clave
+
+`wrong-key-or-corrupt` solo se lanza cuando a `openDatabase` se le pasó una clave. Sin clave, un archivo que SQLite no reconoce (sea basura o una base cifrada) da el error crudo de siempre (`file is not a database`), que `describeStartupError` muestra con el mensaje genérico. Así el comportamiento sin clave no cambia. T-44 decidirá qué le dice al coach cuando encuentre una base cifrada sin clave.
+
 ## Pendiente (Gabriel)
 
 Instalar el instalador real, abrir la app y comprobar que sus datos de prueba siguen ahí.

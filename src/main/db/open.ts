@@ -73,7 +73,11 @@ function unlockDatabase(db: AppDatabase, key: DatabaseKey | undefined): void {
   try {
     db.prepare('SELECT COUNT(*) FROM sqlite_master').pluck().get();
   } catch (error) {
-    if (error instanceof Database.SqliteError && error.code === 'SQLITE_NOTADB') {
+    if (
+      key !== undefined &&
+      error instanceof Database.SqliteError &&
+      error.code === 'SQLITE_NOTADB'
+    ) {
       throw new WrongKeyOrCorruptError({ cause: error });
     }
     throw error;

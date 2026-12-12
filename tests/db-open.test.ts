@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { WrongKeyOrCorruptError } from '../src/main/db/database-key';
 import { type AppDatabase, getSqliteVersion, openDatabase } from '../src/main/db/open';
 import { describeStartupError } from '../src/main/db/startup-error';
 import { DATABASE_BUSY_TIMEOUT_MS } from '../src/shared/app-config';
@@ -69,7 +68,7 @@ describe('openDatabase', () => {
 
   it('falla con un error claro si el archivo no es una base de datos', () => {
     writeFileSync(join(folder, 'rota.db'), 'esto no es una base de datos '.repeat(100));
-    expect(() => openDatabase(join(folder, 'rota.db'))).toThrow(WrongKeyOrCorruptError);
+    expect(() => openDatabase(join(folder, 'rota.db'))).toThrow(/not a database/);
   });
 
   it('falla si la carpeta no existe', () => {
