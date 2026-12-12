@@ -1,0 +1,113 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--texto-l);
+}
+
+.intro {
+  margin: 0;
+  color: var(--color-texto-2);
+}
+
+.neutral {
+  margin: 0;
+  color: var(--color-texto-2);
+}
+
+.rowAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-5);
+  border-radius: var(--radio-m);
+  background: var(--color-peligro-fondo);
+}
+
+.confirmTitle {
+  margin: 0;
+  font-size: var(--texto-m);
+  color: var(--color-texto);
+}
+
+.confirmLines {
+  margin: 0;
+  padding-left: var(--esp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  color: var(--color-texto);
+}
+
+.blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-fondo);
+  outline: none;
+  user-select: none;
+}
+
+.blockerCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-6);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+  text-align: center;
+}
+
+.blockerTitle {
+  margin: 0;
+  font-size: var(--texto-l);
+  font-weight: 600;
+}
+
+.blockerDetail {
+  margin: 0;
+  color: var(--color-texto-2);
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

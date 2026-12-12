@@ -21,6 +21,7 @@ import {
   RUN_BACKUP_LABEL,
   SAVING_LABEL,
 } from './backup-view';
+import { RestorePanel } from './RestorePanel';
 import type { BackupAction, BackupController } from './useBackupStatus';
 
 type BackupScreenProps = { controller: BackupController };
@@ -136,6 +137,8 @@ export function BackupScreen({
           </div>
         </div>
       )}
+
+      {backup !== null && !isFictitious && <RestorePanel today={backup.today} />}
     </section>
   );
 }
