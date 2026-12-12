@@ -35,6 +35,16 @@ La app no tiene cuentas. Sin protección, quien abra la computadora, robe el dis
 
 Por eso los respaldos usan `VACUUM INTO` desde el inicio, aun sin cifrar. Además, la clave va en un archivo aparte, protegida por la contraseña y por el código: **cada respaldo debe llevar ese archivo o no se podrá abrir**. No hace falta otra librería: se usa el módulo `crypto` de Node.
 
+## Resultado de T-42 (12 de diciembre de 2026)
+
+La app ya usa `better-sqlite3-multiple-ciphers` 13.2.0 y `openDatabase` acepta una clave de 32 bytes. Los datos de hoy siguen sin cifrar hasta T-44.
+
+- Esquema: SQLCipher 4 (`cipher = 'sqlcipher'`, `legacy = 4`) con clave cruda de 32 bytes. Funciona con `VACUUM INTO` y con WAL.
+- Una clave incorrecta o una base cifrada abierta sin clave lanzan un solo error, `wrong-key-or-corrupt`, porque SQLite no distingue una clave mala de un archivo dañado.
+- Comprobado en las pruebas, en la app empaquetada y en el ejecutable como Node (ver `docs/pruebas/T-42-cifrado-empaquetado.md`).
+- Instalador: 122 240 791 bytes antes (compilación vieja) y 122 599 452 después; el binario de Windows pasó de 2 021 888 a 2 458 624 bytes. SQLite 3.54.1 en ambas.
+- Pendiente para T-46: la copia previa a migrar y la restauración abren copias sin clave.
+
 ## Alternativas descartadas
 
 | Alternativa | Por qué no |

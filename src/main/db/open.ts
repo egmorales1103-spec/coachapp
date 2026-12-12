@@ -3,25 +3,34 @@ import Database from 'better-sqlite3-multiple-ciphers';
 import { DATABASE_BUSY_TIMEOUT_MS } from '../../shared/app-config';
 import { removeSurplusCopies } from '../backup/folder';
 import { FOLDER_COPIES_KEPT } from '../backup/rules';
+import {
+  type DatabaseKey,
+  parseDatabaseKey,
+  toRawKeyPragma,
+  WrongKeyOrCorruptError,
+} from './database-key';
 import { type Migration, MigrationError, planMigrations, runMigrations } from './migrate';
 import { MIGRATIONS } from './migrations';
 import { createPremigrationCopy } from './premigration-copy';
 
 export type AppDatabase = Database.Database;
 
-/**
- * Único lugar que abre el archivo de datos (ADR 0002): cuando llegue el
- * cifrado, el cambio de librería y la contraseña se resuelven aquí.
- */
+export interface OpenOptions {
+  isDevelopment: boolean;
+  key?: DatabaseKey;
+}
+
 export function openDatabase(
   filePath: string,
   migrations: readonly Migration[] = MIGRATIONS,
-  { isDevelopment }: { isDevelopment: boolean } = { isDevelopment: true },
+  { isDevelopment, key }: OpenOptions = { isDevelopment: true },
 ): AppDatabase {
+  const validKey = key === undefined ? undefined : parseDatabaseKey(key);
   const db = new Database(filePath, { timeout: DATABASE_BUSY_TIMEOUT_MS });
   let copySaved = false;
   let newCopyName: string | undefined;
   try {
+    unlockDatabase(db, validKey);
     // SQLite no revisa las claves foráneas si no se le pide en cada conexión.
     db.pragma('foreign_keys = ON');
     // Antes de WAL: si la base es de una versión futura, se rechaza sin tocarla.
@@ -50,6 +59,22 @@ export function openDatabase(
         `${error.message} Antes de intentarlo se guardó una copia de seguridad de tus datos en la misma carpeta.`,
         { cause: error },
       );
+    }
+    throw error;
+  }
+}
+
+function unlockDatabase(db: AppDatabase, key: DatabaseKey | undefined): void {
+  if (key !== undefined) {
+    db.pragma("cipher = 'sqlcipher'");
+    db.pragma('legacy = 4');
+    db.pragma(toRawKeyPragma(key));
+  }
+  try {
+    db.prepare('SELECT COUNT(*) FROM sqlite_master').pluck().get();
+  } catch (error) {
+    if (error instanceof Database.SqliteError && error.code === 'SQLITE_NOTADB') {
+      throw new WrongKeyOrCorruptError({ cause: error });
     }
     throw error;
   }
