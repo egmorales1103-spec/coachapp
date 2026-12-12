@@ -1,5 +1,5 @@
 import { dirname } from 'node:path';
-import Database from 'better-sqlite3';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { DATABASE_BUSY_TIMEOUT_MS } from '../../shared/app-config';
 import { removeSurplusCopies } from '../backup/folder';
 import { FOLDER_COPIES_KEPT } from '../backup/rules';

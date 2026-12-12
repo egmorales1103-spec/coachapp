@@ -20,11 +20,10 @@
     "instalador": "npm run build && electron-builder --config electron-builder.config.ts --win --publish never"
   },
   "dependencies": {
-    "better-sqlite3": "13.2.0"
+    "better-sqlite3-multiple-ciphers": "13.2.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
-    "@types/better-sqlite3": "9.6.0",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

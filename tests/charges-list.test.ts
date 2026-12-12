@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listChargesHandler } from '../src/main/charges/list';
 import { sumChargeAmounts } from '../src/main/charges/totals';

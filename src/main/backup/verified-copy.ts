@@ -1,5 +1,5 @@
 import { existsSync, renameSync, rmSync } from 'node:fs';
-import Database from 'better-sqlite3';
+import Database from 'better-sqlite3-multiple-ciphers';
 import type { AppDatabase } from '../db/open';
 
 export type VerifiedCopyErrorKind = 'copy-failed' | 'copy-invalid';

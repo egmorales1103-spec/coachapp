@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import Database from 'better-sqlite3';
+import Database from 'better-sqlite3-multiple-ciphers';
 import type { Charge } from '../../shared/membership';
 import type { Result } from '../../shared/result';
 import type { ContactStage } from '../../shared/rules/contact';

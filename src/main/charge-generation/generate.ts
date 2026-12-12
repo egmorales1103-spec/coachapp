@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import Database from 'better-sqlite3-multiple-ciphers';
 import type { ChargeGenerationOutcome } from '../../shared/charge-generation';
 import { ok, type Result, type RuleError } from '../../shared/result';
 import { CLOCK_BEHIND_WARNING, generateCharges } from '../../shared/rules/billing';
