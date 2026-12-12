@@ -1,14 +1,18 @@
 import { lstatSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import Database from 'better-sqlite3';
-import type { RestoreCandidateView, RestoreCopyKind } from '../../shared/restore';
+import type {
+  RestoreCandidateView,
+  RestoreCopyKind,
+  RestoreCopyProblem,
+} from '../../shared/restore';
 import { listFileNames } from '../backup/folder';
 import { parseCopyName } from '../backup/rules';
 import { MIGRATIONS } from '../db/migrations';
 
 export const REQUIRED_TABLES = ['contacts', 'memberships', 'charges'] as const;
 
-export type CopyProblem = 'missing' | 'invalid' | 'unreadable' | 'newer-version';
+export type CopyProblem = 'missing' | 'invalid' | 'unreadable' | 'too-large' | 'newer-version';
 
 export type CopyInspection =
   | { ok: true; schemaVersion: number; contactCount: number; chargeCount: number }
@@ -59,7 +63,7 @@ export function inspectCopy(
   try {
     const stats = lstatSync(copyPath);
     if (!stats.isFile()) return { ok: false, problem: 'invalid' };
-    if (stats.size > maxBytes) return { ok: false, problem: 'unreadable' };
+    if (stats.size > maxBytes) return { ok: false, problem: 'too-large' };
     copy = new Database(asRollbackJournalImage(readFileSync(copyPath)));
     const schemaVersion = copy.pragma('user_version', { simple: true }) as number;
     if (schemaVersion > appSchemaVersion) return { ok: false, problem: 'newer-version' };
@@ -101,6 +105,11 @@ function namesIn(folder: string): string[] {
   }
 }
 
+function viewProblemOf(problem: CopyProblem): RestoreCopyProblem {
+  if (problem === 'newer-version' || problem === 'too-large') return problem;
+  return 'unreadable';
+}
+
 function inspectionFields(inspection: CopyInspection) {
   if (inspection.ok) {
     const { schemaVersion, contactCount, chargeCount } = inspection;
@@ -110,8 +119,7 @@ function inspectionFields(inspection: CopyInspection) {
     schemaVersion: null,
     contactCount: null,
     chargeCount: null,
-    problem:
-      inspection.problem === 'newer-version' ? ('newer-version' as const) : ('unreadable' as const),
+    problem: viewProblemOf(inspection.problem),
   };
 }
 

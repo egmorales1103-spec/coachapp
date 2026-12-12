@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -165,6 +165,24 @@ describe('chooseRestoreFile', () => {
     );
 
     expect(view.problem).toBe('unreadable');
+  });
+
+  it('marca como demasiado grande una copia externa sobre el tope y no la restaura', async () => {
+    const { db, context } = setUp();
+    const external = join(root, 'grande.bak');
+    db.prepare('VACUUM INTO ?').run(external);
+    const size = statSync(external).size;
+    const small = { ...context, engineOverrides: { maxInspectableBytes: size - 1 } };
+    const view = valueOfOk(
+      await chooseRestoreFileHandler({ ...small, pickFile: async () => external }),
+    );
+
+    const result = await restoreCopyHandler(small, { id: view.id });
+
+    expect(view).toMatchObject({ problem: 'too-large', schemaVersion: null });
+    expect(errorCodeOf(result)).toBe('restore-copy-too-large');
+    expect(JSON.stringify(result)).not.toMatch(/grande\.bak|[A-Za-z]:\\\\/);
+    expect(calls.restarts).toBe(0);
   });
 
   it('responde con un error con código si el diálogo falla', async () => {

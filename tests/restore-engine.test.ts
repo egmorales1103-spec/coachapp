@@ -579,12 +579,12 @@ describe('restaurar: tope de tamaño de la copia', () => {
     expect(tablesOf(dataFile)).toEqual(copyTables);
   });
 
-  it('una copia un byte sobre el tope sale unreadable en el listado', () => {
+  it('una copia un byte sobre el tope sale too-large en el listado', () => {
     const { size } = copyWithSize();
 
     expect(
       listRestoreCandidates({ dataFolder, backupFolder, maxInspectableBytes: size - 1 })[0],
-    ).toMatchObject({ problem: 'unreadable', schemaVersion: null, contactCount: null });
+    ).toMatchObject({ problem: 'too-large', schemaVersion: null, contactCount: null });
   });
 
   it('una copia sobre el tope no se restaura: datos intactos, sin copia previa ni lectura a memoria', () => {
@@ -594,7 +594,7 @@ describe('restaurar: tope de tamaño de la copia', () => {
 
     const result = restoreFromCopy(db, optionsFor(copyPath, { maxInspectableBytes: size - 1 }));
 
-    expectError(result, 'restore-copy-unreadable');
+    expectError(result, 'restore-copy-too-large');
     expect(failures.readPaths).not.toContain(copyPath);
     expect(db.open).toBe(true);
     expect(filesIn(dataFolder)).toEqual(namesBefore);

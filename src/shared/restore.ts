@@ -1,6 +1,6 @@
 export type RestoreCopyKind = 'daily' | 'pre-migration' | 'pre-restore' | 'external';
 
-export type RestoreCopyProblem = 'newer-version' | 'unreadable';
+export type RestoreCopyProblem = 'newer-version' | 'unreadable' | 'too-large';
 
 export interface RestoreCandidateView {
   id: string;
@@ -17,6 +17,7 @@ export type RestoreErrorCode =
   | 'restore-copy-invalid'
   | 'restore-copy-newer-version'
   | 'restore-copy-unreadable'
+  | 'restore-copy-too-large'
   | 'restore-not-enough-space'
   | 'restore-pre-copy-failed'
   | 'restore-replace-failed'
