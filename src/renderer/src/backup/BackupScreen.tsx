@@ -22,6 +22,7 @@ import {
   SAVING_LABEL,
 } from './backup-view';
 import { RestorePanel } from './RestorePanel';
+import { RESTORE_FICTITIOUS_NOTE } from './restore-view';
 import type { BackupAction, BackupController } from './useBackupStatus';
 
 type BackupScreenProps = { controller: BackupController };
@@ -137,6 +138,8 @@ export function BackupScreen({
           </div>
         </div>
       )}
+
+      {isFictitious && <p className={styles.note}>{RESTORE_FICTITIOUS_NOTE}</p>}
 
       {backup !== null && !isFictitious && <RestorePanel today={backup.today} />}
     </section>

@@ -42,10 +42,11 @@ export const EMPTY_RESTORE_DESCRIPTION =
 export const UNKNOWN_DATE_TEXT = 'Fecha desconocida';
 export const UNKNOWN_VALUE_TEXT = '—';
 export const RESTORE_STALLED_MESSAGE =
-  'No se recibió respuesta de la restauración. Si la app no se reinicia sola, cerrala y volvela a abrir; tus datos de antes de restaurar quedan en una copia «Antes de restaurar».';
+  'No se recibió respuesta de la restauración. Tus datos pueden no haberse cambiado: revisalos y, si la app no se reinicia sola, cerrala y volvela a abrir.';
+export const RESTORE_FICTITIOUS_NOTE = 'Con datos ficticios no se restaura.';
 export const RESTORE_FILE_NOT_CHOSEN_CODE = 'restore-file-not-chosen';
 export const RESTORE_ID_INVALID_CODE = 'restore-id-invalid';
-export const RESTORE_STALL_TIMEOUT_MS = 20000;
+export const RESTORE_STALL_TIMEOUT_MS = 8000;
 
 const KIND_LABELS: Record<RestoreCopyKind, string> = {
   daily: 'Diaria',

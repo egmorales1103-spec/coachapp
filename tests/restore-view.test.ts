@@ -11,6 +11,9 @@ import {
   latestKnownSchemaVersion,
   listFromResult,
   problemText,
+  RESTORE_FICTITIOUS_NOTE,
+  RESTORE_STALL_TIMEOUT_MS,
+  RESTORE_STALLED_MESSAGE,
   relativeDaysText,
   restoreMessageFromErrors,
   rowActionLabel,
@@ -202,6 +205,20 @@ describe('isRestoreRefusal and shouldForgetExternalCopy', () => {
     expect(shouldForgetExternalCopy([{ code: 'restore-id-invalid', message: 'x' }])).toBe(true);
     expect(shouldForgetExternalCopy([{ code: 'restore-copy-not-found', message: 'x' }])).toBe(true);
     expect(shouldForgetExternalCopy([{ code: 'restore-copy-invalid', message: 'x' }])).toBe(false);
+  });
+});
+
+describe('stall and fictitious texts', () => {
+  it('waits 8 seconds before giving up on a lost response', () => {
+    expect(RESTORE_STALL_TIMEOUT_MS).toBe(8000);
+  });
+
+  it('does not promise a pre-restore copy when no answer arrived', () => {
+    expect(RESTORE_STALLED_MESSAGE).not.toMatch(/Antes de restaurar|copia/i);
+  });
+
+  it('says restoring is not possible with fictitious data', () => {
+    expect(RESTORE_FICTITIOUS_NOTE).toBe('Con datos ficticios no se restaura.');
   });
 });
 
