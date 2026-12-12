@@ -1,6 +1,6 @@
 export type RestoreCopyKind = 'daily' | 'pre-migration' | 'pre-restore' | 'external';
 
-export type RestoreCopyProblem = 'newer-version' | 'unreadable';
+export type RestoreCopyProblem = 'newer-version' | 'unreadable' | 'too-large';
 
 export interface RestoreCandidateView {
   id: string;
@@ -17,6 +17,7 @@ export type RestoreErrorCode =
   | 'restore-copy-invalid'
   | 'restore-copy-newer-version'
   | 'restore-copy-unreadable'
+  | 'restore-copy-too-large'
   | 'restore-not-enough-space'
   | 'restore-pre-copy-failed'
   | 'restore-replace-failed'
@@ -27,3 +28,9 @@ export type RestoreErrorCode =
 export type RestoreResult =
   | { ok: true; restoredFrom: string; preRestoreCopy: string; databaseClosed: true }
   | { ok: false; code: RestoreErrorCode; message: string; databaseClosed: boolean };
+
+export type RestoreChannelErrorCode = 'restore-id-invalid' | 'restore-file-not-chosen';
+
+export interface RestoreStarted {
+  restarting: true;
+}

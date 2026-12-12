@@ -20,6 +20,8 @@ const MESSAGES: Record<RestoreErrorCode, string> = {
     'La copia elegida es de una versión más nueva de la app. Actualizá la app antes de restaurarla. No se cambió nada.',
   'restore-copy-unreadable':
     'No se pudo leer la copia elegida. Revisá que no esté abierta en otro programa. No se cambió nada.',
+  'restore-copy-too-large':
+    'La copia elegida es demasiado grande para comprobarla desde la app. No se cambió nada.',
   'restore-not-enough-space':
     'No hay espacio libre suficiente en el disco para restaurar. Liberá espacio e intentá de nuevo. No se cambió nada.',
   'restore-pre-copy-failed':
@@ -35,6 +37,7 @@ const PROBLEM_CODES: Record<CopyProblem, RestoreErrorCode> = {
   missing: 'restore-copy-not-found',
   invalid: 'restore-copy-invalid',
   unreadable: 'restore-copy-unreadable',
+  'too-large': 'restore-copy-too-large',
   'newer-version': 'restore-copy-newer-version',
 };
 

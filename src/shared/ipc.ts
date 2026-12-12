@@ -15,6 +15,7 @@ import type {
   MembershipClosing,
 } from './membership';
 import type { Plan } from './plan';
+import type { RestoreCandidateView, RestoreStarted } from './restore';
 import type { Result } from './result';
 
 /**
@@ -61,6 +62,9 @@ export const IPC = {
   backupGetStatus: 'backup:getStatus',
   backupChooseFolder: 'backup:chooseFolder',
   backupRunNow: 'backup:runNow',
+  restoreListCopies: 'restore:listCopies',
+  restoreChooseFile: 'restore:chooseFile',
+  restoreRun: 'restore:run',
 } as const;
 
 export const IPC_EVENTS = {
@@ -163,4 +167,7 @@ export interface AppApi {
   getBackupStatus(): Promise<Result<BackupStatus>>;
   chooseBackupFolder(): Promise<Result<BackupStatus>>;
   runBackupNow(): Promise<Result<BackupStatus>>;
+  listRestoreCopies(): Promise<Result<RestoreCandidateView[]>>;
+  chooseRestoreFile(): Promise<Result<RestoreCandidateView>>;
+  restoreCopy(input: { id: unknown }): Promise<Result<RestoreStarted>>;
 }
