@@ -5,11 +5,17 @@ import {
   type StartupState,
   type StartupStatus,
 } from '../../shared/security';
+import { localToday } from '../clock';
 import type { DatabaseKey } from '../db/database-key';
 import type { Migration } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
 import { type AppDatabase, openDatabase } from '../db/open';
 import { AttemptLimiter } from './attempts';
+import {
+  type EncryptionStep,
+  encryptExistingData,
+  removeUnencryptedCopies,
+} from './encrypt-existing';
 import {
   createKeyMaterial,
   type KdfParams,
@@ -29,6 +35,9 @@ export interface SessionOptions {
   migrations?: readonly Migration[];
   kdfParams?: KdfParams;
   now?: () => number;
+  today?: () => string;
+  freeBytesIn?: (folder: string) => number;
+  afterStep?: (step: EncryptionStep) => void;
 }
 
 export interface UnlockedSession {
@@ -103,7 +112,7 @@ export class SecuritySession {
 
   startCreation(): Promise<{ recoveryCode: string }> {
     return this.inTurn(() => {
-      this.requireStatus(['create']);
+      this.requireStatus(['create', 'protect-existing']);
       const recoveryCode = generateRecoveryCode();
       this.pendingCreationCode = normalizeRecoveryCode(recoveryCode);
       return { recoveryCode };
@@ -112,7 +121,7 @@ export class SecuritySession {
 
   completeCreation(input: unknown): Promise<UnlockedSession> {
     return this.inTurn(async () => {
-      this.requireStatus(['create']);
+      const state = this.requireStatus(['create', 'protect-existing']);
       const secrets = readTextFields(input, NEW_SECRET_FIELDS);
       if (this.pendingCreationCode === null) throw fixedSecurityError('creation-not-started');
       const recoveryCode = this.pendingCreationCode;
@@ -121,7 +130,8 @@ export class SecuritySession {
         createKeyMaterial({ password, recoveryCode }, this.options.kdfParams),
       );
       await translatingKeyFileErrors(() => writeKeyFile(this.paths.keyFile, keyFile));
-      const session = this.openWithKey(key);
+      this.options.afterStep?.('key-file-written');
+      const session = this.openWithKey(key, state);
       this.pendingCreationCode = null;
       this.unlocked = true;
       return session;
@@ -132,10 +142,10 @@ export class SecuritySession {
     return this.inTurn(() => {
       const { password } = readTextFields(input, ['password']);
       return this.limiter.run(async () => {
-        this.requireStatus(['unlock']);
+        const state = this.requireStatus(['unlock']);
         const keyFile = await translatingKeyFileErrors(() => readKeyFile(this.paths.keyFile));
         const key = await translatingKeyFileErrors(() => unlockWithPassword(keyFile, password));
-        const session = this.openWithKey(key);
+        const session = this.openWithKey(key, state);
         this.unlocked = true;
         return session;
       });
@@ -165,7 +175,7 @@ export class SecuritySession {
 
   completeRecovery(input: unknown): Promise<UnlockedSession> {
     return this.inTurn(async () => {
-      this.requireStatus(['unlock']);
+      const state = this.requireStatus(['unlock']);
       const secrets = readTextFields(input, NEW_SECRET_FIELDS);
       if (this.pendingRecovery === null) throw fixedSecurityError('recovery-not-started');
       const { key, keyId, code: recoveryCode } = this.pendingRecovery;
@@ -173,7 +183,7 @@ export class SecuritySession {
       const keyFile = await translatingKeyFileErrors(() =>
         rewrapKey(key, keyId, { password, recoveryCode }, this.options.kdfParams),
       );
-      const session = this.openWithKey(key);
+      const session = this.openWithKey(key, state);
       try {
         await translatingKeyFileErrors(() => writeKeyFile(this.paths.keyFile, keyFile));
       } catch (error) {
@@ -186,12 +196,11 @@ export class SecuritySession {
     });
   }
 
-  private requireStatus(allowed: readonly StartupStatus[]): void {
+  private requireStatus(allowed: readonly StartupStatus[]): StartupState {
     if (this.unlocked) throw fixedSecurityError('already-unlocked');
     const state = readStartupState(this.options.folder);
-    if (!allowed.includes(state.status) || state.encryptionPending) {
-      throw fixedSecurityError('wrong-state');
-    }
+    if (!allowed.includes(state.status)) throw fixedSecurityError('wrong-state');
+    return state;
   }
 
   private inTurn<T>(operation: () => Promise<T> | T): Promise<T> {
@@ -200,9 +209,33 @@ export class SecuritySession {
     return result;
   }
 
-  private openWithKey(key: DatabaseKey): UnlockedSession {
-    const { isDevelopment, migrations = MIGRATIONS } = this.options;
+  private openWithKey(key: DatabaseKey, state: StartupState): UnlockedSession {
+    const { folder, isDevelopment, migrations = MIGRATIONS } = this.options;
+    const encryptionPending = state.status === 'protect-existing' || state.encryptionPending;
+    if (encryptionPending) {
+      const { today = localToday, freeBytesIn, afterStep } = this.options;
+      encryptExistingData({
+        folder,
+        key,
+        isDevelopment,
+        migrations,
+        today: today(),
+        freeBytesIn,
+        afterStep,
+      });
+    }
     const db = openDatabase(this.paths.data, migrations, { isDevelopment, key });
+    if (state.status === 'unlock' && !encryptionPending) this.removeUnencryptedCopiesOrWarn();
     return { db, key, keyFilePath: this.paths.keyFile };
+  }
+
+  private removeUnencryptedCopiesOrWarn(): void {
+    try {
+      removeUnencryptedCopies(this.options.folder);
+    } catch {
+      console.warn(
+        'No se pudieron borrar las copias sin cifrar; se reintenta en la próxima apertura.',
+      );
+    }
   }
 }
