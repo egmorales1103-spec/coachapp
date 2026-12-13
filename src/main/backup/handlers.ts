@@ -4,6 +4,7 @@ import type { BackupStatus } from '../../shared/backup';
 import { fail, ok, type Result } from '../../shared/result';
 import type { IsoDate } from '../../shared/rules/date';
 import { localToday } from '../clock';
+import type { DatabaseKey } from '../db/database-key';
 import type { AppDatabase } from '../db/open';
 import { readToday } from '../handler-input';
 import { latestDailyBackupResult, runDailyBackupAndKeepResult } from './daily';
@@ -25,6 +26,8 @@ export interface BackupContext {
   usesFictitiousData: boolean;
   pickFolder: () => Promise<string | null>;
   today?: () => string;
+  key?: DatabaseKey;
+  keyFilePath?: string;
 }
 
 const FOLDER_NOT_CHOSEN = 'No se eligió ninguna carpeta. Se sigue usando la anterior.';

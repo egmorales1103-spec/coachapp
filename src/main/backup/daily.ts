@@ -7,11 +7,12 @@ import {
   generateChargesAndKeepReport,
 } from '../charge-generation/generate';
 import { localToday } from '../clock';
+import type { DatabaseKey } from '../db/database-key';
 import type { AppDatabase } from '../db/open';
 import { listFileNames, removeSurplusCopies } from './folder';
 import { DAILY_BACKUPS_KEPT, dailyBackupName, needsDailyBackup } from './rules';
 import { readBackupFolder } from './settings';
-import { writeVerifiedCopy } from './verified-copy';
+import { toCopyProtection, writeVerifiedCopy } from './verified-copy';
 
 const BACKUP_FAILED: DailyBackupResult = {
   outcome: 'backup-failed',
@@ -35,6 +36,8 @@ export interface DailyBackupOptions {
   dataFolder: string;
   today: string;
   isDevelopment: boolean;
+  key?: DatabaseKey;
+  keyFilePath?: string;
 }
 
 function isExistingFolder(path: string): boolean {
@@ -60,7 +63,7 @@ function pruneDailyBackups(folder: string, newName: string, isDevelopment: boole
 
 export function runDailyBackup(
   db: AppDatabase,
-  { settingsPath, dataFolder, today, isDevelopment }: DailyBackupOptions,
+  { settingsPath, dataFolder, today, isDevelopment, key, keyFilePath }: DailyBackupOptions,
 ): DailyBackupResult {
   const folder = readBackupFolder(settingsPath, dataFolder);
   if (folder === null) return NO_FOLDER;
@@ -74,11 +77,14 @@ export function runDailyBackup(
     if (!needsDailyBackup(names, date.value)) return { outcome: 'already-today' };
     const leftover = `${name}.parcial`;
     if (names.includes(leftover)) rmSync(join(folder, leftover));
-    writeVerifiedCopy(db, join(folder, name));
+    writeVerifiedCopy(db, join(folder, name), toCopyProtection(key, keyFilePath));
   } catch {
     return BACKUP_FAILED;
   }
-  return { outcome: 'created', pruneFailed: !pruneDailyBackups(folder, name, isDevelopment) };
+  return {
+    outcome: 'created',
+    pruneFailed: !pruneDailyBackups(folder, name, isDevelopment),
+  };
 }
 
 export interface StartupBackupOptions {
@@ -87,6 +93,8 @@ export interface StartupBackupOptions {
   isDevelopment: boolean;
   usesFictitiousData: boolean;
   today?: () => string;
+  key?: DatabaseKey;
+  keyFilePath?: string;
 }
 
 let latestResult: DailyBackupResult | null = null;
@@ -101,11 +109,20 @@ export function runDailyBackupAndKeepResult(
     isDevelopment,
     usesFictitiousData,
     today = localToday,
+    key,
+    keyFilePath,
   }: StartupBackupOptions,
 ): DailyBackupResult {
   latestResult = usesFictitiousData
     ? { outcome: 'disabled-fictitious' }
-    : runDailyBackup(db, { settingsPath, dataFolder, today: today(), isDevelopment });
+    : runDailyBackup(db, {
+        settingsPath,
+        dataFolder,
+        today: today(),
+        isDevelopment,
+        key,
+        keyFilePath,
+      });
   return latestResult;
 }
 

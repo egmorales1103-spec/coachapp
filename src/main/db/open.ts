@@ -18,12 +18,13 @@ export type AppDatabase = Database.Database;
 export interface OpenOptions {
   isDevelopment: boolean;
   key?: DatabaseKey;
+  keyFilePath?: string;
 }
 
 export function openDatabase(
   filePath: string,
   migrations: readonly Migration[] = MIGRATIONS,
-  { isDevelopment, key }: OpenOptions = { isDevelopment: true },
+  { isDevelopment, key, keyFilePath }: OpenOptions = { isDevelopment: true },
 ): AppDatabase {
   const validKey = key === undefined ? undefined : parseDatabaseKey(key);
   const db = new Database(filePath, { timeout: DATABASE_BUSY_TIMEOUT_MS });
@@ -34,7 +35,10 @@ export function openDatabase(
     db.pragma('foreign_keys = ON');
     const { current, pending } = planMigrations(db, migrations);
     if (current >= 1 && pending.length > 0) {
-      newCopyName = createPremigrationCopy(db, filePath, current);
+      newCopyName = createPremigrationCopy(db, filePath, current, new Date(), {
+        key: validKey,
+        keyFilePath,
+      });
       copySaved = true;
     }
     runMigrations(db, migrations);

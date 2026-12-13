@@ -1,7 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { VerifiedCopyError, writeVerifiedCopy } from '../backup/verified-copy';
+import { toCopyProtection, VerifiedCopyError, writeVerifiedCopy } from '../backup/verified-copy';
 import { localToday } from '../clock';
+import type { DatabaseKey } from './database-key';
 import type { AppDatabase } from './open';
 
 export type PremigrationCopyErrorKind = 'copy-failed' | 'copy-invalid';
@@ -51,10 +52,11 @@ export function createPremigrationCopy(
   filePath: string,
   fromVersion: number,
   now: Date = new Date(),
+  { key, keyFilePath }: { key?: DatabaseKey; keyFilePath?: string } = {},
 ): string {
   try {
     const copyName = nextCopyName(filePath, fromVersion, now);
-    writeVerifiedCopy(db, join(dirname(filePath), copyName));
+    writeVerifiedCopy(db, join(dirname(filePath), copyName), toCopyProtection(key, keyFilePath));
     return copyName;
   } catch (error) {
     throw describeCopyError(error);
