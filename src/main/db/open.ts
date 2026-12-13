@@ -31,13 +31,8 @@ export function openDatabase(
   let newCopyName: string | undefined;
   try {
     unlockDatabase(db, validKey);
-    // SQLite no revisa las claves foráneas si no se le pide en cada conexión.
     db.pragma('foreign_keys = ON');
-    // Antes de WAL: si la base es de una versión futura, se rechaza sin tocarla.
-    // planMigrations ya rechaza ahí una lista mala, una versión inválida o una base futura,
-    // así que solo se copia lo que de verdad se va a migrar.
     const { current, pending } = planMigrations(db, migrations);
-    // Versión 0 es un archivo nuevo: no hay nada que proteger.
     if (current >= 1 && pending.length > 0) {
       newCopyName = createPremigrationCopy(db, filePath, current);
       copySaved = true;
@@ -46,12 +41,9 @@ export function openDatabase(
     if (newCopyName !== undefined) {
       prunePremigrationCopies(dirname(filePath), newCopyName, isDevelopment);
     }
-    // WAL evita que una escritura interrumpida dañe el archivo principal.
     db.pragma('journal_mode = WAL');
     return db;
   } catch (error) {
-    // Si el archivo está dañado hay que soltarlo: abierto, Windows lo bloquea
-    // y no se podría reemplazar por un respaldo.
     db.close();
     if (copySaved && error instanceof MigrationError && error.kind === 'failed') {
       throw new MigrationError(

@@ -6,7 +6,6 @@ import type { AppDatabase } from './open';
 
 export type PremigrationCopyErrorKind = 'copy-failed' | 'copy-invalid';
 
-/** El mensaje va en español y sin rutas: se puede mostrar tal cual. */
 export class PremigrationCopyError extends Error {
   constructor(
     readonly kind: PremigrationCopyErrorKind,
