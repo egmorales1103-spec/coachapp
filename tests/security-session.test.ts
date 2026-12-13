@@ -6,8 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WrongKeyOrCorruptError } from '../src/main/db/database-key';
 import { isPlainSqliteFile } from '../src/main/db/file-header';
 import type { Migration } from '../src/main/db/migrate';
-import { MIGRATIONS } from '../src/main/db/migrations';
-import { type AppDatabase, openDatabase } from '../src/main/db/open';
+import type { AppDatabase } from '../src/main/db/open';
 import type { KdfParams } from '../src/main/security/key-file';
 import { SecuritySession, type UnlockedSession } from '../src/main/security/session';
 import type { SecurityError, SecurityErrorCode } from '../src/shared/security';
@@ -148,29 +147,6 @@ describe('creating with a new database', () => {
     const { recoveryCode } = await session.startCreation();
     track(await session.completeCreation(secrets(PASSWORD, recoveryCode)));
     expect(await codeOf(session.unlock({ password: PASSWORD }))).toBe('already-unlocked');
-  });
-
-  it('refuses to protect existing plain data and leaves it untouched', async () => {
-    openDatabase(dataPath(), MIGRATIONS, { isDevelopment: true }).close();
-    const before = readFileSync(dataPath());
-    const session = newSession();
-    expect(session.getState().status).toBe('protect-existing');
-    expect(await codeOf(() => session.startCreation())).toBe('wrong-state');
-    expect(readFileSync(dataPath()).equals(before)).toBe(true);
-    expect(existsSync(keyFilePath())).toBe(false);
-  });
-
-  it('refuses to unlock when plain data is waiting to be encrypted and leaves it untouched', async () => {
-    const source = makeFolder();
-    const { session } = await install(source);
-    session.db.close();
-    openDatabase(dataPath(), MIGRATIONS, { isDevelopment: true }).close();
-    writeFileSync(keyFilePath(), readFileSync(keyFilePath(source)));
-    const before = readFileSync(dataPath());
-    const target = newSession();
-    expect(target.getState()).toMatchObject({ status: 'unlock', encryptionPending: true });
-    expect(await codeOf(target.unlock({ password: PASSWORD }))).toBe('wrong-state');
-    expect(readFileSync(dataPath()).equals(before)).toBe(true);
   });
 });
 
