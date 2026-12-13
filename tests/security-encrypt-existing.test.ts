@@ -346,7 +346,8 @@ describe('cutting the encryption at every step and opening again', () => {
 
         const later = track(await newSession(snapshot).unlock({ password: PASSWORD }));
         expect(fingerprintOf(later.db).rowCounts).toEqual(expectedCounts);
-        expect(unencryptedCopiesIn(snapshot)).toEqual([]);
+        const hasRows = content.contacts + content.plans > 0;
+        expect(unencryptedCopiesIn(snapshot).length > 0).toBe(!hasRows);
       });
     }
   }
@@ -754,4 +755,43 @@ describe('removing the plain copies only when datos.db was there', () => {
       expect(plainRowCounts(join(folder, COPY_NAME)).contacts).toBe(3);
     });
   }
+});
+
+describe('removing the plain copies only when the open database holds data', () => {
+  it('keeps the copy across two openings when the database was recreated empty', async () => {
+    const unlocked = await protectExisting({ contacts: 3, plans: 0 });
+    unlocked.db.close();
+    for (const suffix of ['', '-wal', '-shm']) rmSync(`${dataPath()}${suffix}`, { force: true });
+
+    track(await newSession().unlock({ password: PASSWORD })).db.close();
+    const second = track(await newSession().unlock({ password: PASSWORD }));
+    expect(contactNames(second.db)).toEqual([]);
+    second.db.close();
+
+    expect(unencryptedCopiesIn()).toEqual([COPY_NAME]);
+    expect(plainRowCounts(join(folder, COPY_NAME)).contacts).toBe(3);
+  });
+
+  it('keeps removing the copy when the database has real data', async () => {
+    const unlocked = await protectExisting({ contacts: 3, plans: 0 });
+    unlocked.db.close();
+    track(await newSession().unlock({ password: PASSWORD })).db.close();
+    expect(unencryptedCopiesIn()).toEqual([]);
+  });
+
+  it('is enough to have rows in a single table', async () => {
+    const unlocked = await protectExisting({ contacts: 0, plans: 1 });
+    unlocked.db.close();
+    expect(unencryptedCopiesIn()).toEqual([COPY_NAME]);
+    track(await newSession().unlock({ password: PASSWORD })).db.close();
+    expect(unencryptedCopiesIn()).toEqual([]);
+  });
+
+  it('does not count the seeded app_state row as data', async () => {
+    const unlocked = await protectExisting({ contacts: 0, plans: 0 });
+    expect(unlocked.db.prepare('SELECT COUNT(*) FROM app_state').pluck().get()).toBe(1);
+    unlocked.db.close();
+    track(await newSession().unlock({ password: PASSWORD })).db.close();
+    expect(unencryptedCopiesIn()).toEqual([COPY_NAME]);
+  });
 });
