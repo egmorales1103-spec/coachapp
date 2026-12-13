@@ -71,7 +71,7 @@ async function install(
   password = PASSWORD,
 ): Promise<{ recoveryCode: string; session: UnlockedSession }> {
   const session = newSession(inFolder);
-  const { recoveryCode } = session.startCreation();
+  const { recoveryCode } = await session.startCreation();
   const unlocked = track(await session.completeCreation(secrets(password, recoveryCode)));
   return { recoveryCode, session: unlocked };
 }
@@ -145,7 +145,7 @@ describe('creating with a new database', () => {
 
   it('says already-unlocked on a second unlock of the same session', async () => {
     const session = newSession();
-    const { recoveryCode } = session.startCreation();
+    const { recoveryCode } = await session.startCreation();
     track(await session.completeCreation(secrets(PASSWORD, recoveryCode)));
     expect(await codeOf(session.unlock({ password: PASSWORD }))).toBe('already-unlocked');
   });
@@ -189,7 +189,7 @@ describe('invalid or missing data when creating', () => {
     ['long password', secrets('x'.repeat(129), ''), 'password-too-long'],
   ])('rejects a %s without writing anything', async (_name, input, code) => {
     const session = newSession();
-    session.startCreation();
+    await session.startCreation();
     expect(await codeOf(session.completeCreation(input))).toBe(code);
     expect(existsSync(keyFilePath())).toBe(false);
     expect(existsSync(dataPath())).toBe(false);
@@ -197,15 +197,15 @@ describe('invalid or missing data when creating', () => {
 
   it('rejects a repeat that differs', async () => {
     const session = newSession();
-    session.startCreation();
+    await session.startCreation();
     const input = { ...secrets(PASSWORD, ''), passwordRepeat: `${PASSWORD}x` };
     expect(await codeOf(session.completeCreation(input))).toBe('password-mismatch');
   });
 
   it('rejects a code that is not the one shown and writes nothing', async () => {
     const session = newSession();
-    session.startCreation();
-    const other = newSession().startCreation().recoveryCode;
+    await session.startCreation();
+    const other = (await newSession().startCreation()).recoveryCode;
     expect(await codeOf(session.completeCreation(secrets(PASSWORD, other)))).toBe(
       'recovery-code-mismatch',
     );
@@ -224,15 +224,15 @@ describe('invalid or missing data when creating', () => {
     { ...secrets(PASSWORD, 'x'), passwordRepeat: 5 },
   ])('rejects a malformed input %#', async (input) => {
     const session = newSession();
-    session.startCreation();
+    await session.startCreation();
     expect(await codeOf(session.completeCreation(input))).toBe('invalid-input');
     expect(vi.mocked(scrypt)).not.toHaveBeenCalled();
   });
 
   it('replaces the pending code when startCreation is called again', async () => {
     const session = newSession();
-    const first = session.startCreation().recoveryCode;
-    const second = session.startCreation().recoveryCode;
+    const first = (await session.startCreation()).recoveryCode;
+    const second = (await session.startCreation()).recoveryCode;
     expect(await codeOf(session.completeCreation(secrets(PASSWORD, first)))).toBe(
       'recovery-code-mismatch',
     );
@@ -241,7 +241,7 @@ describe('invalid or missing data when creating', () => {
 
   it('rejects two creations at the same time', async () => {
     const session = newSession();
-    const { recoveryCode } = session.startCreation();
+    const { recoveryCode } = await session.startCreation();
     const results = await Promise.allSettled([
       session.completeCreation(secrets(PASSWORD, recoveryCode)),
       session.completeCreation(secrets(PASSWORD, recoveryCode)),
@@ -466,7 +466,7 @@ describe('when something fails', () => {
   it('reports key-file-write-failed and creates nothing when the key file cannot be written', async () => {
     mkdirSync(`${keyFilePath()}.parcial`);
     const session = newSession();
-    const { recoveryCode } = session.startCreation();
+    const { recoveryCode } = await session.startCreation();
     expect(await codeOf(session.completeCreation(secrets(PASSWORD, recoveryCode)))).toBe(
       'key-file-write-failed',
     );
@@ -484,7 +484,7 @@ describe('when something fails', () => {
       },
     };
     const cut = newSession(folder, { migrations: [failingMigration] });
-    const { recoveryCode } = cut.startCreation();
+    const { recoveryCode } = await cut.startCreation();
     await expect(cut.completeCreation(secrets(PASSWORD, recoveryCode))).rejects.toThrow();
     expect(existsSync(keyFilePath())).toBe(true);
 
