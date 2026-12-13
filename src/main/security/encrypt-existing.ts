@@ -9,6 +9,7 @@ import {
   exportToEncryptedFile,
   fingerprintOf,
   openEncryptedReadOnly,
+  rowCountsOf,
 } from '../db/encrypted-export';
 import type { Migration } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
@@ -47,6 +48,14 @@ function nextUnencryptedCopyName(names: readonly string[], date: string): string
   }, 0);
   const suffix = highest === 0 ? '' : `-${highest + 1}`;
   return `datos.db.sin-cifrar-${date}${suffix}.bak`;
+}
+
+const SEEDED_TABLES = ['app_state'];
+
+export function hasUserData(db: AppDatabase): boolean {
+  return Object.entries(rowCountsOf(db)).some(
+    ([table, rows]) => !SEEDED_TABLES.includes(table) && rows > 0,
+  );
 }
 
 export function removeUnencryptedCopies(folder: string): void {

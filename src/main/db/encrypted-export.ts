@@ -28,7 +28,7 @@ export function openEncryptedReadOnly(path: string, key: DatabaseKey): Database.
   }
 }
 
-export function fingerprintOf(db: Database.Database): DatabaseFingerprint {
+export function rowCountsOf(db: Database.Database): Record<string, number> {
   const tables = db
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
     .pluck()
@@ -38,10 +38,14 @@ export function fingerprintOf(db: Database.Database): DatabaseFingerprint {
     const quoted = `"${table.replaceAll('"', '""')}"`;
     rowCounts[table] = db.prepare(`SELECT COUNT(*) FROM ${quoted}`).pluck().get() as number;
   }
+  return rowCounts;
+}
+
+export function fingerprintOf(db: Database.Database): DatabaseFingerprint {
   return {
     integrity: db.pragma('integrity_check', { simple: true }),
     userVersion: db.pragma('user_version', { simple: true }),
-    rowCounts,
+    rowCounts: rowCountsOf(db),
   };
 }
 

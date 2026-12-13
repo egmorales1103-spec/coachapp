@@ -14,6 +14,7 @@ import { AttemptLimiter } from './attempts';
 import {
   type EncryptionStep,
   encryptExistingData,
+  hasUserData,
   removeUnencryptedCopies,
 } from './encrypt-existing';
 import {
@@ -226,7 +227,7 @@ export class SecuritySession {
       });
     }
     const db = openDatabase(this.paths.data, migrations, { isDevelopment, key });
-    if (state.status === 'unlock' && !encryptionPending && dataWasPresent) {
+    if (state.status === 'unlock' && !encryptionPending && dataWasPresent && hasUserData(db)) {
       this.removeUnencryptedCopiesOrWarn();
     }
     return { db, key, keyFilePath: this.paths.keyFile };
