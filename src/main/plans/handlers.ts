@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { readOwnField } from '../../shared/own-field';
 import { duplicatePlanName, type Plan } from '../../shared/plan';
 import { fail, ok, type Result } from '../../shared/result';

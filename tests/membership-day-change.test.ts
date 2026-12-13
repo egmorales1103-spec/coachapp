@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateMissingCharges } from '../src/main/charge-generation/generate';
 import { payChargeHandler, voidChargeHandler } from '../src/main/charges/handlers';

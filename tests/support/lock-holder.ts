@@ -12,7 +12,7 @@ export interface LockHolder {
 const REPO_ROOT = join(__dirname, '..', '..');
 
 const LOCK_HOLDER_SCRIPT = `
-const Database = require('better-sqlite3');
+const Database = require('better-sqlite3-multiple-ciphers');
 const [databasePath, mode, holdMs] = process.argv.slice(1);
 const db = new Database(databasePath);
 db.exec('BEGIN ' + mode);

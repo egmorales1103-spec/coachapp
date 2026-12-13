@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import Database from 'better-sqlite3';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import { createContactHandler } from '../src/main/contacts/handlers';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';

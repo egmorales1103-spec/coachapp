@@ -8,13 +8,10 @@ const config: Configuration = {
   files: [
     'out/**/*',
     'package.json',
-    // De SQLite solo viaja el binario de Windows de 64 bits.
-    '!node_modules/better-sqlite3/{deps,src}/**',
-    '!node_modules/better-sqlite3/prebuilds/!(win32-x64.node)',
+    '!node_modules/better-sqlite3-multiple-ciphers/{deps,src}/**',
+    '!node_modules/better-sqlite3-multiple-ciphers/prebuilds/!(win32-x64.node)',
   ],
-  // El binario de SQLite no puede ejecutarse dentro del paquete comprimido.
-  asarUnpack: ['node_modules/better-sqlite3/prebuilds/**'],
-  // Desde better-sqlite3 13 el binario ya viene listo: no hay que recompilarlo.
+  asarUnpack: ['node_modules/better-sqlite3-multiple-ciphers/prebuilds/**'],
   npmRebuild: false,
   win: { target: 'nsis' },
   nsis: {
