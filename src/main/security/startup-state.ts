@@ -15,10 +15,14 @@ export function dataPathsIn(folder: string): DataPaths {
   return { data, keyFile: join(folder, KEY_FILE_NAME), encrypting: `${data}.cifrando` };
 }
 
+export function hasNonEmptyData(dataPath: string): boolean {
+  return existsSync(dataPath) && statSync(dataPath).size > 0;
+}
+
 export function readStartupState(folder: string): StartupState {
   const paths = dataPathsIn(folder);
   const hasKeyFile = existsSync(paths.keyFile);
-  const hasData = existsSync(paths.data) && statSync(paths.data).size > 0;
+  const hasData = hasNonEmptyData(paths.data);
   const isPlain = hasData && isPlainSqliteFile(paths.data);
   if (hasKeyFile) return { status: 'unlock', encryptionPending: isPlain };
   if (!hasData) return { status: 'create', encryptionPending: false };

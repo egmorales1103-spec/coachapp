@@ -27,7 +27,7 @@ import {
   writeKeyFile,
 } from './key-file';
 import { generateRecoveryCode } from './recovery-code';
-import { type DataPaths, dataPathsIn, readStartupState } from './startup-state';
+import { type DataPaths, dataPathsIn, hasNonEmptyData, readStartupState } from './startup-state';
 
 export interface SessionOptions {
   folder: string;
@@ -211,6 +211,7 @@ export class SecuritySession {
 
   private openWithKey(key: DatabaseKey, state: StartupState): UnlockedSession {
     const { folder, isDevelopment, migrations = MIGRATIONS } = this.options;
+    const dataWasPresent = hasNonEmptyData(this.paths.data);
     const encryptionPending = state.status === 'protect-existing' || state.encryptionPending;
     if (encryptionPending) {
       const { today = localToday, freeBytesIn, afterStep } = this.options;
@@ -225,7 +226,9 @@ export class SecuritySession {
       });
     }
     const db = openDatabase(this.paths.data, migrations, { isDevelopment, key });
-    if (state.status === 'unlock' && !encryptionPending) this.removeUnencryptedCopiesOrWarn();
+    if (state.status === 'unlock' && !encryptionPending && dataWasPresent) {
+      this.removeUnencryptedCopiesOrWarn();
+    }
     return { db, key, keyFilePath: this.paths.keyFile };
   }
 
