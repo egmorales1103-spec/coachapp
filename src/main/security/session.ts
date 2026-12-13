@@ -90,7 +90,7 @@ export class SecuritySession {
   private pendingCreationCode: string | null = null;
   private pendingRecovery: { key: DatabaseKey; keyId: string; code: string } | null = null;
   private unlocked = false;
-  private busy = false;
+  private turns: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: SessionOptions) {
     this.limiter = new AttemptLimiter(options.now);
@@ -101,15 +101,17 @@ export class SecuritySession {
     return { ...readStartupState(this.options.folder), waitSeconds: this.limiter.waitSeconds() };
   }
 
-  startCreation(): { recoveryCode: string } {
-    this.requireStatus(['create']);
-    const recoveryCode = generateRecoveryCode();
-    this.pendingCreationCode = normalizeRecoveryCode(recoveryCode);
-    return { recoveryCode };
+  startCreation(): Promise<{ recoveryCode: string }> {
+    return this.inTurn(() => {
+      this.requireStatus(['create']);
+      const recoveryCode = generateRecoveryCode();
+      this.pendingCreationCode = normalizeRecoveryCode(recoveryCode);
+      return { recoveryCode };
+    });
   }
 
   completeCreation(input: unknown): Promise<UnlockedSession> {
-    return this.exclusive(async () => {
+    return this.inTurn(async () => {
       this.requireStatus(['create']);
       const secrets = readTextFields(input, NEW_SECRET_FIELDS);
       if (this.pendingCreationCode === null) throw fixedSecurityError('creation-not-started');
@@ -127,38 +129,42 @@ export class SecuritySession {
   }
 
   unlock(input: unknown): Promise<UnlockedSession> {
-    const { password } = readTextFields(input, ['password']);
-    return this.limiter.run(async () => {
-      this.requireStatus(['unlock']);
-      const keyFile = await translatingKeyFileErrors(() => readKeyFile(this.paths.keyFile));
-      const key = await translatingKeyFileErrors(() => unlockWithPassword(keyFile, password));
-      const session = this.openWithKey(key);
-      this.unlocked = true;
-      return session;
+    return this.inTurn(() => {
+      const { password } = readTextFields(input, ['password']);
+      return this.limiter.run(async () => {
+        this.requireStatus(['unlock']);
+        const keyFile = await translatingKeyFileErrors(() => readKeyFile(this.paths.keyFile));
+        const key = await translatingKeyFileErrors(() => unlockWithPassword(keyFile, password));
+        const session = this.openWithKey(key);
+        this.unlocked = true;
+        return session;
+      });
     });
   }
 
   startRecovery(input: unknown): Promise<{ newRecoveryCode: string }> {
-    const { recoveryCode } = readTextFields(input, ['recoveryCode']);
-    return this.limiter.run(async () => {
-      this.requireStatus(['unlock']);
-      const keyFile = await translatingKeyFileErrors(() => readKeyFile(this.paths.keyFile));
-      const key = await translatingKeyFileErrors(() =>
-        unlockWithRecoveryCode(keyFile, recoveryCode),
-      );
-      this.pendingRecovery?.key.fill(0);
-      const newRecoveryCode = generateRecoveryCode();
-      this.pendingRecovery = {
-        key,
-        keyId: keyFile.keyId,
-        code: normalizeRecoveryCode(newRecoveryCode) ?? '',
-      };
-      return { newRecoveryCode };
+    return this.inTurn(() => {
+      const { recoveryCode } = readTextFields(input, ['recoveryCode']);
+      return this.limiter.run(async () => {
+        this.requireStatus(['unlock']);
+        const keyFile = await translatingKeyFileErrors(() => readKeyFile(this.paths.keyFile));
+        const key = await translatingKeyFileErrors(() =>
+          unlockWithRecoveryCode(keyFile, recoveryCode),
+        );
+        this.pendingRecovery?.key.fill(0);
+        const newRecoveryCode = generateRecoveryCode();
+        this.pendingRecovery = {
+          key,
+          keyId: keyFile.keyId,
+          code: normalizeRecoveryCode(newRecoveryCode) ?? '',
+        };
+        return { newRecoveryCode };
+      });
     });
   }
 
   completeRecovery(input: unknown): Promise<UnlockedSession> {
-    return this.exclusive(async () => {
+    return this.inTurn(async () => {
       this.requireStatus(['unlock']);
       const secrets = readTextFields(input, NEW_SECRET_FIELDS);
       if (this.pendingRecovery === null) throw fixedSecurityError('recovery-not-started');
@@ -188,14 +194,10 @@ export class SecuritySession {
     }
   }
 
-  private async exclusive<T>(action: () => Promise<T>): Promise<T> {
-    if (this.busy) throw fixedSecurityError('wrong-state');
-    this.busy = true;
-    try {
-      return await action();
-    } finally {
-      this.busy = false;
-    }
+  private inTurn<T>(operation: () => Promise<T> | T): Promise<T> {
+    const result = this.turns.then(operation);
+    this.turns = result.catch(() => undefined);
+    return result;
   }
 
   private openWithKey(key: DatabaseKey): UnlockedSession {
