@@ -3692,7 +3692,7 @@
       "workstream": "entrega_3",
       "jornada": null,
       "title": "T-43 Archivo de clave protegido por la contraseña y por el código, con pruebas",
-      "description": "Archivo de clave protegido por la contraseña y por el código, con pruebas. Depende de: T-02, D31. Sin fecha propia: se entrega con E3 Respaldo y protección (referencia 2027-01-10).",
+      "description": "Archivo de clave protegido por la contraseña y por el código, con pruebas. Depende de: T-02, D31. Sin fecha propia: se entrega con E3 Respaldo y protección (referencia 2027-01-10). Integrada el 13 dic 2026 en el PR #95. Ficha aprobada el 13 dic 2026 (docs/tareas/T-43-a-T-46-contrasena-y-cifrado.md). T-44a usa createKeyMaterial, unlockWithPassword, unlockWithRecoveryCode, rewrapKey, readKeyFile y writeKeyFile de src/main/security/key-file.ts.",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -3709,7 +3709,7 @@
       "independent_verifier": true,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "integrada",
       "tags": [
         "coachdesk",
         "entrega-3",
