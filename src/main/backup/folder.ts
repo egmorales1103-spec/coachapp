@@ -1,6 +1,7 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { type CopyKind, copiesToRemove } from './rules';
+import { KEY_FILE_SUFFIX } from './verified-copy';
 
 export function listFileNames(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true })
@@ -17,6 +18,7 @@ export function removeSurplusCopies(
   for (const name of copiesToRemove(listFileNames(folder), kind, options)) {
     try {
       rmSync(join(folder, name), { force: true });
+      rmSync(join(folder, `${name}${KEY_FILE_SUFFIX}`), { force: true });
     } catch (error) {
       failures.push(error);
     }
