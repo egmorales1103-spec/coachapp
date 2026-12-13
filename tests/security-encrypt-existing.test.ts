@@ -12,14 +12,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WrongKeyOrCorruptError } from '../src/main/db/database-key';
+import { toRawKeyPragma, WrongKeyOrCorruptError } from '../src/main/db/database-key';
 import { fingerprintOf } from '../src/main/db/encrypted-export';
 import { isPlainSqliteFile } from '../src/main/db/file-header';
 import type { Migration } from '../src/main/db/migrate';
 import { MIGRATIONS } from '../src/main/db/migrations';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import type { EncryptionStep } from '../src/main/security/encrypt-existing';
-import type { KdfParams } from '../src/main/security/key-file';
+import { type KdfParams, readKeyFile, unlockWithPassword } from '../src/main/security/key-file';
 import { SecuritySession, type UnlockedSession } from '../src/main/security/session';
 import type { SecurityError, SecurityErrorCode } from '../src/shared/security';
 
@@ -679,4 +679,79 @@ describe('removing the plain copies', () => {
     track(await newSession().unlock({ password: PASSWORD })).db.close();
     expect(unencryptedCopiesIn()).toEqual([]);
   });
+});
+
+describe('an encrypted copy that differs from the original', () => {
+  const mutations: { name: string; apply: (db: Database.Database) => void }[] = [
+    {
+      name: 'one row fewer in a table',
+      apply: (db) => {
+        db.prepare('DELETE FROM contacts WHERE id = (SELECT MIN(id) FROM contacts)').run();
+      },
+    },
+    {
+      name: 'a different user_version',
+      apply: (db) => {
+        db.pragma('user_version = 99');
+      },
+    },
+  ];
+
+  for (const { name, apply } of mutations) {
+    it(`fails with encryption-failed and replaces nothing when the copy has ${name}`, async () => {
+      const { failure } = await failPendingCreation(
+        { contacts: 4, plans: 1 },
+        { freeBytesIn: () => 0 },
+      );
+      expect(failure).toBeInstanceOf(Error);
+      const key = await unlockWithPassword(readKeyFile(keyFilePath()), PASSWORD);
+      const original = readFileSync(dataPath());
+      const originalCounts = plainRowCounts(dataPath());
+
+      const session = newSession(folder, {
+        afterStep: (step) => {
+          if (step !== 'encrypting-file-created') return;
+          const copy = new Database(encryptingPath());
+          try {
+            copy.pragma("cipher = 'sqlcipher'");
+            copy.pragma('legacy = 4');
+            copy.pragma(toRawKeyPragma(key));
+            apply(copy);
+          } finally {
+            copy.close();
+          }
+        },
+      });
+      expect(await codeOf(session.unlock({ password: PASSWORD }))).toBe('encryption-failed');
+
+      expect(readFileSync(dataPath()).equals(original)).toBe(true);
+      expect(isPlainSqliteFile(dataPath())).toBe(true);
+      expect(namesIn().filter((entry) => entry.includes('cifrando'))).toEqual([]);
+      expect(unencryptedCopiesIn()).toEqual([COPY_NAME]);
+      expect(plainRowCounts(join(folder, COPY_NAME))).toEqual(originalCounts);
+      expect(newSession().getState()).toMatchObject({ status: 'unlock', encryptionPending: true });
+    });
+  }
+});
+
+describe('removing the plain copies only when datos.db was there', () => {
+  for (const [name, prepare] of [
+    ['is missing', () => rmSync(dataPath(), { force: true })],
+    ['is empty', () => writeFileSync(dataPath(), '')],
+  ] as const) {
+    it(`keeps the plain copy and opens an empty database when datos.db ${name}`, async () => {
+      const unlocked = await protectExisting({ contacts: 3, plans: 0 });
+      unlocked.db.close();
+      for (const suffix of ['-wal', '-shm']) rmSync(`${dataPath()}${suffix}`, { force: true });
+      prepare();
+      expect(unencryptedCopiesIn()).toEqual([COPY_NAME]);
+
+      const reopened = track(await newSession().unlock({ password: PASSWORD }));
+
+      expect(contactNames(reopened.db)).toEqual([]);
+      expect(isPlainSqliteFile(dataPath())).toBe(false);
+      expect(unencryptedCopiesIn()).toEqual([COPY_NAME]);
+      expect(plainRowCounts(join(folder, COPY_NAME)).contacts).toBe(3);
+    });
+  }
 });
