@@ -43,10 +43,76 @@ describe('checkNewPassword', () => {
     ['solo espacios', ' '.repeat(12), 'password-blank'],
     ['más del máximo', 'a'.repeat(PASSWORD_MAX_LENGTH + 1), 'password-too-long'],
     ['muy larga', 'a'.repeat(100_000), 'password-too-long'],
-    ['con carácter nulo', `abcdefghij${String.fromCharCode(0)}`, 'password-invalid'],
+    ['con carácter nulo', `abcdefghij${String.fromCharCode(0)}`, 'password-invisible-character'],
     ['con sustituto suelto', `abcdefghij${String.fromCharCode(0xd83d)}`, 'password-invalid'],
   ])('rechaza una contraseña %s', (_label, password, code) => {
     expect(errorCodeOf(checkNewPassword(password, password))).toBe(code);
+  });
+
+  const withCodePoint = (codePoint: number) => `abcde${String.fromCodePoint(codePoint)}fghij`;
+
+  it.each([
+    ['BEL', 0x07],
+    ['tabulador', 0x09],
+    ['nueva línea', 0x0a],
+    ['retorno de carro', 0x0d],
+    ['escape', 0x1b],
+    ['US', 0x1f],
+    ['DEL', 0x7f],
+    ['C1 inicial', 0x80],
+    ['C1 final', 0x9f],
+  ])('rechaza el carácter de control %s', (_label, codePoint) => {
+    const password = withCodePoint(codePoint);
+    expect(errorCodeOf(checkNewPassword(password, password))).toBe('password-invisible-character');
+  });
+
+  it.each([
+    ['espacio de ancho cero U+200B', 0x200b],
+    ['no unión U+200C', 0x200c],
+    ['unión U+200D', 0x200d],
+    ['marca izquierda a derecha U+200E', 0x200e],
+    ['marca derecha a izquierda U+200F', 0x200f],
+    ['separador de palabras U+2060', 0x2060],
+    ['BOM U+FEFF', 0xfeff],
+    ['guion blando U+00AD', 0x00ad],
+    ['incrustación U+202A', 0x202a],
+    ['anulación U+202E', 0x202e],
+    ['aislamiento U+2066', 0x2066],
+    ['aislamiento U+2069', 0x2069],
+  ])('rechaza el carácter invisible %s', (_label, codePoint) => {
+    const password = withCodePoint(codePoint);
+    expect(errorCodeOf(checkNewPassword(password, password))).toBe('password-invisible-character');
+  });
+
+  it('el mensaje de un carácter invisible no incluye la contraseña', () => {
+    const password = `secreto-largo${String.fromCodePoint(0x200b)}`;
+    const result = checkNewPassword(password, password);
+    expect(errorCodeOf(result)).toBe('password-invisible-character');
+    expect(JSON.stringify(result)).not.toContain('secreto-largo');
+  });
+
+  it('sigue aceptando letras con tilde en NFC y en NFD', () => {
+    const composed = 'canción-ñandú';
+    expect(checkNewPassword(composed, composed)).toEqual({ ok: true, value: composed });
+    const decomposed = composed.normalize('NFD');
+    expect(checkNewPassword(decomposed, decomposed)).toEqual({ ok: true, value: composed });
+  });
+
+  it('sigue aceptando emoji, incluidos los de secuencia con unión y selector de variación', () => {
+    const family = '👨‍👩‍👧';
+    const heart = '❤️';
+    const password = `${family}${heart}${'a'.repeat(PASSWORD_MIN_LENGTH)}`;
+    expect(checkNewPassword(password, password).ok).toBe(true);
+  });
+
+  it('rechaza una unión que no está entre dos emoji', () => {
+    const password = `a${String.fromCodePoint(0x200d)}${'b'.repeat(PASSWORD_MIN_LENGTH)}`;
+    expect(errorCodeOf(checkNewPassword(password, password))).toBe('password-invisible-character');
+  });
+
+  it('sigue aceptando espacios normales en el medio', () => {
+    const password = 'una frase larga de paso';
+    expect(checkNewPassword(password, password)).toEqual({ ok: true, value: password });
   });
 
   it('rechaza una repetición distinta', () => {

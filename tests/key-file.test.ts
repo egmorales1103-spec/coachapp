@@ -3,7 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DATABASE_KEY_BYTES, type DatabaseKey } from '../src/main/db/database-key';
+import {
+  DATABASE_KEY_BYTES,
+  type DatabaseKey,
+  InvalidDatabaseKeyError,
+} from '../src/main/db/database-key';
 import {
   createKeyMaterial,
   type KdfParams,
@@ -414,8 +418,39 @@ describe('dato inválido o faltante', () => {
     expect(scrypt).not.toHaveBeenCalled();
   });
 
-  it('rewrapKey rechaza un keyId mal formado', () => {
-    expect(() => rewrapKey(shared.key, 'AAAA', SECRETS, SMALL_PARAMS)).toThrowError(TypeError);
+  it('rewrapKey rechaza un keyId mal formado con una promesa rechazada', async () => {
+    let pending: Promise<unknown> | undefined;
+    expect(() => {
+      pending = rewrapKey(shared.key, 'AAAA', SECRETS, SMALL_PARAMS);
+    }).not.toThrow();
+    expect(pending).toBeInstanceOf(Promise);
+    await expect(pending).rejects.toThrowError(
+      new TypeError('El identificador de la clave no tiene el formato esperado.'),
+    );
+    expect(scrypt).not.toHaveBeenCalled();
+  });
+
+  it('rewrapKey rechaza una clave de largo incorrecto con una promesa rechazada', async () => {
+    const shortKey = new Uint8Array(DATABASE_KEY_BYTES - 1) as DatabaseKey;
+    let pending: Promise<unknown> | undefined;
+    expect(() => {
+      pending = rewrapKey(shortKey, shared.keyFile.keyId, SECRETS, SMALL_PARAMS);
+    }).not.toThrow();
+    expect(pending).toBeInstanceOf(Promise);
+    await expect(pending).rejects.toThrowError(InvalidDatabaseKeyError);
+    expect(scrypt).not.toHaveBeenCalled();
+  });
+
+  it('rewrapKey rechaza parámetros inválidos con una promesa rechazada', async () => {
+    let pending: Promise<unknown> | undefined;
+    expect(() => {
+      pending = rewrapKey(shared.key, shared.keyFile.keyId, SECRETS, { N: 2 ** 30, r: 8, p: 1 });
+    }).not.toThrow();
+    expect(pending).toBeInstanceOf(Promise);
+    await expect(pending).rejects.toThrowError(
+      new TypeError('Los parámetros de derivación están fuera de los límites permitidos.'),
+    );
+    expect(scrypt).not.toHaveBeenCalled();
   });
 
   it('ningún error contiene la clave, la contraseña o el código', async () => {

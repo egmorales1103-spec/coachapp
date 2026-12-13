@@ -8,7 +8,8 @@ export const RECOVERY_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const RECOVERY_CODE_LENGTH = 20;
 export const RECOVERY_CODE_GROUP_LENGTH = 4;
 
-const NULL_CHARACTER = String.fromCharCode(0);
+const CONTROL_OR_INVISIBLE = /[\p{Cc}\p{Cf}]/u;
+const JOINER_BETWEEN_EMOJI = /(?<=\p{Extended_Pictographic}️?)‍(?=\p{Extended_Pictographic})/gu;
 const LONE_SURROGATE = /\p{Cs}/u;
 const ONLY_WHITESPACE = /^\s*$/u;
 const CODE_SEPARATORS = /[\s-]/gu;
@@ -28,8 +29,14 @@ export function checkNewPassword(password: unknown, repeat: unknown): Result<str
   }
   if (password.length > PASSWORD_INPUT_MAX_LENGTH) return passwordTooLong();
   const normalized = normalizePassword(password);
-  if (normalized.includes(NULL_CHARACTER) || LONE_SURROGATE.test(normalized)) {
+  if (LONE_SURROGATE.test(normalized)) {
     return fail('password-invalid', 'La contraseña tiene un carácter que no se puede usar.');
+  }
+  if (CONTROL_OR_INVISIBLE.test(normalized.replace(JOINER_BETWEEN_EMOJI, ''))) {
+    return fail(
+      'password-invisible-character',
+      'La contraseña tiene un carácter de control o invisible que no se puede usar.',
+    );
   }
   if (ONLY_WHITESPACE.test(normalized)) {
     return fail('password-blank', 'La contraseña no puede estar en blanco.');

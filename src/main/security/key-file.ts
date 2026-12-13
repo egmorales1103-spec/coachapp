@@ -309,7 +309,7 @@ export async function createKeyMaterial(
   return { key, keyFile: await buildKeyFile(key, keyId, secrets, params) };
 }
 
-export function rewrapKey(
+export async function rewrapKey(
   key: DatabaseKey,
   keyId: string,
   secrets: KeySecrets,
@@ -318,7 +318,7 @@ export function rewrapKey(
   if (decodeBase64(keyId, KEY_ID_BYTES) === null) {
     throw new TypeError('El identificador de la clave no tiene el formato esperado.');
   }
-  return buildKeyFile(parseDatabaseKey(key), keyId, secrets, params);
+  return await buildKeyFile(parseDatabaseKey(key), keyId, secrets, params);
 }
 
 export function readKeyFile(path: string): KeyFile {
