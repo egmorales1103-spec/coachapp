@@ -34,6 +34,7 @@ const faults = vi.hoisted(() => ({
   onRename: undefined as undefined | ((from: string, to: string) => void),
   onWrite: undefined as undefined | ((path: string) => void),
   onRemove: undefined as undefined | ((path: string) => void),
+  corruptWrite: undefined as undefined | ((path: string, data: unknown) => unknown),
 }));
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -44,7 +45,8 @@ vi.mock('node:fs', async (importOriginal) => {
   };
   const writeFileSync: typeof real.writeFileSync = (path, data, options) => {
     faults.onWrite?.(String(path));
-    real.writeFileSync(path, data, options);
+    const written = faults.corruptWrite ? faults.corruptWrite(String(path), data) : data;
+    real.writeFileSync(path, written as typeof data, options);
   };
   const rmSync: typeof real.rmSync = (path, options) => {
     faults.onRemove?.(String(path));
@@ -140,6 +142,7 @@ afterEach(() => {
   faults.onRename = undefined;
   faults.onWrite = undefined;
   faults.onRemove = undefined;
+  faults.corruptWrite = undefined;
   vi.restoreAllMocks();
   for (const database of opened) if (database.open) database.close();
   rmSync(root, { recursive: true, force: true });
@@ -310,6 +313,17 @@ describe('copia verificada con clave: disco, carpeta o USB con problemas', () =>
 
     expect(kindOf(inBackup('copia.db'))).toBe('copy-failed');
     expect(existsSync(inBackup('copia.db'))).toBe(false);
+  });
+
+  it('si el .clave.parcial queda con otros bytes no queda copia, ni .clave, ni parcial', () => {
+    writeCopyPair(backupFolder, dayName(1));
+    faults.corruptWrite = (path, data) =>
+      path.endsWith('.clave.parcial') ? Buffer.from('bytes distintos') : data;
+
+    expect(kindOf(inBackup('copia.db'))).toBe('copy-failed');
+    expect(filesIn(backupFolder)).toEqual([dayName(1), `${dayName(1)}.clave`]);
+    expect(readFileSync(inBackup(dayName(1)), 'utf8')).toBe(`copia ${dayName(1)}`);
+    expect(readFileSync(inBackup(`${dayName(1)}.clave`), 'utf8')).toBe(`clave ${dayName(1)}`);
   });
 
   it('si falla el renombre de la copia se quita también su .clave', () => {
