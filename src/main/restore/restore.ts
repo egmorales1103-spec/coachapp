@@ -7,6 +7,7 @@ import { FOLDER_COPIES_KEPT, nextPreRestoreSequence, preRestoreCopyName } from '
 import { realPathOf } from '../backup/settings';
 import { toCopyProtection, writeVerifiedCopy } from '../backup/verified-copy';
 import type { DatabaseKey } from '../db/database-key';
+import { exportToEncryptedFile } from '../db/encrypted-export';
 import type { AppDatabase } from '../db/open';
 import { encryptPlainCopy } from './encrypt-plain-copy';
 import {
@@ -16,6 +17,7 @@ import {
   inspectCopy,
   inspectEncryptedCopy,
   probeCopy,
+  withCheckingCopy,
 } from './inspect';
 
 const SPACE_MULTIPLIER = 3;
@@ -43,16 +45,22 @@ const MESSAGES: Record<RestoreErrorCode, string> = {
     'La copia elegida es de otra contraseña. Escribí la contraseña o el código de recuperación de ese día para abrirla. No se cambió nada.',
   'restore-copy-missing-key-file':
     'A la copia elegida le falta su archivo de clave (termina en .clave) y no se puede abrir. No se cambió nada.',
+  'restore-wrong-secret':
+    'La contraseña o el código de recuperación no abren esa copia. No se cambió nada.',
+  'restore-too-many-attempts':
+    'Hubo demasiados intentos seguidos. Esperá antes de volver a probar.',
   'restore-failed': 'No se pudo restaurar la copia. Tus datos de antes siguen intactos.',
 };
 
-const PROBLEM_CODES: Record<CopyProblem, RestoreErrorCode> = {
+export const PROBLEM_CODES: Record<CopyProblem, RestoreErrorCode> = {
   missing: 'restore-copy-not-found',
   invalid: 'restore-copy-invalid',
   unreadable: 'restore-copy-unreadable',
   'too-large': 'restore-copy-too-large',
   'newer-version': 'restore-copy-newer-version',
 };
+
+export const restoreFailureMessage = (code: RestoreErrorCode): string => MESSAGES[code];
 
 export interface RestoreOptions {
   copyPath: string;
@@ -65,17 +73,18 @@ export interface RestoreOptions {
   freeBytesIn?: (folder: string) => number;
   key?: DatabaseKey;
   keyFilePath?: string;
+  copyKey?: DatabaseKey;
 }
 
 type SourceDecision =
-  | { ok: true; needsEncryption: boolean }
+  | { ok: true; recipherFrom: DatabaseKey | null | undefined }
   | { ok: false; code: RestoreErrorCode };
 
 function decideFrom(
   inspection: CopyInspection | EncryptedInspection,
-  needsEncryption: boolean,
+  recipherFrom: DatabaseKey | null | undefined,
 ): SourceDecision {
-  if (inspection.ok) return { ok: true, needsEncryption };
+  if (inspection.ok) return { ok: true, recipherFrom };
   return {
     ok: false,
     code:
@@ -86,21 +95,32 @@ function decideFrom(
 }
 
 function decideSource(options: RestoreOptions, dataFolder: string): SourceDecision {
-  const { copyPath, appSchemaVersion, maxInspectableBytes, key } = options;
+  const { copyPath, appSchemaVersion, maxInspectableBytes, key, copyKey } = options;
   if (key === undefined) {
-    return decideFrom(inspectCopy(copyPath, appSchemaVersion, maxInspectableBytes), false);
+    return decideFrom(inspectCopy(copyPath, appSchemaVersion, maxInspectableBytes), undefined);
   }
-  const probed = probeCopy(copyPath, { key, dataFolder, appSchemaVersion, maxInspectableBytes });
+  const probed = probeCopy(copyPath, {
+    key,
+    dataFolder,
+    appSchemaVersion,
+    maxInspectableBytes,
+  });
   if (probed.inspection !== null) {
-    return decideFrom(probed.inspection, probed.protection === 'unencrypted');
+    return decideFrom(probed.inspection, probed.protection === 'unencrypted' ? null : undefined);
   }
-  return {
-    ok: false,
-    code:
-      probed.protection === 'needs-secret'
-        ? 'restore-copy-needs-secret'
-        : 'restore-copy-missing-key-file',
-  };
+  if (copyKey === undefined) {
+    return {
+      ok: false,
+      code:
+        probed.protection === 'needs-secret'
+          ? 'restore-copy-needs-secret'
+          : 'restore-copy-missing-key-file',
+    };
+  }
+  return decideFrom(
+    inspectEncryptedCopy(copyPath, copyKey, dataFolder, appSchemaVersion, maxInspectableBytes),
+    copyKey,
+  );
 }
 
 const busyDatabases = new WeakSet<AppDatabase>();
@@ -146,13 +166,24 @@ function removeStagingFiles(stagingPath: string): void {
     rmSync(`${stagingPath}${suffix}`, { force: true });
 }
 
-function stageCopy(options: RestoreOptions, needsEncryption: boolean, stagingPath: string): void {
+function stageCopy(
+  options: RestoreOptions,
+  recipherFrom: DatabaseKey | null | undefined,
+  stagingPath: string,
+  dataFolder: string,
+): void {
   const { copyPath, key } = options;
-  if (needsEncryption && key !== undefined) {
+  if (key === undefined || recipherFrom === undefined) {
+    copyFileSync(copyPath, stagingPath);
+    return;
+  }
+  if (recipherFrom === null) {
     encryptPlainCopy(copyPath, stagingPath, key);
     return;
   }
-  copyFileSync(copyPath, stagingPath);
+  withCheckingCopy(copyPath, dataFolder, (checkingPath) =>
+    exportToEncryptedFile(checkingPath, recipherFrom, stagingPath, key),
+  );
 }
 
 function inspectStaged(
@@ -232,7 +263,7 @@ function runRestore(
 
   removeStagingFiles(stagingPath);
   try {
-    stageCopy(options, source.needsEncryption, stagingPath);
+    stageCopy(options, source.recipherFrom, stagingPath, dataFolder);
     const staged = inspectStaged(options, stagingPath, dataFolder);
     if (!staged.ok) {
       removeStagingFiles(stagingPath);

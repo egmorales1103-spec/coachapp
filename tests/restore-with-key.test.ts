@@ -25,6 +25,7 @@ import {
   listRestoreCopiesHandler,
   type RestoreContext,
   restoreCopyHandler,
+  unlockRestoreCopyHandler,
 } from '../src/main/restore/handlers';
 import {
   CHECKING_FOLDER_NAME,
@@ -32,6 +33,7 @@ import {
   listRestoreCandidates,
 } from '../src/main/restore/inspect';
 import { type RestoreOptions, restoreFromCopy } from '../src/main/restore/restore';
+import { AttemptLimiter } from '../src/main/security/attempts';
 import {
   createKeyMaterial,
   type KdfParams,
@@ -40,12 +42,15 @@ import {
 } from '../src/main/security/key-file';
 import type { RestoreCandidateView } from '../src/shared/restore';
 import type { Result } from '../src/shared/result';
+import { SecurityError } from '../src/shared/security';
 
 const faults = vi.hoisted(() => ({
   renameInto: null as string | null,
   beforeRename: null as null | ((from: string, to: string) => void),
   writeInto: null as string | null,
   copyInto: null as string | null,
+  copyIntoFromCall: 1,
+  copyIntoCalls: 0,
 }));
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -64,7 +69,10 @@ vi.mock('node:fs', async (importOriginal) => {
       (real.writeFileSync as (...args: unknown[]) => void)(path, data, options);
     },
     copyFileSync: (from: string, to: string) => {
-      if (faults.copyInto !== null && String(to).endsWith(faults.copyInto)) throw full();
+      if (faults.copyInto !== null && String(to).endsWith(faults.copyInto)) {
+        faults.copyIntoCalls += 1;
+        if (faults.copyIntoCalls >= faults.copyIntoFromCall) throw full();
+      }
       real.copyFileSync(from, to);
     },
   };
@@ -191,6 +199,7 @@ function contextFor(database: AppDatabase, overrides: Partial<RestoreContext> = 
     today: () => TODAY,
     key: current.key,
     keyFilePath: current.keyFilePath,
+    attempts: new AttemptLimiter(),
     ...overrides,
   };
   return context;
@@ -252,6 +261,8 @@ afterEach(() => {
   faults.beforeRename = null;
   faults.writeInto = null;
   faults.copyInto = null;
+  faults.copyIntoFromCall = 1;
+  faults.copyIntoCalls = 0;
   vi.restoreAllMocks();
   for (const database of opened) if (database.open) database.close();
   rmSync(root, { recursive: true, force: true });
@@ -552,6 +563,32 @@ describe('restaurar copias sin cifrar y de otra clave', () => {
     expect(readdirSync(dataFolder).some((name) => name.includes('antes-de-restaurar'))).toBe(false);
   });
 
+  it('con la clave de la copia se recifra con la clave actual y datos.db.clave no cambia', async () => {
+    const { path, installation, names } = await seedOtherInstallationCopy('2026-12-08');
+    const database = openInstallation(current);
+    const keyFileBefore = readFileSync(current.keyFilePath);
+
+    const result = restoreFromCopy(database, optionsFor(path, { copyKey: installation.key }));
+
+    expect(result).toMatchObject({ ok: true });
+    expect(contactNamesIn(dataFile, current.key)).toEqual(names);
+    expect(() => contactNamesIn(dataFile, installation.key)).toThrow();
+    expect(readFileSync(current.keyFilePath).equals(keyFileBefore)).toBe(true);
+    expect(existsSync(join(dataFolder, CHECKING_FOLDER_NAME))).toBe(false);
+    expect(existsSync(`${dataFile}.restaurando`)).toBe(false);
+  });
+
+  it('una clave que no es la de la copia da copia inválida y no cambia nada', async () => {
+    const { path } = await seedOtherInstallationCopy('2026-12-08');
+    const stranger = await makeInstallation(join(root, 'extrana'), OTHER_PASSWORD, OTHER_CODE);
+    const database = openInstallation(current);
+
+    const result = restoreFromCopy(database, optionsFor(path, { copyKey: stranger.key }));
+
+    expect(result).toMatchObject({ ok: false, code: 'restore-copy-invalid' });
+    expect(database.open).toBe(true);
+  });
+
   it('una copia sin su .clave no se puede restaurar', async () => {
     const { path } = await seedOtherInstallationCopy('2026-12-08', { withKeyFile: false });
     const database = openInstallation(current);
@@ -559,6 +596,33 @@ describe('restaurar copias sin cifrar y de otra clave', () => {
     const result = restoreFromCopy(database, optionsFor(path));
 
     expect(result).toMatchObject({ ok: false, code: 'restore-copy-missing-key-file' });
+    expect(database.open).toBe(true);
+  });
+
+  it('si falla el recifrado por disco lleno no se cierra la base ni se cambian los datos', async () => {
+    const { path, installation } = await seedOtherInstallationCopy('2026-12-08');
+    const database = openInstallation(current);
+    faults.copyInto = 'copia.db';
+    faults.copyIntoFromCall = 3;
+
+    const result = restoreFromCopy(database, optionsFor(path, { copyKey: installation.key }));
+
+    expect(result).toMatchObject({ ok: false, code: 'restore-failed', databaseClosed: false });
+    expect(database.open).toBe(true);
+    expect(existsSync(`${dataFile}.restaurando`)).toBe(false);
+    expect(existsSync(join(dataFolder, CHECKING_FOLDER_NAME))).toBe(false);
+  });
+
+  it('si el archivo preparado no comprueba con la clave actual, no se reemplaza', async () => {
+    const { path, installation } = await seedOtherInstallationCopy('2026-12-08');
+    const database = openInstallation(current);
+
+    const result = restoreFromCopy(
+      database,
+      optionsFor(path, { copyKey: installation.key, appSchemaVersion: 1 }),
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'restore-copy-newer-version' });
     expect(database.open).toBe(true);
   });
 });
@@ -780,23 +844,57 @@ describe('restaurar una copia sin cifrar de una versión anterior', () => {
   });
 });
 
-describe('restaurar desde un archivo externo con clave', () => {
-  it('el .clave de una copia externa es el que está a su lado con el mismo nombre', async () => {
-    const { path } = await seedOtherInstallationCopy('2026-12-08');
-    const database = openInstallation(current);
-    const externalPath = copyToExternalFolder(path);
-    const context = contextFor(database, { pickFile: async () => externalPath });
-
-    const chosen = valueOfOk(await chooseRestoreFileHandler(context));
-
-    expect(chosen).toMatchObject({ kind: 'external', protection: 'needs-secret' });
-  });
-
-  it('restaurar por el canal una copia de otra clave da copia necesita contraseña', async () => {
-    await seedOtherInstallationCopy('2026-12-08');
+describe('abrir una copia con la contraseña o el código de su día', () => {
+  async function setUpOther() {
+    const other = await seedOtherInstallationCopy('2026-12-08');
     const database = openInstallation(current);
     const context = contextFor(database);
-    const view = viewByDate(valueOfOk(listRestoreCopiesHandler(context)), '2026-12-08');
+    const views = valueOfOk(listRestoreCopiesHandler(context));
+    const view = viewByDate(views, '2026-12-08');
+    return { ...other, database, context, view };
+  }
+
+  it('con la contraseña de ese día abre la copia, muestra cantidades y se puede restaurar', async () => {
+    const { database, context, view, names } = await setUpOther();
+    expect(view.protection).toBe('needs-secret');
+
+    const unlocked = valueOfOk(
+      await unlockRestoreCopyHandler(context, { id: view.id, secret: OTHER_PASSWORD }),
+    );
+
+    expect(unlocked).toMatchObject({
+      id: view.id,
+      kind: 'daily',
+      date: '2026-12-08',
+      problem: null,
+    });
+    expect(unlocked.contactCount).toBe(names.length);
+    const keyFileBefore = readFileSync(current.keyFilePath);
+
+    const started = await restoreCopyHandler(context, { id: view.id });
+
+    expect(valueOfOk(started)).toEqual({ restarting: true });
+    expect(calls.restarts).toBe(1);
+    expect(database.open).toBe(false);
+    expect(contactNamesIn(dataFile, current.key)).toEqual(names);
+    expect(readFileSync(current.keyFilePath).equals(keyFileBefore)).toBe(true);
+  });
+
+  it('con el código de recuperación de ese día también abre la copia, aunque se escriba distinto', async () => {
+    const { context, view } = await setUpOther();
+
+    const unlocked = valueOfOk(
+      await unlockRestoreCopyHandler(context, {
+        id: view.id,
+        secret: ' a1b2 c3d4-e5f6-g7h8-j9km ',
+      }),
+    );
+
+    expect(unlocked.contactCount).toBeGreaterThan(0);
+  });
+
+  it('sin abrirla, restaurar una copia de otra clave da copia necesita contraseña', async () => {
+    const { database, context, view } = await setUpOther();
 
     const result = await restoreCopyHandler(context, { id: view.id });
 
@@ -804,13 +902,254 @@ describe('restaurar desde un archivo externo con clave', () => {
     expect(database.open).toBe(true);
     expect(calls.restarts).toBe(0);
   });
+
+  it('una contraseña equivocada da secreto equivocado y la correcta sigue funcionando después', async () => {
+    const { context, view } = await setUpOther();
+
+    const wrong = await unlockRestoreCopyHandler(context, {
+      id: view.id,
+      secret: 'una-contrasena-casi-igual',
+    });
+
+    expect(errorCodeOf(wrong)).toBe('restore-wrong-secret');
+    const right = await unlockRestoreCopyHandler(context, { id: view.id, secret: OTHER_PASSWORD });
+    expect(right.ok).toBe(true);
+  });
+
+  it('al quinto fallo seguido pide esperar y ni la contraseña correcta se prueba', async () => {
+    let now = 1_000_000;
+    const { context, view } = await setUpOther();
+    const limited = { ...context, attempts: new AttemptLimiter(() => now) };
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const wrong = await unlockRestoreCopyHandler(limited, {
+        id: view.id,
+        secret: 'otra-clave-mal',
+      });
+      expect(errorCodeOf(wrong)).toBe('restore-wrong-secret');
+    }
+
+    const blocked = await unlockRestoreCopyHandler(limited, {
+      id: view.id,
+      secret: OTHER_PASSWORD,
+    });
+
+    expect(errorCodeOf(blocked)).toBe('restore-too-many-attempts');
+    expect(blocked.ok ? '' : blocked.errors[0]?.message).toMatch(/30 segundos/);
+    now += 31_000;
+    expect(
+      (await unlockRestoreCopyHandler(limited, { id: view.id, secret: OTHER_PASSWORD })).ok,
+    ).toBe(true);
+  });
+
+  it('los fallos del arranque y de las copias cuentan en el mismo límite', async () => {
+    const { context, view } = await setUpOther();
+    const shared = new AttemptLimiter();
+    const sharedContext = { ...context, attempts: shared };
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await shared
+        .run(async () => {
+          throw new SecurityError('wrong-password', 'simulado');
+        })
+        .catch(() => undefined);
+    }
+
+    const result = await unlockRestoreCopyHandler(sharedContext, {
+      id: view.id,
+      secret: OTHER_PASSWORD,
+    });
+
+    expect(errorCodeOf(result)).toBe('restore-too-many-attempts');
+  });
+
+  it.each([
+    ['vacío', ''],
+    ['un número', 12345],
+    ['nulo', null],
+    ['demasiado largo', 'x'.repeat(600)],
+    ['sin el campo', undefined],
+  ])('un secreto %s es dato inválido y no cuenta como intento', async (_name, secret) => {
+    const { context, view } = await setUpOther();
+    const limiter = new AttemptLimiter();
+    const run = vi.spyOn(limiter, 'run');
+    const limited = { ...context, attempts: limiter };
+
+    const result = await unlockRestoreCopyHandler(limited, { id: view.id, secret });
+
+    expect(errorCodeOf(result)).toBe('restore-secret-invalid');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('un token desconocido se rechaza antes de pedir nada', async () => {
+    const { context } = await setUpOther();
+
+    const result = await unlockRestoreCopyHandler(context, {
+      id: 'no-existe',
+      secret: OTHER_PASSWORD,
+    });
+
+    expect(errorCodeOf(result)).toBe('restore-id-invalid');
+  });
+
+  it('sin clave o sin límite de intentos el canal se rechaza con un error fijo', async () => {
+    const { context, view } = await setUpOther();
+
+    const withoutKey = await unlockRestoreCopyHandler(
+      { ...context, key: undefined },
+      { id: view.id, secret: OTHER_PASSWORD },
+    );
+    const withoutLimiter = await unlockRestoreCopyHandler(
+      { ...context, attempts: undefined },
+      { id: view.id, secret: OTHER_PASSWORD },
+    );
+
+    expect(errorCodeOf(withoutKey)).toBe('restore-unlock-unavailable');
+    expect(errorCodeOf(withoutLimiter)).toBe('restore-unlock-unavailable');
+  });
+
+  it('con datos ficticios no se puede abrir ninguna copia', async () => {
+    const { context, view } = await setUpOther();
+
+    const result = await unlockRestoreCopyHandler(
+      { ...context, usesFictitiousData: true },
+      { id: view.id, secret: OTHER_PASSWORD },
+    );
+
+    expect(errorCodeOf(result)).toBe('restore-disabled-fictitious');
+  });
+
+  it('una copia de esta instalación no pide nada: devuelve sus cantidades sin gastar intentos', async () => {
+    const { db } = seedCurrent();
+    const context = contextFor(db);
+    const limiter = new AttemptLimiter();
+    const run = vi.spyOn(limiter, 'run');
+    const view = viewByDate(valueOfOk(listRestoreCopiesHandler(context)), '2026-12-10');
+
+    const result = valueOfOk(
+      await unlockRestoreCopyHandler(
+        { ...context, attempts: limiter },
+        { id: view.id, secret: 'cualquiera-valida' },
+      ),
+    );
+
+    expect(result.contactCount).toBeGreaterThan(0);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('una copia sin su .clave no se puede abrir', async () => {
+    await seedOtherInstallationCopy('2026-12-08', { withKeyFile: false });
+    const database = openInstallation(current);
+    const context = contextFor(database);
+    const view = viewByDate(valueOfOk(listRestoreCopiesHandler(context)), '2026-12-08');
+
+    const result = await unlockRestoreCopyHandler(context, { id: view.id, secret: OTHER_PASSWORD });
+
+    expect(errorCodeOf(result)).toBe('restore-copy-missing-key-file');
+  });
+
+  it('un .clave dañado da copia inválida y no gasta intentos', async () => {
+    const { path } = await seedOtherInstallationCopy('2026-12-08');
+    writeFileSync(`${path}.clave`, '{"esto no es un archivo de clave"');
+    const database = openInstallation(current);
+    const limiter = new AttemptLimiter();
+    const context = { ...contextFor(database), attempts: limiter };
+    const view = viewByDate(valueOfOk(listRestoreCopiesHandler(context)), '2026-12-08');
+
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const result = await unlockRestoreCopyHandler(context, {
+        id: view.id,
+        secret: OTHER_PASSWORD,
+      });
+      expect(errorCodeOf(result)).toBe('restore-copy-invalid');
+    }
+
+    expect(limiter.waitSeconds()).toBe(0);
+  });
+
+  it('un .clave de otra copia abre con su contraseña pero no abre esta copia: copia inválida', async () => {
+    const first = await seedOtherInstallationCopy('2026-12-08');
+    const second = await seedOtherInstallationCopy('2026-12-07');
+    writeFileSync(`${first.path}.clave`, readFileSync(`${second.path}.clave`));
+    const database = openInstallation(current);
+    const context = contextFor(database);
+    const view = viewByDate(valueOfOk(listRestoreCopiesHandler(context)), '2026-12-08');
+
+    const result = await unlockRestoreCopyHandler(context, { id: view.id, secret: OTHER_PASSWORD });
+
+    expect(errorCodeOf(result)).toBe('restore-copy-invalid');
+    expect(database.open).toBe(true);
+  });
+
+  it('la clave de la copia se olvida con el token', async () => {
+    const { context, view } = await setUpOther();
+    await unlockRestoreCopyHandler(context, { id: view.id, secret: OTHER_PASSWORD });
+    const copyKey = context.tokens.copyKeyOf(view.id);
+    expect(copyKey).toBeDefined();
+    expect([...(copyKey ?? [])].some((byte) => byte !== 0)).toBe(true);
+
+    context.tokens.clear();
+
+    expect(context.tokens.copyKeyOf(view.id)).toBeUndefined();
+    expect([...(copyKey ?? [])].every((byte) => byte === 0)).toBe(true);
+  });
+
+  it('si la lista se reemplaza mientras se abre, no responde bien y borra la clave', async () => {
+    const { context, view } = await setUpOther();
+    const setCopyKey = vi.spyOn(context.tokens, 'setCopyKey');
+
+    const pending = unlockRestoreCopyHandler(context, { id: view.id, secret: OTHER_PASSWORD });
+    valueOfOk(listRestoreCopiesHandler(context));
+    const result = await pending;
+
+    expect(errorCodeOf(result)).toBe('restore-id-invalid');
+    const derivedKey = setCopyKey.mock.calls[0]?.[1];
+    expect(derivedKey).toBeDefined();
+    expect([...(derivedKey ?? [])].every((byte) => byte === 0)).toBe(true);
+  });
+
+  it('ni la interfaz ve rutas ni ningún secreto aparece en las respuestas ni en la consola', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const log = vi.spyOn(console, 'log');
+    const error = vi.spyOn(console, 'error');
+    const { context, view, installation } = await setUpOther();
+    const answers = [
+      view,
+      await unlockRestoreCopyHandler(context, { id: view.id, secret: 'secreto-equivocado-largo' }),
+      await unlockRestoreCopyHandler(context, { id: view.id, secret: OTHER_PASSWORD }),
+      await unlockRestoreCopyHandler(context, { id: view.id, secret: OTHER_CODE }),
+      await restoreCopyHandler(context, { id: 'otro' }),
+    ];
+
+    const everything =
+      JSON.stringify(answers) + JSON.stringify([warn.mock.calls, log.mock.calls, error.mock.calls]);
+
+    const keyHex = Buffer.from(installation.key).toString('hex');
+    for (const secret of [OTHER_PASSWORD, OTHER_CODE, 'secreto-equivocado-largo', keyHex]) {
+      expect(everything).not.toContain(secret);
+    }
+    expect(everything).not.toMatch(
+      /[A-Za-z]:\\|coachdesk-restaurar|datos\.db|\.bak|\.clave|respaldo-2026/,
+    );
+  });
 });
 
-function copyToExternalFolder(path: string): string {
-  const externalFolder = join(root, 'usb');
-  mkdirSync(externalFolder);
-  const externalPath = join(externalFolder, 'copia-externa.db');
-  writeFileSync(externalPath, readFileSync(path));
-  writeFileSync(`${externalPath}.clave`, readFileSync(`${path}.clave`));
-  return externalPath;
-}
+describe('restaurar desde un archivo externo con clave', () => {
+  it('el .clave de una copia externa es el que está a su lado con el mismo nombre', async () => {
+    const { path } = await seedOtherInstallationCopy('2026-12-08');
+    const database = openInstallation(current);
+    const externalFolder = join(root, 'usb');
+    mkdirSync(externalFolder);
+    const externalPath = join(externalFolder, 'copia-externa.db');
+    writeFileSync(externalPath, readFileSync(path));
+    writeFileSync(`${externalPath}.clave`, readFileSync(`${path}.clave`));
+    const context = contextFor(database, { pickFile: async () => externalPath });
+
+    const chosen = valueOfOk(await chooseRestoreFileHandler(context));
+    expect(chosen).toMatchObject({ kind: 'external', protection: 'needs-secret' });
+
+    const unlocked = valueOfOk(
+      await unlockRestoreCopyHandler(context, { id: chosen.id, secret: OTHER_CODE }),
+    );
+    expect(unlocked).toMatchObject({ kind: 'external', date: null });
+    expect(unlocked.contactCount).toBeGreaterThan(0);
+  });
+});

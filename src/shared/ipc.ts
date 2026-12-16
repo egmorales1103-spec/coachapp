@@ -65,6 +65,7 @@ export const IPC = {
   restoreListCopies: 'restore:listCopies',
   restoreChooseFile: 'restore:chooseFile',
   restoreRun: 'restore:run',
+  restoreUnlockCopy: 'restore:unlockCopy',
 } as const;
 
 export const IPC_EVENTS = {
@@ -170,4 +171,5 @@ export interface AppApi {
   listRestoreCopies(): Promise<Result<RestoreCandidateView[]>>;
   chooseRestoreFile(): Promise<Result<RestoreCandidateView>>;
   restoreCopy(input: { id: unknown }): Promise<Result<RestoreStarted>>;
+  unlockRestoreCopy(input: { id: unknown; secret: unknown }): Promise<Result<RestoreCandidateView>>;
 }

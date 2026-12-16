@@ -64,6 +64,7 @@ import {
   listRestoreCopiesHandler,
   type RestoreContext,
   restoreCopyHandler,
+  unlockRestoreCopyHandler,
 } from './restore/handlers';
 import { removeLeftoverCheckingFolder } from './restore/inspect';
 import { openReminderHandler } from './whatsapp/reminder';
@@ -184,6 +185,9 @@ function registerRestoreHandlers(context: RestoreContext): void {
   ipcMain.handle(IPC.restoreListCopies, () => listRestoreCopiesHandler(context));
   ipcMain.handle(IPC.restoreChooseFile, () => chooseRestoreFileHandler(context));
   ipcMain.handle(IPC.restoreRun, (_event, input: unknown) => restoreCopyHandler(context, input));
+  ipcMain.handle(IPC.restoreUnlockCopy, (_event, input: unknown) =>
+    unlockRestoreCopyHandler(context, input),
+  );
 }
 
 async function pickRestoreFile(): Promise<string | null> {
