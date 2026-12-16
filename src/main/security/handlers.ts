@@ -6,6 +6,7 @@ import { openEncryptedReadOnly } from '../db/encrypted-export';
 import { describeStartupError } from '../db/startup-error';
 import {
   type KeyFile,
+  KeyFileError,
   readKeyFile,
   unlockWithPassword,
   unlockWithRecoveryCode,
@@ -49,10 +50,22 @@ function assertKeyOpensData(dataPath: string, key: DatabaseKey): void {
   }
 }
 
+function readChosenKeyFile(path: string): KeyFile {
+  try {
+    return readKeyFile(path);
+  } catch (error) {
+    if (error instanceof KeyFileError && error.kind === 'key-file-missing') {
+      throw fixedSecurityError('key-file-not-chosen');
+    }
+    throw error;
+  }
+}
+
 export function createSecurityHandlers(context: SecurityContext): SecurityHandlers {
   const { session, folder, usesFictitiousData, pickKeyFile, start, stopWithError } = context;
   const paths = dataPathsIn(folder);
   let chosenKeyFile: string | null = null;
+  let adoptions: Promise<unknown> = Promise.resolve();
   let unlocked = false;
 
   function currentState(): SecurityState {
@@ -87,14 +100,25 @@ export function createSecurityHandlers(context: SecurityContext): SecurityHandle
     return { unlocked: true };
   }
 
-  async function adoptChosenKeyFile(
-    unwrap: (keyFile: KeyFile) => Promise<DatabaseKey>,
-  ): Promise<void> {
-    const chosen = chosenKeyFile;
-    if (chosen === null) return;
+  async function readStillChosen(path: string): Promise<KeyFile> {
+    try {
+      return await translatingKeyFileErrors(() => readChosenKeyFile(path));
+    } catch (error) {
+      if (error instanceof SecurityError && error.code === 'key-file-not-chosen') {
+        chosenKeyFile = null;
+      }
+      throw error;
+    }
+  }
+
+  async function adoptNow(unwrap: (keyFile: KeyFile) => Promise<DatabaseKey>): Promise<void> {
+    if (chosenKeyFile === null) return;
+    if (session.getState().status !== 'missing-key-file') {
+      chosenKeyFile = null;
+      return;
+    }
+    const keyFile = await readStillChosen(chosenKeyFile);
     await session.attempts.run(async () => {
-      if (session.getState().status !== 'missing-key-file') return;
-      const keyFile = await translatingKeyFileErrors(() => readKeyFile(chosen));
       const key = await translatingKeyFileErrors(() => unwrap(keyFile));
       try {
         assertKeyOpensData(paths.data, key);
@@ -103,6 +127,13 @@ export function createSecurityHandlers(context: SecurityContext): SecurityHandle
       }
       await translatingKeyFileErrors(() => writeKeyFile(paths.keyFile, keyFile));
     });
+    chosenKeyFile = null;
+  }
+
+  function adoptChosenKeyFile(unwrap: (keyFile: KeyFile) => Promise<DatabaseKey>): Promise<void> {
+    const turn = adoptions.then(() => adoptNow(unwrap));
+    adoptions = turn.catch(() => undefined);
+    return turn;
   }
 
   return {

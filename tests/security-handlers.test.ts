@@ -299,6 +299,73 @@ describe('choosing a key file when it is missing', () => {
     expect(existsSync(keyFileIn())).toBe(false);
   });
 
+  const wrongAttempts = {
+    'wrong-password': (app: ReturnType<typeof launch>) =>
+      app.handlers.unlock({ password: WRONG_PASSWORD }),
+    'wrong-recovery-code': (app: ReturnType<typeof launch>) =>
+      app.handlers.startRecovery({ recoveryCode: UNKNOWN_CODE }),
+  };
+
+  async function withChosenFileAlreadyCopied() {
+    const { recoveryCode, saved } = await withoutKeyFile();
+    const app = launch({ picked: saved });
+    unwrap(await app.handlers.chooseKeyFile());
+    return { app, recoveryCode };
+  }
+
+  it.each(Object.entries(wrongAttempts))(
+    'keeps counting %s after the chosen file was copied',
+    async (expected, attempt) => {
+      const { app, recoveryCode } = await withChosenFileAlreadyCopied();
+      unwrap(await app.handlers.startRecovery({ recoveryCode }));
+      expect(existsSync(keyFileIn())).toBe(true);
+
+      const codes: Array<string | undefined> = [];
+      for (let count = 0; count < 20; count += 1) codes.push(codeOf(await attempt(app)));
+
+      expect(codes.slice(0, 5)).toEqual(Array(5).fill(expected));
+      expect(codes.slice(5)).toEqual(Array(15).fill('too-many-attempts'));
+      expect(app.session.attempts.waitSeconds()).toBeGreaterThan(0);
+    },
+  );
+
+  it('keeps counting attempts that were queued while the file was being copied', async () => {
+    const { app, recoveryCode } = await withChosenFileAlreadyCopied();
+
+    const [recovery, ...results] = await Promise.all([
+      app.handlers.startRecovery({ recoveryCode }),
+      ...Array.from({ length: 20 }, () => wrongAttempts['wrong-password'](app)),
+    ]);
+
+    expect(recovery?.ok).toBe(true);
+    expect(
+      results.map(codeOf).filter((code) => code === 'too-many-attempts').length,
+    ).toBeGreaterThan(9);
+    expect(app.session.attempts.waitSeconds()).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['unlock', (app: ReturnType<typeof launch>) => app.handlers.unlock({ password: PASSWORD })],
+    [
+      'startRecovery',
+      (app: ReturnType<typeof launch>) =>
+        app.handlers.startRecovery({ recoveryCode: UNKNOWN_CODE }),
+    ],
+  ])('forgets a chosen file that disappeared before %s', async (_name, attempt) => {
+    const { saved } = await withoutKeyFile();
+    const app = launch({ picked: saved });
+    unwrap(await app.handlers.chooseKeyFile());
+    rmSync(saved);
+
+    const result = await attempt(app);
+
+    expect(codeOf(result)).toBe('key-file-not-chosen');
+    expect(result.ok ? '' : result.errors[0]?.message).toMatch(/[Vv]olvé a buscarlo/);
+    expect(stateOf(app)).toBe('missing-key-file');
+    expect(existsSync(keyFileIn())).toBe(false);
+    expect(app.stopWithError).not.toHaveBeenCalled();
+  });
+
   it('refuses to choose a file in any other state', async () => {
     await install();
     const app = launch();

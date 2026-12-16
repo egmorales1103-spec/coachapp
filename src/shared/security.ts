@@ -23,7 +23,8 @@ const FIXED_MESSAGES = {
   'already-unlocked': 'La app ya está desbloqueada.',
   'wrong-state': 'Esa acción no corresponde en este momento.',
   'invalid-input': 'Los datos enviados no tienen el formato esperado.',
-  'key-file-not-chosen': 'No se eligió ningún archivo de clave.',
+  'key-file-not-chosen':
+    'No se eligió ningún archivo de clave, o el elegido ya no está. Volvé a buscarlo.',
 } as const;
 
 export type FixedMessageCode = keyof typeof FIXED_MESSAGES;
