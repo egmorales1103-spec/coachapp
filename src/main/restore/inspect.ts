@@ -127,7 +127,7 @@ function removeEmptyFolder(folder: string): void {
   }
 }
 
-function withCheckingCopy<T>(
+export function withCheckingCopy<T>(
   copyPath: string,
   dataFolder: string,
   use: (checkingPath: string) => T,
@@ -191,7 +191,7 @@ export interface ProbeOptions {
   maxInspectableBytes?: number;
 }
 
-interface ProbedCopy {
+export interface ProbedCopy {
   protection: RestoreCopyProtection;
   inspection: CopyInspection | null;
 }
@@ -269,7 +269,7 @@ function viewProblemOf(problem: CopyProblem): RestoreCopyProblem {
   return 'unreadable';
 }
 
-function viewFieldsOf(probed: ProbedCopy) {
+export function viewFieldsOf(probed: ProbedCopy) {
   const { inspection, protection } = probed;
   if (inspection === null) {
     return {

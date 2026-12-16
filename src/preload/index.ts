@@ -48,6 +48,7 @@ const api: AppApi = {
   listRestoreCopies: () => ipcRenderer.invoke(IPC.restoreListCopies),
   chooseRestoreFile: () => ipcRenderer.invoke(IPC.restoreChooseFile),
   restoreCopy: (input) => ipcRenderer.invoke(IPC.restoreRun, input),
+  unlockRestoreCopy: (input) => ipcRenderer.invoke(IPC.restoreUnlockCopy, input),
 };
 
 contextBridge.exposeInMainWorld('api', api);
