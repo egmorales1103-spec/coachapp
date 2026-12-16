@@ -4,22 +4,32 @@ import {
   confirmationView,
   copyDateText,
   countText,
+  isLocked,
   isOlderVersion,
   isRestoreRefusal,
   isSelectable,
   kindLabel,
   latestKnownSchemaVersion,
   listFromResult,
+  MISSING_KEY_FILE_TAG_TEXT,
+  NEEDS_SECRET_TAG_TEXT,
+  PASSWORD_UNCHANGED_LINE,
   problemText,
+  protectionTag,
   RESTORE_FICTITIOUS_NOTE,
   RESTORE_STALL_TIMEOUT_MS,
   RESTORE_STALLED_MESSAGE,
   relativeDaysText,
+  replaceCopy,
   restoreMessageFromErrors,
   rowActionLabel,
+  secretFieldLabel,
   shouldForgetExternalCopy,
+  UNENCRYPTED_COPY_LINE,
+  UNENCRYPTED_TAG_TEXT,
   UNKNOWN_DATE_TEXT,
   UNKNOWN_VALUE_TEXT,
+  unlockOutcome,
   versionText,
   withExternalCopy,
 } from '../src/renderer/src/backup/restore-view';
@@ -230,6 +240,108 @@ describe('listFromResult', () => {
     expect(listFromResult(fail('restore-failed', 'No se pudo leer.'))).toEqual({
       status: 'failed',
       message: 'No se pudo leer.',
+    });
+  });
+});
+
+const locked = copyWith({
+  protection: 'needs-secret',
+  schemaVersion: null,
+  contactCount: null,
+  chargeCount: null,
+});
+
+describe('copy protection', () => {
+  it('tags each protection and leaves this installation untagged', () => {
+    expect(protectionTag(copyWith({}))).toBeNull();
+    expect(protectionTag(copyWith({ protection: 'unencrypted' }))).toEqual({
+      tone: 'neutral',
+      text: UNENCRYPTED_TAG_TEXT,
+    });
+    expect(protectionTag(locked)).toEqual({ tone: 'info', text: NEEDS_SECRET_TAG_TEXT });
+    expect(protectionTag(copyWith({ protection: 'missing-key-file' }))).toEqual({
+      tone: 'danger',
+      text: MISSING_KEY_FILE_TAG_TEXT,
+    });
+  });
+
+  it('disables a copy without its key file but lets a locked one be chosen', () => {
+    expect(isSelectable(copyWith({ protection: 'missing-key-file' }))).toBe(false);
+    expect(isSelectable(locked)).toBe(true);
+    expect(isSelectable(copyWith({ protection: 'unencrypted' }))).toBe(true);
+  });
+
+  it('is locked only until the channel returns the counts', () => {
+    const opened = copyWith({ protection: 'needs-secret' });
+    expect(isLocked(locked)).toBe(true);
+    expect(isLocked(opened)).toBe(false);
+    expect(protectionTag(opened)).toBeNull();
+    expect(isLocked(copyWith({ protection: 'unencrypted', schemaVersion: null }))).toBe(false);
+    expect(isLocked({ ...locked, problem: 'unreadable' })).toBe(false);
+  });
+
+  it('asks for the secret of the day of the copy', () => {
+    expect(secretFieldLabel(locked)).toMatch(/^Contraseña o código de recuperación del .*2026$/);
+    expect(secretFieldLabel({ ...locked, date: null })).toBe(
+      'Contraseña o código de recuperación de esa copia',
+    );
+  });
+
+  it('warns what happens to the password for another key or a plain copy', () => {
+    const other = confirmationView(copyWith({ protection: 'needs-secret' }), TODAY, 7);
+    expect(other.lines).toContain(PASSWORD_UNCHANGED_LINE);
+    expect(other.lines).not.toContain(UNENCRYPTED_COPY_LINE);
+    const plain = confirmationView(copyWith({ protection: 'unencrypted' }), TODAY, 7);
+    expect(plain.lines).toContain(UNENCRYPTED_COPY_LINE);
+    expect(plain.lines).not.toContain(PASSWORD_UNCHANGED_LINE);
+    const own = confirmationView(copyWith({}), TODAY, 7);
+    expect(own.lines).not.toContain(PASSWORD_UNCHANGED_LINE);
+    expect(own.lines).not.toContain(UNENCRYPTED_COPY_LINE);
+  });
+});
+
+describe('opening a copy', () => {
+  it('replaces only the opened copy', () => {
+    const other = copyWith({ id: 'other' });
+    const opened = copyWith({ protection: 'needs-secret' });
+    expect(replaceCopy([locked, other], opened)).toEqual([opened, other]);
+    expect(replaceCopy([other], opened)).toEqual([other]);
+  });
+
+  it('returns the opened copy', () => {
+    const opened = copyWith({ protection: 'needs-secret' });
+    expect(unlockOutcome(ok(opened))).toEqual({ status: 'opened', copy: opened });
+  });
+
+  it.each([
+    ['unreadable', /No se pudo leer la copia.*memoria USB/],
+    ['newer-version', /versión más nueva/],
+    ['too-large', /demasiado grande/],
+  ] as const)('does not treat an answer with the problem %s as opened', (problem, message) => {
+    const answer = { ...locked, protection: 'this-installation' as const, problem };
+    expect(unlockOutcome(ok(answer))).toEqual({
+      status: 'gone',
+      message: expect.stringMatching(message),
+    });
+  });
+
+  it.each([
+    'restore-wrong-secret',
+    'restore-too-many-attempts',
+    'restore-copy-invalid',
+    'restore-copy-unreadable',
+    'restore-copy-missing-key-file',
+  ])('keeps the field open with the channel message on %s', (code) => {
+    expect(unlockOutcome(fail(code, 'Mensaje del canal.'))).toEqual({
+      status: 'refused',
+      message: 'Mensaje del canal.',
+    });
+  });
+
+  it.each(['restore-id-invalid', 'restore-copy-not-found'])('drops the copy on %s', (code) => {
+    expect(unlockOutcome(fail(code, 'Ya no está.'))).toEqual({
+      status: 'gone',
+      message: 'Ya no está.',
     });
   });
 });
