@@ -21,6 +21,7 @@ import {
   NEW_PASSWORD_DESCRIPTION,
   NEW_PASSWORD_TITLE,
   type NewSecretsDraft,
+  NOTHING_SAVED,
   OLD_CODE_NOTICE,
   OLD_CODE_NOTICE_DETAIL,
   PREPARING_LABEL,
@@ -28,8 +29,11 @@ import {
   RECOVERY_DESCRIPTION,
   RECOVERY_TITLE,
   RETRY_LABEL,
+  readStatusFrom,
   SAVE_AND_OPEN_LABEL,
   SAVING_LABEL,
+  saveLockAfter,
+  UNCONFIRMED_SAVE_NOTICE,
   UNLOCK_TIME_LIMIT_MS,
   UNREACHABLE_MESSAGE,
   unlockFailureFrom,
@@ -69,6 +73,7 @@ export function RecoveryScreen({
   const [secrets, setSecrets] = useState(EMPTY_SECRETS);
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [lock, setLock] = useState(NOTHING_SAVED);
   const wait = useCountdown(initialWaitSeconds);
   const currentCodeRef = useRef<HTMLInputElement>(null);
   const isBusyRef = useRef(false);
@@ -138,6 +143,24 @@ export function RecoveryScreen({
     void runOnce(() => checkCurrentCode(normalized));
   }
 
+  function finish() {
+    setSecrets(EMPTY_SECRETS);
+    setCurrentCode('');
+    setIssued(null);
+    onUnlocked();
+  }
+
+  async function showSaveFailure(failureMessage: string, isAnswered: boolean) {
+    const status = await readStatusFrom(() => window.api.getSecurityState());
+    if (status === 'unlocked') {
+      finish();
+      return;
+    }
+    setLock((previous) => saveLockAfter(previous, { flow: 'recovery', isAnswered, status }));
+    setMessage(failureMessage);
+    if (status === 'missing-key-file') await onStateChanged();
+  }
+
   async function save() {
     const { password, passwordRepeat, confirmation } = secrets;
     try {
@@ -150,17 +173,13 @@ export function RecoveryScreen({
         UNLOCK_TIME_LIMIT_MS,
       );
       if (result.ok) {
-        setSecrets(EMPTY_SECRETS);
-        setCurrentCode('');
-        setIssued(null);
-        onUnlocked();
+        finish();
         return;
       }
-      setMessage(messageFrom(result.errors));
+      await showSaveFailure(messageFrom(result.errors), true);
     } catch {
-      setMessage(UNREACHABLE_MESSAGE);
+      await showSaveFailure(UNREACHABLE_MESSAGE, false);
     }
-    await onStateChanged();
   }
 
   const isBlockedByWait = isWaiting && step === 'current-code';
@@ -172,6 +191,7 @@ export function RecoveryScreen({
       ) : (
         message && <Notice tone="error" title={message} />
       )}
+      {lock.isLocked && <Notice tone="warning" title={UNCONFIRMED_SAVE_NOTICE} />}
       {step === 'current-code' && (
         <form className={styles.form} onSubmit={submitCurrentCode} noValidate>
           <RecoveryCodeInput
@@ -231,7 +251,7 @@ export function RecoveryScreen({
           onBack={() => goTo('code')}
           code={issued.newCode}
           isSaving={isBusy}
-          isLocked={false}
+          isLocked={lock.isLocked}
           saveLabel={message ? RETRY_LABEL : SAVE_AND_OPEN_LABEL}
           savingLabel={SAVING_LABEL}
           onSave={() => void runOnce(save)}

@@ -78,6 +78,9 @@ export const PROTECTING_LABEL = 'Protegiendo tus datos…';
 export const SECRETS_SAVED_NOTICE =
   'Tu contraseña y tu código ya quedaron guardados. Podés reintentar, o cerrar la app y abrirla con esa contraseña.';
 
+export const UNCONFIRMED_SAVE_NOTICE =
+  'Todavía no se sabe si tu contraseña y tu código quedaron guardados. Hasta saberlo no se pueden cambiar.';
+
 export const FORGOT_LABEL = 'Olvidé mi contraseña';
 export const RECOVERY_TITLE = 'Recuperá tu acceso';
 export const RECOVERY_DESCRIPTION =
@@ -231,6 +234,41 @@ export function secondsLeft(blockedUntil: number, now: number): number {
 export function waitMessage(seconds: number): string {
   const unit = seconds === 1 ? 'Falta 1 segundo' : `Faltan ${seconds} segundos`;
   return `Hubo demasiados intentos seguidos. ${unit} para volver a probar.`;
+}
+
+export type KnownStatus = SecurityState['status'] | null;
+
+export async function readStatusFrom(
+  request: () => Promise<Result<SecurityState>>,
+): Promise<KnownStatus> {
+  try {
+    const result = await withTimeLimit(request(), STATE_TIME_LIMIT_MS);
+    return result.ok ? result.value.status : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface SaveLock {
+  isLocked: boolean;
+  isKeySaved: boolean;
+}
+
+export const NOTHING_SAVED: SaveLock = { isLocked: false, isKeySaved: false };
+
+export interface FailedSave {
+  flow: 'create' | 'recovery';
+  isAnswered: boolean;
+  status: KnownStatus;
+}
+
+export function saveLockAfter(
+  previous: SaveLock,
+  { flow, isAnswered, status }: FailedSave,
+): SaveLock {
+  if (status === null) return { ...previous, isLocked: true };
+  const isKeySaved = flow === 'create' && status === 'unlock';
+  return { isLocked: isKeySaved || !isAnswered, isKeySaved };
 }
 
 export function withTimeLimit<T>(request: Promise<T>, limitMs: number): Promise<T> {

@@ -5,7 +5,10 @@ import {
   codeFeedbackFrom,
   gateLoadFrom,
   LOSS_WARNING,
+  NOTHING_SAVED,
   passwordProblemFrom,
+  readStatusFrom,
+  saveLockAfter,
   screenFor,
   secondsLeft,
   UNREACHABLE_MESSAGE,
@@ -208,5 +211,69 @@ describe('código reescrito', () => {
   it('con caracteres de más no coincide', () => {
     expect(codeFeedbackFrom(`${shown}A`, shown)).toMatchObject({ isMatch: false });
     expect(codeFeedbackFrom(`${shown}A`, shown).error).toContain('Sobran caracteres');
+  });
+});
+
+describe('qué se puede cambiar después de un guardado fallido', () => {
+  const locked = { isLocked: true, isKeySaved: false };
+  const saved = { isLocked: true, isKeySaved: true };
+
+  it.each([
+    ['create', 'create'],
+    ['create', 'protect-existing'],
+    ['create', 'unlock'],
+    ['recovery', 'unlock'],
+  ] as const)('sin respuesta, %s queda bloqueado aunque el estado sea %s', (flow, status) => {
+    expect(saveLockAfter(NOTHING_SAVED, { flow, isAnswered: false, status }).isLocked).toBe(true);
+  });
+
+  it.each(['create', 'recovery'] as const)(
+    'si no se puede leer el estado, %s queda bloqueado sin afirmar que se guardó',
+    (flow) => {
+      expect(saveLockAfter(NOTHING_SAVED, { flow, isAnswered: true, status: null })).toEqual(
+        locked,
+      );
+    },
+  );
+
+  it('un estado ilegible no olvida que ya se había guardado', () => {
+    expect(saveLockAfter(saved, { flow: 'create', isAnswered: false, status: null })).toEqual(
+      saved,
+    );
+  });
+
+  it('al crear, si ya existe el archivo de clave quedó guardado y no se cambia', () => {
+    expect(
+      saveLockAfter(NOTHING_SAVED, { flow: 'create', isAnswered: true, status: 'unlock' }),
+    ).toEqual(saved);
+  });
+
+  it.each([
+    ['create', 'create'],
+    ['create', 'protect-existing'],
+    ['recovery', 'unlock'],
+  ] as const)('con respuesta de fallo, %s en estado %s deja corregir', (flow, status) => {
+    expect(saveLockAfter(locked, { flow, isAnswered: true, status })).toEqual(NOTHING_SAVED);
+  });
+});
+
+describe('leer el estado después de un fallo', () => {
+  it('entrega el estado del canal', async () => {
+    await expect(
+      readStatusFrom(() => Promise.resolve(ok({ status: 'unlocked', waitSeconds: 0 }))),
+    ).resolves.toBe('unlocked');
+  });
+
+  it('un rechazo, un fallo o el silencio quedan como estado desconocido', async () => {
+    vi.useFakeTimers();
+    await expect(readStatusFrom(() => Promise.reject(new Error('caido')))).resolves.toBeNull();
+    await expect(
+      readStatusFrom(() => Promise.resolve(fail('startup-failed', 'No se pudo leer.'))),
+    ).resolves.toBeNull();
+    const silent = expect(readStatusFrom(() => new Promise(() => {}))).resolves.toBeNull();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await silent;
   });
 });

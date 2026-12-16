@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SecurityState } from '../../../shared/security';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
 import { CodeStep, ConfirmStep, PasswordStep } from './NewSecretsSteps';
@@ -18,14 +17,18 @@ import {
   messageFrom,
   NEW_PASSWORD_DESCRIPTION,
   type NewSecretsDraft,
+  NOTHING_SAVED,
   PREPARING_LABEL,
   PROTECT_EXISTING_NOTICE,
   PROTECT_LABEL,
   PROTECTING_LABEL,
   RETRY_LABEL,
+  readStatusFrom,
   SECRETS_SAVED_NOTICE,
   START_LABEL,
   STATE_TIME_LIMIT_MS,
+  saveLockAfter,
+  UNCONFIRMED_SAVE_NOTICE,
   UNLOCK_TIME_LIMIT_MS,
   UNREACHABLE_MESSAGE,
   withTimeLimit,
@@ -45,14 +48,7 @@ const HEADINGS: Record<CreationStep, { title: string; description: string }> = {
   confirm: { title: CREATE_CONFIRM_TITLE, description: CONFIRM_DESCRIPTION },
 };
 
-async function readStatus(): Promise<SecurityState['status'] | null> {
-  try {
-    const result = await withTimeLimit(window.api.getSecurityState(), STATE_TIME_LIMIT_MS);
-    return result.ok ? result.value.status : null;
-  } catch {
-    return null;
-  }
-}
+const readStatus = () => readStatusFrom(() => window.api.getSecurityState());
 
 export function CreatePasswordScreen({
   protectsExistingData,
@@ -63,7 +59,7 @@ export function CreatePasswordScreen({
   const [code, setCode] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [isKeySaved, setIsKeySaved] = useState(false);
+  const [lock, setLock] = useState(NOTHING_SAVED);
   const isBusyRef = useRef(false);
   const startRef = useRef<HTMLButtonElement>(null);
 
@@ -89,6 +85,14 @@ export function CreatePasswordScreen({
     setIsBusy(false);
   }
 
+  async function showStartFailure(failureMessage: string) {
+    if ((await readStatus()) === 'unlocked') {
+      finish();
+      return;
+    }
+    setMessage(failureMessage);
+  }
+
   async function prepareCode() {
     if (code !== null) {
       goTo('code');
@@ -97,13 +101,13 @@ export function CreatePasswordScreen({
     try {
       const result = await withTimeLimit(window.api.startPasswordCreation(), STATE_TIME_LIMIT_MS);
       if (!result.ok) {
-        setMessage(messageFrom(result.errors));
+        await showStartFailure(messageFrom(result.errors));
         return;
       }
       setCode(result.value.recoveryCode);
       setStep('code');
     } catch {
-      setMessage(UNREACHABLE_MESSAGE);
+      await showStartFailure(UNREACHABLE_MESSAGE);
     }
   }
 
@@ -113,20 +117,20 @@ export function CreatePasswordScreen({
     onUnlocked();
   }
 
-  async function showSaveFailure(failureMessage: string) {
+  async function showSaveFailure(failureMessage: string, isAnswered: boolean) {
     const status = await readStatus();
     if (status === 'unlocked') {
       finish();
       return;
     }
-    if (status !== null) setIsKeySaved(status === 'unlock');
+    setLock((previous) => saveLockAfter(previous, { flow: 'create', isAnswered, status }));
     setMessage(failureMessage);
   }
 
   async function save() {
     const { password, passwordRepeat, confirmation } = secrets;
     try {
-      const request = isKeySaved
+      const request = lock.isKeySaved
         ? window.api.unlock({ password })
         : window.api.createPassword({
             password,
@@ -138,16 +142,21 @@ export function CreatePasswordScreen({
         finish();
         return;
       }
-      await showSaveFailure(messageFrom(result.errors));
+      await showSaveFailure(messageFrom(result.errors), true);
     } catch {
-      await showSaveFailure(UNREACHABLE_MESSAGE);
+      await showSaveFailure(UNREACHABLE_MESSAGE, false);
     }
   }
 
   return (
     <SecurityLayout icon="lock" {...HEADINGS[step]}>
       {message && <Notice tone="error" title={message} />}
-      {isKeySaved && <Notice tone="warning" title={SECRETS_SAVED_NOTICE} />}
+      {lock.isLocked && (
+        <Notice
+          tone="warning"
+          title={lock.isKeySaved ? SECRETS_SAVED_NOTICE : UNCONFIRMED_SAVE_NOTICE}
+        />
+      )}
       {step === 'intro' && (
         <>
           <Notice tone="warning" title={CREATE_LOSS_NOTICE} />
@@ -184,7 +193,7 @@ export function CreatePasswordScreen({
           onBack={() => goTo('code')}
           code={code}
           isSaving={isBusy}
-          isLocked={isKeySaved}
+          isLocked={lock.isLocked}
           saveLabel={message ? RETRY_LABEL : PROTECT_LABEL}
           savingLabel={PROTECTING_LABEL}
           onSave={() => void runOnce(save)}
