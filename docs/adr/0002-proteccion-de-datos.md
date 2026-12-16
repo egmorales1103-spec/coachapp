@@ -45,6 +45,17 @@ La app ya usa `better-sqlite3-multiple-ciphers` 13.2.0 y `openDatabase` acepta u
 - Instalador: 122 240 791 bytes antes (compilación vieja) y 122 599 452 después; el binario de Windows pasó de 2 021 888 a 2 458 624 bytes. SQLite 3.54.1 en ambas.
 - Pendiente para T-46: la copia previa a migrar y la restauración abren copias sin clave.
 
+## Resultado de T-43 a T-46 (16 de diciembre de 2026)
+
+El cifrado está encendido desde T-44b. Las pantallas de contraseña llegan con T-45.
+
+- El archivo de clave `datos.db.clave` guarda la clave en dos sobres (contraseña y código de recuperación) con scrypt y AES-256-GCM de `node:crypto`.
+- Para cifrar una base sin cifrar se usa `VACUUM INTO` sin clave y después `PRAGMA rekey` sobre la copia. `VACUUM INTO` con la clave en la URI y `sqlcipher_export` no funcionaron.
+- `VACUUM INTO` desde una base cifrada conserva la misma clave.
+- Las copias de respaldo viejas sin cifrar se restauran con un copiador propio (`src/main/restore/encrypt-plain-copy.ts`), aceptado por Gabriel. **Cada migración nueva debe revisarlo:** puede fallar con columnas generadas, FTS5 o tablas cuyo nombre empiece con `sqlite` más otro carácter; renumera las filas de tablas sin `INTEGER PRIMARY KEY`, y no conserva `application_id`, `page_size` ni `auto_vacuum`.
+- El desarrollo con datos propios (`npm run dev`) queda cifrado; el conjunto ficticio sigue sin cifrar.
+- Pendiente para T-49: volver a medir scrypt en una computadora limpia (800 a 1284 ms en Electron con la máquina ocupada; umbral 1,5 s; plan B `N = 2^16`).
+
 ## Alternativas descartadas
 
 | Alternativa | Por qué no |

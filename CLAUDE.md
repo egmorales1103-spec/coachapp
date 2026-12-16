@@ -4,13 +4,13 @@
 
 - **Cliente:** interno (producto propio de Master Solution)
 - **Qué resuelve:** app de escritorio para entrenadores personales; el coach maneja contactos, ventas, membresías y cobros sin internet, sin servidor y sin cuentas. Sus clientes nunca entran.
-- **Estado:** MVP (paso cero; todavía sin funciones)
+- **Estado:** MVP en construcción; el avance está en `docs/plan.md`
 - **Responsable técnico:** Gabriel Morales · **PM:** Gabriel Morales
 
 ## Stack
 
 - Backend: proceso principal de Electron, TypeScript estricto
-- Base de datos: SQLite local con better-sqlite3
+- Base de datos: SQLite local cifrada, con better-sqlite3-multiple-ciphers (ADR 0002)
 - Frontend: React con electron-vite
 - Hosting: ninguno; instalador de Windows
 - Integraciones: enlace de WhatsApp con texto prellenado (sin API ni claves)
@@ -21,7 +21,11 @@
 ```
 src/
   main/           → proceso principal: ventana, canales y acceso a datos
-    db/open.ts    → único lugar que abre la base. Pruebas: tests/db-open.test.ts
+    db/open.ts    → único lugar que abre la base de la app. Pruebas: tests/db-open.test.ts
+    db/migrations/ → migraciones versionadas
+    security/     → contraseña, código de recuperación, archivo de clave y arranque bloqueado
+    backup/       → copias de respaldo
+    restore/      → comprobar y restaurar copias
   preload/        → puente entre interfaz y proceso principal
   renderer/       → interfaz React; no toca la base ni el disco
   shared/         → contrato de canales (ipc.ts) y nombre de la app (app-config.ts)
@@ -46,7 +50,7 @@ npm test             # correr pruebas
 npm run lint         # lint y formato (npm run format corrige)
 npm run verificar    # tipos, lint, pruebas y build
 npm run instalador   # instalador de Windows en dist/
-# migraciones: todavía no hay; el comando se define con la primera
+# migraciones: no hay comando; la app aplica las pendientes al abrir la base
 ```
 
 ## Cómo trabajar en este repo
