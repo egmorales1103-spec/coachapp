@@ -43,6 +43,7 @@ import type { Result } from '../src/shared/result';
 
 const faults = vi.hoisted(() => ({
   renameInto: null as string | null,
+  beforeRename: null as null | ((from: string, to: string) => void),
   writeInto: null as string | null,
   copyInto: null as string | null,
 }));
@@ -54,6 +55,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return {
     ...real,
     renameSync: (from: string, to: string) => {
+      faults.beforeRename?.(String(from), String(to));
       if (faults.renameInto !== null && String(to).endsWith(faults.renameInto)) throw busy();
       real.renameSync(from, to);
     },
@@ -247,6 +249,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   faults.renameInto = null;
+  faults.beforeRename = null;
   faults.writeInto = null;
   faults.copyInto = null;
   vi.restoreAllMocks();
@@ -679,6 +682,101 @@ describe('recifrar una copia sin cifrar desde la original', () => {
     expect(database.open).toBe(true);
     expect(existsSync(`${dataFile}.restaurando`)).toBe(false);
     expect(readFileSync(copyPath).equals(original)).toBe(true);
+  });
+});
+
+const BEYOND_DOUBLE_PRECISION = 9_007_199_254_740_993n;
+const VERSION_3_TABLES = ['contacts', 'plans', 'memberships', 'charges'] as const;
+
+function makeVersion3Copy(): string {
+  const plainFolder = join(root, 'plano-v3');
+  mkdirSync(plainFolder);
+  const plain = track(
+    openDatabase(join(plainFolder, 'datos.db'), MIGRATIONS.slice(0, 3), { isDevelopment: false }),
+  );
+  plain.exec(`
+    INSERT INTO contacts (id, name, stage, created_on)
+      VALUES (1, 'Persona Inventada', 'cliente', '2026-10-01');
+    INSERT INTO plans (id, name, price_cents, currency, created_on)
+      VALUES (1, 'Plan Inventado', 2500000, 'CRC', '2026-10-01');
+    INSERT INTO memberships
+      (id, contact_id, plan_id, start_on, day_of_month, price_cents, currency, created_on)
+      VALUES (1, 1, 1, '2026-10-01', 1, 2500000, 'CRC', '2026-10-01');
+    INSERT INTO charges
+      (id, membership_id, period, due_on, amount_cents, currency, created_on)
+      VALUES (1, 1, '2026-10', '2026-10-01', 2500000, 'CRC', '2026-10-01');
+  `);
+  plain
+    .prepare("UPDATE sqlite_sequence SET seq = ? WHERE name = 'contacts'")
+    .run(BEYOND_DOUBLE_PRECISION);
+  const copyPath = join(backupFolder, 'coachapp-respaldo-2026-12-09.db');
+  plain.prepare('VACUUM INTO ?').run(copyPath);
+  plain.close();
+  return copyPath;
+}
+
+function version3DataOf(database: Database.Database) {
+  return {
+    rows: VERSION_3_TABLES.map((table) =>
+      database.prepare(`SELECT * FROM ${table} ORDER BY id`).all(),
+    ),
+    contactSequence: database
+      .prepare("SELECT seq FROM sqlite_sequence WHERE name = 'contacts'")
+      .safeIntegers(true)
+      .pluck()
+      .get(),
+  };
+}
+
+function encryptedSnapshotOf(path: string) {
+  const database = openEncryptedReadOnly(path, current.key);
+  try {
+    return {
+      plain: isPlainSqliteFile(path),
+      userVersion: database.pragma('user_version', { simple: true }),
+      data: version3DataOf(database),
+    };
+  } finally {
+    database.close();
+  }
+}
+
+describe('restaurar una copia sin cifrar de una versión anterior', () => {
+  it('queda cifrada en la versión 3 y al abrir la app se migra con los mismos datos', () => {
+    const copyPath = makeVersion3Copy();
+    const image = readFileSync(copyPath);
+    image[18] = 1;
+    image[19] = 1;
+    const original = new Database(image);
+    const expected = version3DataOf(original);
+    original.close();
+    expect(expected.contactSequence).toBe(BEYOND_DOUBLE_PRECISION);
+    let staged: ReturnType<typeof encryptedSnapshotOf> | undefined;
+    faults.beforeRename = (from, to) => {
+      if (to === dataFile) staged = encryptedSnapshotOf(from);
+    };
+    const database = openInstallation(current);
+
+    const result = restoreFromCopy(database, optionsFor(copyPath));
+
+    expect(result).toMatchObject({ ok: true });
+    const atVersion3 = { plain: false, userVersion: 3, data: expected };
+    expect(staged).toEqual(atVersion3);
+    expect(encryptedSnapshotOf(dataFile)).toEqual(atVersion3);
+
+    const migrated = openInstallation(current);
+
+    expect(migrated.pragma('user_version', { simple: true })).toBe(4);
+    expect(version3DataOf(migrated)).toMatchObject(expected);
+    const preMigrationCopies = readdirSync(dataFolder).filter(
+      (name) => name.startsWith('datos.db.desde-v3-') && name.endsWith('.bak'),
+    );
+    expect(preMigrationCopies).toHaveLength(1);
+    const preMigrationCopy = join(dataFolder, preMigrationCopies[0] ?? '');
+    expect(encryptedSnapshotOf(preMigrationCopy)).toEqual(atVersion3);
+    expect(
+      readFileSync(`${preMigrationCopy}.clave`).equals(readFileSync(current.keyFilePath)),
+    ).toBe(true);
   });
 });
 
