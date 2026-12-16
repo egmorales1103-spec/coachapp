@@ -15,6 +15,16 @@ export type RestoreListLoad =
   | { status: 'failed'; message: string }
   | { status: 'loaded'; copies: RestoreCandidateView[] };
 
+export type ProtectionTag = {
+  tone: 'neutral' | 'info' | 'danger';
+  text: string;
+};
+
+export type UnlockOutcome =
+  | { status: 'opened'; copy: RestoreCandidateView }
+  | { status: 'gone'; message: string }
+  | { status: 'refused'; message: string };
+
 export type ConfirmationView = {
   title: string;
   lines: string[];
@@ -47,6 +57,17 @@ export const RESTORE_FICTITIOUS_NOTE = 'Con datos ficticios no se restaura.';
 export const RESTORE_FILE_NOT_CHOSEN_CODE = 'restore-file-not-chosen';
 export const RESTORE_ID_INVALID_CODE = 'restore-id-invalid';
 export const RESTORE_STALL_TIMEOUT_MS = 8000;
+export const UNENCRYPTED_TAG_TEXT = 'Sin cifrar';
+export const NEEDS_SECRET_TAG_TEXT = 'Necesita la contraseña de ese día';
+export const MISSING_KEY_FILE_TAG_TEXT = 'Le falta su archivo de clave';
+export const OPEN_COPY_LABEL = 'Abrir copia';
+export const OPENING_COPY_LABEL = 'Abriendo…';
+export const SHOW_SECRET_LABEL = 'Mostrar';
+export const SECRET_REQUIRED_MESSAGE =
+  'Escribí la contraseña o el código de recuperación de esa copia.';
+export const PASSWORD_UNCHANGED_LINE = 'Tu contraseña de hoy no cambia.';
+export const UNENCRYPTED_COPY_LINE =
+  'Esta copia no está cifrada; al restaurarla queda cifrada con tu contraseña.';
 
 const KIND_LABELS: Record<RestoreCopyKind, string> = {
   daily: 'Diaria',
@@ -72,7 +93,24 @@ export function problemText(problem: RestoreCopyProblem): string {
 }
 
 export function isSelectable(copy: RestoreCandidateView): boolean {
-  return copy.problem === null;
+  return copy.problem === null && copy.protection !== 'missing-key-file';
+}
+
+export function isLocked(copy: RestoreCandidateView): boolean {
+  return copy.protection === 'needs-secret' && copy.schemaVersion === null && copy.problem === null;
+}
+
+export function protectionTag(copy: RestoreCandidateView): ProtectionTag | null {
+  if (copy.protection === 'unencrypted') return { tone: 'neutral', text: UNENCRYPTED_TAG_TEXT };
+  if (copy.protection === 'missing-key-file') {
+    return { tone: 'danger', text: MISSING_KEY_FILE_TAG_TEXT };
+  }
+  return isLocked(copy) ? { tone: 'info', text: NEEDS_SECRET_TAG_TEXT } : null;
+}
+
+export function secretFieldLabel(copy: RestoreCandidateView): string {
+  const date = copy.date === null ? 'de esa copia' : `del ${formatCreatedOn(copy.date)}`;
+  return `Contraseña o código de recuperación ${date}`;
 }
 
 function daysBetween(from: string, to: string): number | null {
@@ -134,6 +172,13 @@ export function withExternalCopy(
   return external === null ? [...listed] : [...listed, external];
 }
 
+export function replaceCopy(
+  copies: readonly RestoreCandidateView[],
+  updated: RestoreCandidateView,
+): RestoreCandidateView[] {
+  return copies.map((copy) => (copy.id === updated.id ? updated : copy));
+}
+
 export function confirmationView(
   copy: RestoreCandidateView,
   today: string,
@@ -148,6 +193,8 @@ export function confirmationView(
     'Antes se guarda una copia de tus datos de hoy; la vas a ver en esta lista como «Antes de restaurar».',
     'La app se va a reiniciar.',
   ];
+  if (copy.protection === 'needs-secret') lines.push(PASSWORD_UNCHANGED_LINE);
+  if (copy.protection === 'unencrypted') lines.push(UNENCRYPTED_COPY_LINE);
   if (isOlderVersion(copy, latestKnownVersion)) {
     lines.push(
       'Esta copia es de una versión anterior de la app: al abrirla se va a actualizar y se guarda una copia antes.',
@@ -181,4 +228,12 @@ const EXTERNAL_GONE_CODES: readonly string[] = [RESTORE_ID_INVALID_CODE, 'restor
 
 export function shouldForgetExternalCopy(errors: readonly RuleError[]): boolean {
   return errors.some((error) => EXTERNAL_GONE_CODES.includes(error.code));
+}
+
+export function unlockOutcome(result: Result<RestoreCandidateView>): UnlockOutcome {
+  if (result.ok) return { status: 'opened', copy: result.value };
+  return {
+    status: shouldForgetExternalCopy(result.errors) ? 'gone' : 'refused',
+    message: restoreMessageFromErrors(result.errors).text,
+  };
 }

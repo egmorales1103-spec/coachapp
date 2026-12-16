@@ -38,6 +38,29 @@
   gap: var(--esp-2);
 }
 
+.tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.unlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-5);
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-1);
+}
+
+.show {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  align-self: flex-start;
+  color: var(--color-texto-2);
+}
+
 .confirmation {
   display: flex;
   flex-direction: column;
