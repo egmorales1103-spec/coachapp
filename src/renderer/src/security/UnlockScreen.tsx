@@ -6,6 +6,7 @@ import { PasswordField } from './PasswordFields';
 import { SecurityLayout } from './SecurityLayout';
 import {
   CHECKING_LABEL,
+  FORGOT_LABEL,
   PASSWORD_LABEL,
   PASSWORD_REQUIRED_MESSAGE,
   RETRY_LABEL,
@@ -27,9 +28,10 @@ type UnlockScreenProps = {
   onUnlocked: () => void;
   onStateChanged: () => Promise<SecurityState | null>;
   onKeyFileGone: () => void;
+  onForgot: () => void;
 };
 
-function useCountdown(initialSeconds: number) {
+export function useCountdown(initialSeconds: number) {
   const [blockedUntil, setBlockedUntil] = useState(() => Date.now() + initialSeconds * 1000);
   const [now, setNow] = useState(() => Date.now());
   const seconds = secondsLeft(blockedUntil, now);
@@ -54,6 +56,7 @@ export function UnlockScreen({
   onUnlocked,
   onStateChanged,
   onKeyFileGone,
+  onForgot,
 }: UnlockScreenProps) {
   const [password, setPassword] = useState('');
   const [isChecking, setIsChecking] = useState(false);
@@ -140,6 +143,9 @@ export function UnlockScreen({
           {failure?.isRetryable ? RETRY_LABEL : UNLOCK_LABEL}
         </Button>
       </form>
+      <Button onClick={onForgot} disabled={isChecking}>
+        {FORGOT_LABEL}
+      </Button>
     </SecurityLayout>
   );
 }

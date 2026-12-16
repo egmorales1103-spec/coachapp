@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CHOSEN_KEY_FILE_UNREAD_MESSAGE,
   chooseKeyFileMessage,
+  codeFeedbackFrom,
   gateLoadFrom,
   LOSS_WARNING,
+  passwordProblemFrom,
   screenFor,
   secondsLeft,
   UNREACHABLE_MESSAGE,
@@ -29,8 +31,8 @@ describe('pantalla según el estado', () => {
     expect(screenFor('fictitious')).toBe('app');
     expect(screenFor('unlock')).toBe('unlock');
     expect(screenFor('missing-key-file')).toBe('missing-key-file');
-    expect(screenFor('create')).toBe('pending-creation');
-    expect(screenFor('protect-existing')).toBe('pending-creation');
+    expect(screenFor('create')).toBe('create');
+    expect(screenFor('protect-existing')).toBe('create');
   });
 
   it('un estado que no se pudo leer queda como fallo con el mensaje del canal', () => {
@@ -148,5 +150,63 @@ describe('límite de espera de un canal', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     await outcome;
+  });
+});
+
+describe('contraseña nueva', () => {
+  it('acepta una contraseña válida repetida igual', () => {
+    expect(passwordProblemFrom('gimnasio-2026', 'gimnasio-2026')).toBeNull();
+  });
+
+  it('con 9 caracteres señala el primer campo con la regla', () => {
+    expect(passwordProblemFrom('123456789', '123456789')).toEqual({
+      field: 'password',
+      message: 'La contraseña debe tener al menos 10 caracteres.',
+    });
+  });
+
+  it('con repetición distinta señala el segundo campo', () => {
+    expect(passwordProblemFrom('gimnasio-2026', 'gimnasio-2027')).toEqual({
+      field: 'passwordRepeat',
+      message: 'Las dos contraseñas no coinciden.',
+    });
+  });
+});
+
+describe('código reescrito', () => {
+  const shown = 'ABCD-EFGH-JK01-MNPQ-RSTV';
+
+  it.each([shown, 'abcdefghjkolmnpqrstv', 'ABCD EFGH JKOI MNPQ RSTV'])('acepta %s', (typed) => {
+    expect(codeFeedbackFrom(typed, shown)).toMatchObject({ isMatch: true, error: null });
+  });
+
+  it('dice qué grupo está mal sin mostrar el correcto', () => {
+    const feedback = codeFeedbackFrom('ABCD-EFGX-JK01-MNPQ-RSTV', shown);
+
+    expect(feedback).toEqual({
+      isMatch: false,
+      hint: null,
+      error: 'El grupo 2 no coincide. Revisalo en tu papel.',
+    });
+    expect(feedback.error).not.toContain('EFGH');
+  });
+
+  it('nombra todos los grupos equivocados, también con caracteres que no existen', () => {
+    expect(codeFeedbackFrom('UUUU-EFGH-JK01-MNPQ-AAAA', shown).error).toContain(
+      'Los grupos 1 y 5 no coinciden',
+    );
+  });
+
+  it('incompleto no coincide y cuenta lo escrito', () => {
+    expect(codeFeedbackFrom('ABCD-EF', shown)).toEqual({
+      isMatch: false,
+      hint: 'Llevás 6 de 20.',
+      error: null,
+    });
+  });
+
+  it('con caracteres de más no coincide', () => {
+    expect(codeFeedbackFrom(`${shown}A`, shown)).toMatchObject({ isMatch: false });
+    expect(codeFeedbackFrom(`${shown}A`, shown).error).toContain('Sobran caracteres');
   });
 });
