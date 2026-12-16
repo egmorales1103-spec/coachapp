@@ -76,7 +76,6 @@ const usesFictitiousData = shouldLoadFictitiousData({
 });
 const windowTitle = usesFictitiousData ? `${APP_NAME} (datos ficticios)` : APP_NAME;
 
-// Desarrollo y producción nunca comparten carpeta de datos (regla 2 del manual).
 const dataPath = join(app.getPath('appData'), isDevelopment ? `${DATA_FOLDER}-dev` : DATA_FOLDER);
 mkdirSync(dataPath, { recursive: true });
 app.setPath('userData', dataPath);
@@ -91,14 +90,12 @@ function createWindow(): BrowserWindow {
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
-      // La interfaz queda aislada: sin Node, sin disco y sin base de datos.
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
     },
   });
 
-  // La app no navega a otras páginas ni abre ventanas nuevas.
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   if (usesFictitiousData) window.on('page-title-updated', (event) => event.preventDefault());
@@ -254,7 +251,6 @@ function startDayWatcher(
   return dayWatcher;
 }
 
-// Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -266,7 +262,6 @@ if (!app.requestSingleInstanceLock()) {
         ? openFictitiousDatabase(dataPath)
         : openDatabase(join(dataPath, 'datos.db'), MIGRATIONS, { isDevelopment });
     } catch (error) {
-      // Sin base no se abre la ventana principal: se explica el problema y se cierra.
       const startupMessage =
         error instanceof FictitiousDataError ? error.message : describeStartupError(error);
       dialog.showErrorBox(`${APP_NAME}: no se pudo iniciar`, startupMessage);

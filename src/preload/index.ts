@@ -1,7 +1,6 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
 import { type AppApi, type GenerationReportResult, IPC, IPC_EVENTS } from '../shared/ipc';
 
-// Puente entre la interfaz y el proceso principal: solo expone lo que está en AppApi.
 const api: AppApi = {
   getSystemStatus: () => ipcRenderer.invoke(IPC.systemStatus),
   createContact: (input) => ipcRenderer.invoke(IPC.contactsCreate, input),

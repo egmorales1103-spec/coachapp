@@ -13,13 +13,7 @@ function errorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-/**
- * Texto para el usuario cuando el arranque se frena. Nunca incluye la ruta del
- * archivo (lleva el nombre de usuario de Windows) ni el contenido de la base.
- */
 export function describeStartupError(error: unknown): string {
-  // Antes que el código de SQLite: la copia falla por las mismas causas (disco lleno, bloqueo)
-  // y su mensaje ya dice que no se cambió nada.
   if (error instanceof PremigrationCopyError) return error.message;
   const code = errorCode(error);
   if (code && FILE_PROBLEM_CODES.some((known) => code.startsWith(known))) {

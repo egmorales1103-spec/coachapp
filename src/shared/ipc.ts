@@ -18,10 +18,6 @@ import type { Plan } from './plan';
 import type { RestoreCandidateView, RestoreStarted } from './restore';
 import type { Result } from './result';
 
-/**
- * Contrato entre la interfaz y el proceso principal.
- * Si un canal no está aquí, la interfaz no puede usarlo.
- */
 export interface SystemStatus {
   sqliteVersion: string;
   isDevelopment: boolean;
