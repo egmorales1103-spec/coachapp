@@ -1,0 +1,11 @@
+.loading {
+  margin: 0;
+  padding: var(--margen-principal);
+  color: var(--color-texto-2);
+}
+
+.failed {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--margen-principal);
+}
