@@ -37,6 +37,7 @@ function copyWith(overrides: Partial<RestoreCandidateView>): RestoreCandidateVie
     contactCount: 12,
     chargeCount: 30,
     problem: null,
+    protection: 'this-installation',
     ...overrides,
   };
 }

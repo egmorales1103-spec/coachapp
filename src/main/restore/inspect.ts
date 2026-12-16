@@ -1,13 +1,27 @@
-import { lstatSync, readFileSync, statSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { basename, join } from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
 import type {
   RestoreCandidateView,
   RestoreCopyKind,
   RestoreCopyProblem,
+  RestoreCopyProtection,
 } from '../../shared/restore';
 import { listFileNames } from '../backup/folder';
 import { parseCopyName } from '../backup/rules';
+import { KEY_FILE_SUFFIX } from '../backup/verified-copy';
+import type { DatabaseKey } from '../db/database-key';
+import { openEncryptedReadOnly } from '../db/encrypted-export';
+import { isPlainSqliteFile } from '../db/file-header';
 import { MIGRATIONS } from '../db/migrations';
 
 export const REQUIRED_TABLES = ['contacts', 'memberships', 'charges'] as const;
@@ -24,12 +38,16 @@ export const MAX_INSPECTABLE_COPY_BYTES = 200 * 1024 * 1024;
 
 export const CURRENT_SCHEMA_VERSION = MIGRATIONS.length;
 
+export const CHECKING_FOLDER_NAME = 'comprobando';
+const CHECKED_COPY_NAME = 'copia.db';
+
 function classifyFailure(error: unknown): CopyProblem {
   const code = (error as { code?: unknown }).code;
   if (code === 'ENOENT') return 'missing';
   if (
     typeof code === 'string' &&
-    (UNREADABLE_SQLITE_CODE.test(code) || /^E(BUSY|PERM|ACCES)/.test(code))
+    (UNREADABLE_SQLITE_CODE.test(code) ||
+      /^E(BUSY|PERM|ACCES|NOSPC|NOTDIR|EXIST|NOTEMPTY)/.test(code))
   ) {
     return 'unreadable';
   }
@@ -54,6 +72,31 @@ function hasRequiredTables(db: Database.Database): boolean {
   return REQUIRED_TABLES.every((table) => names.has(table));
 }
 
+function readOpenCopy(copy: Database.Database, appSchemaVersion: number): CopyInspection {
+  const schemaVersion = copy.pragma('user_version', { simple: true }) as number;
+  if (schemaVersion > appSchemaVersion) return { ok: false, problem: 'newer-version' };
+  if (copy.pragma('integrity_check', { simple: true }) !== 'ok') {
+    return { ok: false, problem: 'invalid' };
+  }
+  if (schemaVersion < 1 || !hasRequiredTables(copy)) return { ok: false, problem: 'invalid' };
+  return {
+    ok: true,
+    schemaVersion,
+    contactCount: countRows(copy, 'contacts'),
+    chargeCount: countRows(copy, 'charges'),
+  };
+}
+
+function sizeProblemOf(copyPath: string, maxBytes: number): CopyProblem | null {
+  const stats = lstatSync(copyPath);
+  if (!stats.isFile()) return 'invalid';
+  return stats.size > maxBytes ? 'too-large' : null;
+}
+
+export function openCopyImage(copyPath: string): Database.Database {
+  return new Database(asRollbackJournalImage(readFileSync(copyPath)));
+}
+
 export function inspectCopy(
   copyPath: string,
   appSchemaVersion: number = CURRENT_SCHEMA_VERSION,
@@ -61,26 +104,141 @@ export function inspectCopy(
 ): CopyInspection {
   let copy: Database.Database | undefined;
   try {
-    const stats = lstatSync(copyPath);
-    if (!stats.isFile()) return { ok: false, problem: 'invalid' };
-    if (stats.size > maxBytes) return { ok: false, problem: 'too-large' };
-    copy = new Database(asRollbackJournalImage(readFileSync(copyPath)));
-    const schemaVersion = copy.pragma('user_version', { simple: true }) as number;
-    if (schemaVersion > appSchemaVersion) return { ok: false, problem: 'newer-version' };
-    if (copy.pragma('integrity_check', { simple: true }) !== 'ok') {
-      return { ok: false, problem: 'invalid' };
-    }
-    if (schemaVersion < 1 || !hasRequiredTables(copy)) return { ok: false, problem: 'invalid' };
-    return {
-      ok: true,
-      schemaVersion,
-      contactCount: countRows(copy, 'contacts'),
-      chargeCount: countRows(copy, 'charges'),
-    };
+    const problem = sizeProblemOf(copyPath, maxBytes);
+    if (problem !== null) return { ok: false, problem };
+    copy = openCopyImage(copyPath);
+    return readOpenCopy(copy, appSchemaVersion);
   } catch (error) {
     return { ok: false, problem: classifyFailure(error) };
   } finally {
     copy?.close();
+  }
+}
+
+export type EncryptedInspection = CopyInspection | { ok: false; problem: 'wrong-key' };
+
+const FOLDER_NOT_EMPTY_CODES = new Set(['ENOTEMPTY', 'EEXIST', 'ENOENT']);
+
+function removeEmptyFolder(folder: string): void {
+  try {
+    rmdirSync(folder);
+  } catch (error) {
+    if (!FOLDER_NOT_EMPTY_CODES.has((error as { code?: string }).code ?? '')) throw error;
+  }
+}
+
+function withCheckingCopy<T>(
+  copyPath: string,
+  dataFolder: string,
+  use: (checkingPath: string) => T,
+): T {
+  const checkingFolder = join(dataFolder, CHECKING_FOLDER_NAME);
+  const folder = join(checkingFolder, randomUUID());
+  mkdirSync(folder, { recursive: true });
+  try {
+    const checkingPath = join(folder, CHECKED_COPY_NAME);
+    copyFileSync(copyPath, checkingPath);
+    return use(checkingPath);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+    removeEmptyFolder(checkingFolder);
+  }
+}
+
+export function removeLeftoverCheckingFolder(dataFolder: string): void {
+  try {
+    rmSync(join(dataFolder, CHECKING_FOLDER_NAME), { recursive: true, force: true });
+  } catch {
+    console.warn('No se pudo borrar la carpeta temporal de comprobación de copias.');
+  }
+}
+
+function isNotADatabase(error: unknown): boolean {
+  return error instanceof Database.SqliteError && error.code === 'SQLITE_NOTADB';
+}
+
+export function inspectEncryptedCopy(
+  copyPath: string,
+  key: DatabaseKey,
+  dataFolder: string,
+  appSchemaVersion: number = CURRENT_SCHEMA_VERSION,
+  maxBytes: number = MAX_INSPECTABLE_COPY_BYTES,
+): EncryptedInspection {
+  try {
+    const problem = sizeProblemOf(copyPath, maxBytes);
+    if (problem !== null) return { ok: false, problem };
+    return withCheckingCopy(copyPath, dataFolder, (checkingPath) => {
+      let copy: Database.Database | undefined;
+      try {
+        copy = openEncryptedReadOnly(checkingPath, key);
+        return readOpenCopy(copy, appSchemaVersion);
+      } catch (error) {
+        if (isNotADatabase(error)) return { ok: false, problem: 'wrong-key' } as const;
+        throw error;
+      } finally {
+        copy?.close();
+      }
+    });
+  } catch (error) {
+    return { ok: false, problem: classifyFailure(error) };
+  }
+}
+
+export interface ProbeOptions {
+  key?: DatabaseKey;
+  dataFolder: string;
+  appSchemaVersion?: number;
+  maxInspectableBytes?: number;
+}
+
+interface ProbedCopy {
+  protection: RestoreCopyProtection;
+  inspection: CopyInspection | null;
+}
+
+function hasKeyFileBeside(copyPath: string): boolean {
+  try {
+    return statSync(`${copyPath}${KEY_FILE_SUFFIX}`).isFile();
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+export function probeCopy(copyPath: string, options: ProbeOptions): ProbedCopy {
+  const { key, dataFolder, appSchemaVersion, maxInspectableBytes } = options;
+  if (key === undefined) {
+    return {
+      protection: 'this-installation',
+      inspection: inspectCopy(copyPath, appSchemaVersion, maxInspectableBytes),
+    };
+  }
+  try {
+    if (isPlainSqliteFile(copyPath)) {
+      return {
+        protection: 'unencrypted',
+        inspection: inspectCopy(copyPath, appSchemaVersion, maxInspectableBytes),
+      };
+    }
+    const inspection = inspectEncryptedCopy(
+      copyPath,
+      key,
+      dataFolder,
+      appSchemaVersion,
+      maxInspectableBytes,
+    );
+    if (inspection.ok || inspection.problem !== 'wrong-key') {
+      return { protection: 'this-installation', inspection };
+    }
+    return {
+      protection: hasKeyFileBeside(copyPath) ? 'needs-secret' : 'missing-key-file',
+      inspection: null,
+    };
+  } catch (error) {
+    return {
+      protection: 'this-installation',
+      inspection: { ok: false, problem: classifyFailure(error) },
+    };
   }
 }
 
@@ -92,6 +250,7 @@ export interface RestoreCandidate extends RestoreCandidateView {
 export interface ListCandidatesOptions {
   dataFolder: string;
   backupFolder: string | null;
+  key?: DatabaseKey;
   appSchemaVersion?: number;
   maxInspectableBytes?: number;
 }
@@ -110,16 +269,27 @@ function viewProblemOf(problem: CopyProblem): RestoreCopyProblem {
   return 'unreadable';
 }
 
-function inspectionFields(inspection: CopyInspection) {
+function viewFieldsOf(probed: ProbedCopy) {
+  const { inspection, protection } = probed;
+  if (inspection === null) {
+    return {
+      schemaVersion: null,
+      contactCount: null,
+      chargeCount: null,
+      problem: null,
+      protection,
+    };
+  }
   if (inspection.ok) {
     const { schemaVersion, contactCount, chargeCount } = inspection;
-    return { schemaVersion, contactCount, chargeCount, problem: null };
+    return { schemaVersion, contactCount, chargeCount, problem: null, protection };
   }
   return {
     schemaVersion: null,
     contactCount: null,
     chargeCount: null,
     problem: viewProblemOf(inspection.problem),
+    protection,
   };
 }
 
@@ -129,25 +299,22 @@ function describeCandidate(
   source: 'backup' | 'data',
   kind: Exclude<RestoreCopyKind, 'external'>,
   date: string,
-  appSchemaVersion: number | undefined,
-  maxInspectableBytes: number | undefined,
+  probeOptions: ProbeOptions,
 ): RestoreCandidate {
   const path = join(folder, name);
-  const inspection = inspectCopy(path, appSchemaVersion, maxInspectableBytes);
   return {
     id: `${source}:${name}`,
     kind,
     date,
     path,
     name,
-    ...inspectionFields(inspection),
+    ...viewFieldsOf(probeCopy(path, probeOptions)),
   };
 }
 
 export function describeExternalCandidate(
   path: string,
-  appSchemaVersion?: number,
-  maxInspectableBytes?: number,
+  probeOptions: ProbeOptions,
 ): RestoreCandidate {
   return {
     id: 'external',
@@ -155,13 +322,14 @@ export function describeExternalCandidate(
     date: null,
     path,
     name: basename(path),
-    ...inspectionFields(inspectCopy(path, appSchemaVersion, maxInspectableBytes)),
+    ...viewFieldsOf(probeCopy(path, probeOptions)),
   };
 }
 
 export function listRestoreCandidates({
   dataFolder,
   backupFolder,
+  key,
   appSchemaVersion,
   maxInspectableBytes,
 }: ListCandidatesOptions): RestoreCandidate[] {
@@ -176,15 +344,12 @@ export function listRestoreCandidates({
       if (parsed === null || (parsed.kind === 'daily') !== expectedDaily) return [];
       return [
         {
-          candidate: describeCandidate(
-            folder,
-            name,
-            source,
-            parsed.kind,
-            parsed.date,
+          candidate: describeCandidate(folder, name, source, parsed.kind, parsed.date, {
+            key,
+            dataFolder,
             appSchemaVersion,
             maxInspectableBytes,
-          ),
+          }),
           sequence: parsed.sequence,
         },
       ];

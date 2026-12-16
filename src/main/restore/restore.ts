@@ -5,9 +5,18 @@ import { parseIsoDate } from '../../shared/rules/date';
 import { listFileNames, removeSurplusCopies } from '../backup/folder';
 import { FOLDER_COPIES_KEPT, nextPreRestoreSequence, preRestoreCopyName } from '../backup/rules';
 import { realPathOf } from '../backup/settings';
-import { writeVerifiedCopy } from '../backup/verified-copy';
+import { toCopyProtection, writeVerifiedCopy } from '../backup/verified-copy';
+import type { DatabaseKey } from '../db/database-key';
 import type { AppDatabase } from '../db/open';
-import { type CopyProblem, inspectCopy } from './inspect';
+import { encryptPlainCopy } from './encrypt-plain-copy';
+import {
+  type CopyInspection,
+  type CopyProblem,
+  type EncryptedInspection,
+  inspectCopy,
+  inspectEncryptedCopy,
+  probeCopy,
+} from './inspect';
 
 const SPACE_MULTIPLIER = 3;
 
@@ -30,6 +39,10 @@ const MESSAGES: Record<RestoreErrorCode, string> = {
     'No se pudo reemplazar el archivo de datos. Tus datos de antes siguen intactos; la app se reinicia con ellos.',
   'restore-in-progress': 'Ya hay una restauración en curso.',
   'restore-disabled-fictitious': 'Con datos ficticios no se puede restaurar.',
+  'restore-copy-needs-secret':
+    'La copia elegida es de otra contraseña. Escribí la contraseña o el código de recuperación de ese día para abrirla. No se cambió nada.',
+  'restore-copy-missing-key-file':
+    'A la copia elegida le falta su archivo de clave (termina en .clave) y no se puede abrir. No se cambió nada.',
   'restore-failed': 'No se pudo restaurar la copia. Tus datos de antes siguen intactos.',
 };
 
@@ -50,6 +63,44 @@ export interface RestoreOptions {
   appSchemaVersion?: number;
   maxInspectableBytes?: number;
   freeBytesIn?: (folder: string) => number;
+  key?: DatabaseKey;
+  keyFilePath?: string;
+}
+
+type SourceDecision =
+  | { ok: true; needsEncryption: boolean }
+  | { ok: false; code: RestoreErrorCode };
+
+function decideFrom(
+  inspection: CopyInspection | EncryptedInspection,
+  needsEncryption: boolean,
+): SourceDecision {
+  if (inspection.ok) return { ok: true, needsEncryption };
+  return {
+    ok: false,
+    code:
+      inspection.problem === 'wrong-key'
+        ? 'restore-copy-invalid'
+        : PROBLEM_CODES[inspection.problem],
+  };
+}
+
+function decideSource(options: RestoreOptions, dataFolder: string): SourceDecision {
+  const { copyPath, appSchemaVersion, maxInspectableBytes, key } = options;
+  if (key === undefined) {
+    return decideFrom(inspectCopy(copyPath, appSchemaVersion, maxInspectableBytes), false);
+  }
+  const probed = probeCopy(copyPath, { key, dataFolder, appSchemaVersion, maxInspectableBytes });
+  if (probed.inspection !== null) {
+    return decideFrom(probed.inspection, probed.protection === 'unencrypted');
+  }
+  return {
+    ok: false,
+    code:
+      probed.protection === 'needs-secret'
+        ? 'restore-copy-needs-secret'
+        : 'restore-copy-missing-key-file',
+  };
 }
 
 const busyDatabases = new WeakSet<AppDatabase>();
@@ -91,7 +142,28 @@ function removeStaleSidecars(dataFilePath: string): boolean {
 }
 
 function removeStagingFiles(stagingPath: string): void {
-  for (const suffix of ['', '-wal', '-shm']) rmSync(`${stagingPath}${suffix}`, { force: true });
+  for (const suffix of ['', '-journal', '-wal', '-shm'])
+    rmSync(`${stagingPath}${suffix}`, { force: true });
+}
+
+function stageCopy(options: RestoreOptions, needsEncryption: boolean, stagingPath: string): void {
+  const { copyPath, key } = options;
+  if (needsEncryption && key !== undefined) {
+    encryptPlainCopy(copyPath, stagingPath, key);
+    return;
+  }
+  copyFileSync(copyPath, stagingPath);
+}
+
+function inspectStaged(
+  options: RestoreOptions,
+  stagingPath: string,
+  dataFolder: string,
+): EncryptedInspection {
+  const { key, appSchemaVersion, maxInspectableBytes } = options;
+  return key === undefined
+    ? inspectCopy(stagingPath, appSchemaVersion, maxInspectableBytes)
+    : inspectEncryptedCopy(stagingPath, key, dataFolder, appSchemaVersion, maxInspectableBytes);
 }
 
 function pruneOldPreRestoreCopies(folder: string, keepName: string, isDevelopment: boolean): void {
@@ -127,8 +199,7 @@ function runRestore(
   options: RestoreOptions,
   markClosed: () => void,
 ): RestoreResult {
-  const { copyPath, dataFilePath, today, isDevelopment, appSchemaVersion, maxInspectableBytes } =
-    options;
+  const { copyPath, dataFilePath, today, isDevelopment } = options;
   const dataFolder = dirname(dataFilePath);
   const stagingPath = `${dataFilePath}.restaurando`;
   const date = parseIsoDate(today);
@@ -138,8 +209,8 @@ function runRestore(
   if (isSameFile(copyPath, dataFilePath) || isSameFile(copyPath, stagingPath)) {
     return failure('restore-copy-invalid');
   }
-  const inspection = inspectCopy(copyPath, appSchemaVersion, maxInspectableBytes);
-  if (!inspection.ok) return failure(PROBLEM_CODES[inspection.problem]);
+  const source = decideSource(options, dataFolder);
+  if (!source.ok) return failure(source.code);
 
   const freeBytesIn = options.freeBytesIn ?? freeBytesOf;
   const neededBytes = Math.max(databaseSizeOf(db), statSync(copyPath).size) * SPACE_MULTIPLIER;
@@ -150,15 +221,19 @@ function runRestore(
     nextPreRestoreSequence(listFileNames(dataFolder), date.value),
   );
   try {
-    writeVerifiedCopy(db, join(dataFolder, preCopyName));
+    writeVerifiedCopy(
+      db,
+      join(dataFolder, preCopyName),
+      toCopyProtection(options.key, options.keyFilePath),
+    );
   } catch {
     return failure('restore-pre-copy-failed');
   }
 
   removeStagingFiles(stagingPath);
   try {
-    copyFileSync(copyPath, stagingPath);
-    const staged = inspectCopy(stagingPath, appSchemaVersion, maxInspectableBytes);
+    stageCopy(options, source.needsEncryption, stagingPath);
+    const staged = inspectStaged(options, stagingPath, dataFolder);
     if (!staged.ok) {
       removeStagingFiles(stagingPath);
       return failure(
