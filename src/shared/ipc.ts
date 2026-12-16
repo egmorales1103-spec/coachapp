@@ -17,6 +17,7 @@ import type {
 import type { Plan } from './plan';
 import type { RestoreCandidateView, RestoreStarted } from './restore';
 import type { Result } from './result';
+import type { SecurityState } from './security';
 
 export interface SystemStatus {
   sqliteVersion: string;
@@ -24,6 +25,13 @@ export interface SystemStatus {
 }
 
 export const IPC = {
+  securityGetState: 'security:getState',
+  securityStartCreation: 'security:startCreation',
+  securityCreate: 'security:create',
+  securityUnlock: 'security:unlock',
+  securityStartRecovery: 'security:startRecovery',
+  securityCompleteRecovery: 'security:completeRecovery',
+  securityChooseKeyFile: 'security:chooseKeyFile',
   systemStatus: 'system:status',
   contactsCreate: 'contacts:create',
   contactsList: 'contacts:list',
@@ -121,7 +129,20 @@ export interface CloseDraft extends ClosingDraft {
   expectedPosteriorChargeIds: unknown;
 }
 
+export interface NewSecretsDraft {
+  password: unknown;
+  passwordRepeat: unknown;
+  recoveryCodeConfirmation: unknown;
+}
+
 export interface AppApi {
+  getSecurityState(): Promise<Result<SecurityState>>;
+  startPasswordCreation(): Promise<Result<{ recoveryCode: string }>>;
+  createPassword(input: NewSecretsDraft): Promise<Result<{ unlocked: true }>>;
+  unlock(input: { password: unknown }): Promise<Result<{ unlocked: true }>>;
+  startRecovery(input: { recoveryCode: unknown }): Promise<Result<{ newRecoveryCode: string }>>;
+  completeRecovery(input: NewSecretsDraft): Promise<Result<{ unlocked: true }>>;
+  chooseKeyFile(): Promise<Result<{ chosen: true }>>;
   getSystemStatus(): Promise<SystemStatus>;
   createContact(input: ContactDraft): Promise<Result<Contact>>;
   updateContact(input: ContactDraft & { id: unknown }): Promise<Result<Contact>>;

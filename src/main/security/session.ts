@@ -57,7 +57,7 @@ export interface NewSecrets {
 
 const NEW_SECRET_FIELDS = ['password', 'passwordRepeat', 'recoveryCodeConfirmation'] as const;
 
-function readTextFields<Field extends string>(
+export function readTextFields<Field extends string>(
   input: unknown,
   fields: readonly Field[],
 ): Record<Field, string> {
@@ -72,7 +72,7 @@ function readTextFields<Field extends string>(
   return record as Record<Field, string>;
 }
 
-async function translatingKeyFileErrors<T>(action: () => Promise<T> | T): Promise<T> {
+export async function translatingKeyFileErrors<T>(action: () => Promise<T> | T): Promise<T> {
   try {
     return await action();
   } catch (error) {
@@ -95,7 +95,7 @@ function checkNewSecrets(input: NewSecrets, expectedCode: string): string {
 }
 
 export class SecuritySession {
-  private readonly limiter: AttemptLimiter;
+  readonly attempts: AttemptLimiter;
   private readonly paths: DataPaths;
   private pendingCreationCode: string | null = null;
   private pendingRecovery: { key: DatabaseKey; keyId: string; code: string } | null = null;
@@ -103,12 +103,12 @@ export class SecuritySession {
   private turns: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: SessionOptions) {
-    this.limiter = new AttemptLimiter(options.now);
+    this.attempts = new AttemptLimiter(options.now);
     this.paths = dataPathsIn(options.folder);
   }
 
   getState(): SessionState {
-    return { ...readStartupState(this.options.folder), waitSeconds: this.limiter.waitSeconds() };
+    return { ...readStartupState(this.options.folder), waitSeconds: this.attempts.waitSeconds() };
   }
 
   startCreation(): Promise<{ recoveryCode: string }> {
@@ -142,7 +142,7 @@ export class SecuritySession {
   unlock(input: unknown): Promise<UnlockedSession> {
     return this.inTurn(() => {
       const { password } = readTextFields(input, ['password']);
-      return this.limiter.run(async () => {
+      return this.attempts.run(async () => {
         const state = this.requireStatus(['unlock']);
         const keyFile = await translatingKeyFileErrors(() => readKeyFile(this.paths.keyFile));
         const key = await translatingKeyFileErrors(() => unlockWithPassword(keyFile, password));
@@ -156,7 +156,7 @@ export class SecuritySession {
   startRecovery(input: unknown): Promise<{ newRecoveryCode: string }> {
     return this.inTurn(() => {
       const { recoveryCode } = readTextFields(input, ['recoveryCode']);
-      return this.limiter.run(async () => {
+      return this.attempts.run(async () => {
         this.requireStatus(['unlock']);
         const keyFile = await translatingKeyFileErrors(() => readKeyFile(this.paths.keyFile));
         const key = await translatingKeyFileErrors(() =>
