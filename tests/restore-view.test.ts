@@ -314,6 +314,18 @@ describe('opening a copy', () => {
   });
 
   it.each([
+    ['unreadable', /No se pudo leer la copia.*memoria USB/],
+    ['newer-version', /versión más nueva/],
+    ['too-large', /demasiado grande/],
+  ] as const)('does not treat an answer with the problem %s as opened', (problem, message) => {
+    const answer = { ...locked, protection: 'this-installation' as const, problem };
+    expect(unlockOutcome(ok(answer))).toEqual({
+      status: 'gone',
+      message: expect.stringMatching(message),
+    });
+  });
+
+  it.each([
     'restore-wrong-secret',
     'restore-too-many-attempts',
     'restore-copy-invalid',

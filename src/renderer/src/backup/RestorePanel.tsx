@@ -226,6 +226,8 @@ export function RestorePanel({ today }: RestorePanelProps) {
   const isRestoringRef = useRef(false);
   const stallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyToFocus = useRef<string | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const shouldFocusError = useRef(false);
 
   const loadCopies = useCallback(async (options?: { showLoading: boolean }) => {
     const ticket = ++listEpoch.current;
@@ -270,6 +272,12 @@ export function RestorePanel({ today }: RestorePanelProps) {
     hasSearched.current = false;
     searchButtonRef.current?.focus();
   }, [isSearching]);
+
+  useEffect(() => {
+    if (message === null || !shouldFocusError.current) return;
+    shouldFocusError.current = false;
+    errorRef.current?.focus();
+  }, [message]);
 
   async function searchCopy() {
     if (isSearchingRef.current || isRestoringRef.current) return;
@@ -350,9 +358,9 @@ export function RestorePanel({ today }: RestorePanelProps) {
       return;
     }
     setSelectedId(null);
+    shouldFocusError.current = true;
     setMessage({ tone: 'error', text: outcome.message });
     setExternal((current) => (current?.id === copyId ? null : current));
-    searchButtonRef.current?.focus();
     void loadCopies();
   }
 
@@ -402,7 +410,11 @@ export function RestorePanel({ today }: RestorePanelProps) {
         <p className={styles.intro}>{RESTORE_INTRO}</p>
       </header>
 
-      {message?.tone === 'error' && <Notice tone="error" title={message.text} />}
+      {message?.tone === 'error' && (
+        <div ref={errorRef} tabIndex={-1}>
+          <Notice tone="error" title={message.text} />
+        </div>
+      )}
       {message?.tone === 'neutral' && (
         <p role="status" className={styles.neutral}>
           {message.text}

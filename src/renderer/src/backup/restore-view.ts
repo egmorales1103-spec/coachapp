@@ -82,6 +82,14 @@ const PROBLEM_TEXTS: Record<RestoreCopyProblem, string> = {
   'too-large': 'Es demasiado grande para abrirla',
 };
 
+const OPEN_PROBLEM_MESSAGES: Record<RestoreCopyProblem, string> = {
+  unreadable:
+    'No se pudo leer la copia. Si está en una memoria USB, conectala; si está abierta en otro programa, cerralo. Se volvió a cargar la lista; si no aparece, usá «Buscar otra copia…».',
+  'newer-version':
+    'La copia es de una versión más nueva de la app. Actualizá la app antes de restaurarla.',
+  'too-large': 'La copia es demasiado grande para abrirla desde la app.',
+};
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export function kindLabel(kind: RestoreCopyKind): string {
@@ -231,7 +239,11 @@ export function shouldForgetExternalCopy(errors: readonly RuleError[]): boolean 
 }
 
 export function unlockOutcome(result: Result<RestoreCandidateView>): UnlockOutcome {
-  if (result.ok) return { status: 'opened', copy: result.value };
+  if (result.ok) {
+    const { problem } = result.value;
+    if (problem === null) return { status: 'opened', copy: result.value };
+    return { status: 'gone', message: OPEN_PROBLEM_MESSAGES[problem] };
+  }
   return {
     status: shouldForgetExternalCopy(result.errors) ? 'gone' : 'refused',
     message: restoreMessageFromErrors(result.errors).text,
