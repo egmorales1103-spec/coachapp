@@ -226,7 +226,11 @@ export class SecuritySession {
         afterStep,
       });
     }
-    const db = openDatabase(this.paths.data, migrations, { isDevelopment, key });
+    const db = openDatabase(this.paths.data, migrations, {
+      isDevelopment,
+      key,
+      keyFilePath: this.paths.keyFile,
+    });
     if (state.status === 'unlock' && !encryptionPending && dataWasPresent && hasUserData(db)) {
       this.removeUnencryptedCopiesOrWarn();
     }
