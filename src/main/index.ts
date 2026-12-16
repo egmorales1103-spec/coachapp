@@ -30,8 +30,8 @@ import {
   updateContactHandler,
 } from './contacts/handlers';
 import { getDashboardHandler } from './dashboard/handler';
-import { MIGRATIONS } from './db/migrations';
-import { type AppDatabase, getSqliteVersion, openDatabase } from './db/open';
+import type { DatabaseKey } from './db/database-key';
+import { type AppDatabase, getSqliteVersion } from './db/open';
 import { describeStartupError } from './db/startup-error';
 import {
   FictitiousDataError,
@@ -67,6 +67,8 @@ import {
   unlockRestoreCopyHandler,
 } from './restore/handlers';
 import { removeLeftoverCheckingFolder } from './restore/inspect';
+import { createSecurityHandlers, type SecurityHandlers } from './security/handlers';
+import { SecuritySession } from './security/session';
 import { openReminderHandler } from './whatsapp/reminder';
 
 const isDevelopment = !app.isPackaged;
@@ -76,7 +78,6 @@ const usesFictitiousData = shouldLoadFictitiousData({
 });
 const windowTitle = usesFictitiousData ? `${APP_NAME} (datos ficticios)` : APP_NAME;
 
-// Desarrollo y producción nunca comparten carpeta de datos (regla 2 del manual).
 const dataPath = join(app.getPath('appData'), isDevelopment ? `${DATA_FOLDER}-dev` : DATA_FOLDER);
 mkdirSync(dataPath, { recursive: true });
 app.setPath('userData', dataPath);
@@ -91,14 +92,12 @@ function createWindow(): BrowserWindow {
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
-      // La interfaz queda aislada: sin Node, sin disco y sin base de datos.
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
     },
   });
 
-  // La app no navega a otras páginas ni abre ventanas nuevas.
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   if (usesFictitiousData) window.on('page-title-updated', (event) => event.preventDefault());
@@ -215,6 +214,22 @@ async function showRestoreFailureNotice(message: string): Promise<void> {
   });
 }
 
+async function pickKeyFile(): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Buscá el archivo de clave de tus datos',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Archivos de clave', extensions: ['clave'] },
+      { name: 'Todos los archivos', extensions: ['*'] },
+    ],
+  };
+  const parent = BrowserWindow.getFocusedWindow();
+  const { canceled, filePaths } = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
+  return canceled ? null : (filePaths[0] ?? null);
+}
+
 function restartApp(): void {
   app.relaunch();
   app.exit(0);
@@ -254,54 +269,100 @@ function startDayWatcher(
   return dayWatcher;
 }
 
-// Dos copias abiertas escribirían a la vez sobre el mismo archivo de datos.
+interface UnlockedData {
+  key: DatabaseKey;
+  keyFilePath: string;
+}
+
+function registerSecurityHandlers(handlers: SecurityHandlers): void {
+  ipcMain.handle(IPC.securityGetState, () => handlers.getState());
+  ipcMain.handle(IPC.securityStartCreation, () => handlers.startCreation());
+  ipcMain.handle(IPC.securityCreate, (_event, input: unknown) => handlers.create(input));
+  ipcMain.handle(IPC.securityUnlock, (_event, input: unknown) => handlers.unlock(input));
+  ipcMain.handle(IPC.securityStartRecovery, (_event, input: unknown) =>
+    handlers.startRecovery(input),
+  );
+  ipcMain.handle(IPC.securityCompleteRecovery, (_event, input: unknown) =>
+    handlers.completeRecovery(input),
+  );
+  ipcMain.handle(IPC.securityChooseKeyFile, () => handlers.chooseKeyFile());
+}
+
+function stopWithStartupError(error: unknown): void {
+  const message =
+    error instanceof FictitiousDataError ? error.message : describeStartupError(error);
+  dialog.showErrorBox(`${APP_NAME}: no se pudo iniciar`, message);
+  app.exit(1);
+}
+
+function startApp(
+  db: AppDatabase,
+  window: BrowserWindow,
+  session: SecuritySession,
+  unlocked?: UnlockedData,
+): void {
+  const backupContext: BackupContext = {
+    db,
+    settingsPath: join(dataPath, BACKUP_SETTINGS_FILE),
+    dataFolder: dataPath,
+    isDevelopment,
+    usesFictitiousData,
+    pickFolder: pickBackupFolder,
+    key: unlocked?.key,
+    keyFilePath: unlocked?.keyFilePath,
+  };
+  const backUpThenGenerate = () => backUpThenGenerateCharges(db, backupContext);
+  const initialReport = backUpThenGenerate();
+  registerHandlers(db);
+  registerBackupHandlers(backupContext);
+  const dayWatcher = startDayWatcher(db, window, initialReport, backUpThenGenerate);
+  registerRestoreHandlers({
+    db,
+    settingsPath: backupContext.settingsPath,
+    dataFolder: dataPath,
+    isDevelopment,
+    usesFictitiousData,
+    tokens: createCopyTokens(),
+    pickFile: pickRestoreFile,
+    showFailureNotice: showRestoreFailureNotice,
+    stopDayWatcher: dayWatcher.stop,
+    restartApp,
+    key: unlocked?.key,
+    keyFilePath: unlocked?.keyFilePath,
+    attempts: session.attempts,
+  });
+  app.on('will-quit', () => {
+    dayWatcher.stop();
+    if (db.open) db.close();
+  });
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   void app.whenReady().then(() => {
     removeLeftoverCheckingFolder(dataPath);
-    let db: AppDatabase;
+    const session = new SecuritySession({ folder: dataPath, isDevelopment });
+    let fictitiousDb: AppDatabase | undefined;
     try {
-      db = usesFictitiousData
-        ? openFictitiousDatabase(dataPath)
-        : openDatabase(join(dataPath, 'datos.db'), MIGRATIONS, { isDevelopment });
+      if (usesFictitiousData) fictitiousDb = openFictitiousDatabase(dataPath);
     } catch (error) {
-      // Sin base no se abre la ventana principal: se explica el problema y se cierra.
-      const startupMessage =
-        error instanceof FictitiousDataError ? error.message : describeStartupError(error);
-      dialog.showErrorBox(`${APP_NAME}: no se pudo iniciar`, startupMessage);
-      app.exit(1);
+      stopWithStartupError(error);
       return;
     }
-    const backupContext: BackupContext = {
-      db,
-      settingsPath: join(dataPath, BACKUP_SETTINGS_FILE),
-      dataFolder: dataPath,
-      isDevelopment,
-      usesFictitiousData,
-      pickFolder: pickBackupFolder,
-    };
-    const backUpThenGenerate = () => backUpThenGenerateCharges(db, backupContext);
-    const initialReport = backUpThenGenerate();
-    registerHandlers(db);
-    registerBackupHandlers(backupContext);
-    const dayWatcher = startDayWatcher(db, createWindow(), initialReport, backUpThenGenerate);
-    registerRestoreHandlers({
-      db,
-      settingsPath: backupContext.settingsPath,
-      dataFolder: dataPath,
-      isDevelopment,
-      usesFictitiousData,
-      tokens: createCopyTokens(),
-      pickFile: pickRestoreFile,
-      showFailureNotice: showRestoreFailureNotice,
-      stopDayWatcher: dayWatcher.stop,
-      restartApp,
-    });
-    app.on('will-quit', () => {
-      dayWatcher.stop();
-      if (db.open) db.close();
-    });
+    let window: BrowserWindow;
+    registerSecurityHandlers(
+      createSecurityHandlers({
+        session,
+        folder: dataPath,
+        usesFictitiousData,
+        pickKeyFile,
+        start: ({ db, key, keyFilePath }) => startApp(db, window, session, { key, keyFilePath }),
+        stopWithError: stopWithStartupError,
+      }),
+    );
+    window = createWindow();
+    if (fictitiousDb) startApp(fictitiousDb, window, session);
   });
 
   app.on('second-instance', () => {

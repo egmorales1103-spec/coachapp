@@ -1,11 +1,20 @@
 import { scrypt } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WrongKeyOrCorruptError } from '../src/main/db/database-key';
 import { isPlainSqliteFile } from '../src/main/db/file-header';
 import type { Migration } from '../src/main/db/migrate';
+import { MIGRATIONS } from '../src/main/db/migrations';
 import type { AppDatabase } from '../src/main/db/open';
 import type { KdfParams } from '../src/main/security/key-file';
 import { SecuritySession, type UnlockedSession } from '../src/main/security/session';
@@ -279,6 +288,29 @@ describe('unlocking', () => {
     const unlocked = track(await locked.unlock({ password: PASSWORD }));
     expect(contactNames(unlocked.db)).toEqual([]);
     expect(isPlainSqliteFile(dataPath())).toBe(false);
+  });
+});
+
+describe('unlocking with a pending migration', () => {
+  const nextMigration: Migration = {
+    version: MIGRATIONS.length + 1,
+    description: 'tabla de prueba',
+    up: (db) => db.exec('CREATE TABLE migration_probe (id INTEGER)'),
+  };
+
+  it('saves the copy with its key file and migrates', async () => {
+    const { session } = await install();
+    insertContact(session.db);
+    session.db.close();
+    const updated = newSession(folder, { migrations: [...MIGRATIONS, nextMigration] });
+    const unlocked = track(await updated.unlock({ password: PASSWORD }));
+    expect(unlocked.db.pragma('user_version', { simple: true })).toBe(nextMigration.version);
+    expect(contactNames(unlocked.db)).toEqual([INVENTED_NAME]);
+    const copies = readdirSync(folder).filter((name) => name.includes('.desde-v'));
+    expect(copies.sort()).toEqual([
+      expect.stringMatching(/\.bak$/),
+      expect.stringMatching(/\.bak\.clave$/),
+    ]);
   });
 });
 

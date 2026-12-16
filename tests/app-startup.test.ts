@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const electron = vi.hoisted(() => ({
   appData: '',
-  quitHandlers: [] as Array<() => void>,
 }));
 
 vi.mock('electron', () => {
@@ -25,9 +24,7 @@ vi.mock('electron', () => {
       setAppUserModelId: () => undefined,
       requestSingleInstanceLock: () => true,
       whenReady: () => Promise.resolve(),
-      on: (event: string, handler: () => void) => {
-        if (event === 'will-quit') electron.quitHandlers.push(handler);
-      },
+      on: () => undefined,
       quit: () => undefined,
       exit: () => undefined,
     },
@@ -41,11 +38,9 @@ vi.mock('electron', () => {
 
 beforeEach(() => {
   electron.appData = mkdtempSync(join(tmpdir(), 'coachdesk-arranque-'));
-  electron.quitHandlers = [];
 });
 
 afterEach(() => {
-  for (const quit of electron.quitHandlers) quit();
   rmSync(electron.appData, { recursive: true, force: true });
 });
 
@@ -57,8 +52,7 @@ describe('arrancar la app', () => {
     writeFileSync(join(leftover, 'copia.db'), 'datos de un intento cortado');
 
     await import('../src/main/index');
-    await vi.waitFor(() => expect(electron.quitHandlers).toHaveLength(1));
 
-    expect(existsSync(join(dataFolder, 'comprobando'))).toBe(false);
+    await vi.waitFor(() => expect(existsSync(join(dataFolder, 'comprobando'))).toBe(false));
   });
 });

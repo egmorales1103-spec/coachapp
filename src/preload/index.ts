@@ -1,8 +1,14 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
 import { type AppApi, type GenerationReportResult, IPC, IPC_EVENTS } from '../shared/ipc';
 
-// Puente entre la interfaz y el proceso principal: solo expone lo que está en AppApi.
 const api: AppApi = {
+  getSecurityState: () => ipcRenderer.invoke(IPC.securityGetState),
+  startPasswordCreation: () => ipcRenderer.invoke(IPC.securityStartCreation),
+  createPassword: (input) => ipcRenderer.invoke(IPC.securityCreate, input),
+  unlock: (input) => ipcRenderer.invoke(IPC.securityUnlock, input),
+  startRecovery: (input) => ipcRenderer.invoke(IPC.securityStartRecovery, input),
+  completeRecovery: (input) => ipcRenderer.invoke(IPC.securityCompleteRecovery, input),
+  chooseKeyFile: () => ipcRenderer.invoke(IPC.securityChooseKeyFile),
   getSystemStatus: () => ipcRenderer.invoke(IPC.systemStatus),
   createContact: (input) => ipcRenderer.invoke(IPC.contactsCreate, input),
   updateContact: (input) => ipcRenderer.invoke(IPC.contactsUpdate, input),
