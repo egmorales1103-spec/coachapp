@@ -110,7 +110,16 @@ describe('listRestoreCopies', () => {
     expect(JSON.stringify(copies)).not.toMatch(FORBIDDEN_IN_VIEW);
     for (const copy of copies) {
       expect(Object.keys(copy).sort()).toEqual(
-        ['chargeCount', 'contactCount', 'date', 'id', 'kind', 'problem', 'schemaVersion'].sort(),
+        [
+          'chargeCount',
+          'contactCount',
+          'date',
+          'id',
+          'kind',
+          'problem',
+          'protection',
+          'schemaVersion',
+        ].sort(),
       );
       expect(copy.id).toMatch(/^[0-9a-f-]{36}$/);
     }

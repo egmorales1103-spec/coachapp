@@ -65,6 +65,7 @@ import {
   type RestoreContext,
   restoreCopyHandler,
 } from './restore/handlers';
+import { removeLeftoverCheckingFolder } from './restore/inspect';
 import { openReminderHandler } from './whatsapp/reminder';
 
 const isDevelopment = !app.isPackaged;
@@ -254,6 +255,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   void app.whenReady().then(() => {
+    removeLeftoverCheckingFolder(dataPath);
     let db: AppDatabase;
     try {
       db = usesFictitiousData

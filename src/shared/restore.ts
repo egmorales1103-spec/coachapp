@@ -2,6 +2,12 @@ export type RestoreCopyKind = 'daily' | 'pre-migration' | 'pre-restore' | 'exter
 
 export type RestoreCopyProblem = 'newer-version' | 'unreadable' | 'too-large';
 
+export type RestoreCopyProtection =
+  | 'unencrypted'
+  | 'this-installation'
+  | 'needs-secret'
+  | 'missing-key-file';
+
 export interface RestoreCandidateView {
   id: string;
   kind: RestoreCopyKind;
@@ -10,6 +16,7 @@ export interface RestoreCandidateView {
   contactCount: number | null;
   chargeCount: number | null;
   problem: RestoreCopyProblem | null;
+  protection: RestoreCopyProtection;
 }
 
 export type RestoreErrorCode =
@@ -23,6 +30,8 @@ export type RestoreErrorCode =
   | 'restore-replace-failed'
   | 'restore-in-progress'
   | 'restore-disabled-fictitious'
+  | 'restore-copy-needs-secret'
+  | 'restore-copy-missing-key-file'
   | 'restore-failed';
 
 export type RestoreResult =

@@ -8,9 +8,15 @@ import type {
 import { fail, ok, type Result } from '../../shared/result';
 import { readBackupFolder } from '../backup/settings';
 import { localToday } from '../clock';
+import type { DatabaseKey } from '../db/database-key';
 import type { AppDatabase } from '../db/open';
 import { readToday } from '../handler-input';
-import { describeExternalCandidate, listRestoreCandidates, type RestoreCandidate } from './inspect';
+import {
+  describeExternalCandidate,
+  listRestoreCandidates,
+  type RestoreCandidate,
+  removeLeftoverCheckingFolder,
+} from './inspect';
 import { type RestoreOptions, restoreFromCopy } from './restore';
 
 export const TOKEN_LIFETIME_MS = 30 * 60 * 1000;
@@ -100,6 +106,8 @@ export interface RestoreContext {
   showFailureNotice: (message: string) => Promise<void>;
   stopDayWatcher: () => void;
   restartApp: () => void;
+  key?: DatabaseKey;
+  keyFilePath?: string;
   today?: () => string;
   engineOverrides?: Pick<
     RestoreOptions,
@@ -118,14 +126,17 @@ function toView(candidate: RestoreCandidate, token: string): RestoreCandidateVie
     contactCount: candidate.contactCount,
     chargeCount: candidate.chargeCount,
     problem: candidate.problem,
+    protection: candidate.protection,
   };
 }
 
 export function listRestoreCopiesHandler(context: RestoreContext): Result<RestoreCandidateView[]> {
+  removeLeftoverCheckingFolder(context.dataFolder);
   try {
     const candidates = listRestoreCandidates({
       dataFolder: context.dataFolder,
       backupFolder: readBackupFolder(context.settingsPath, context.dataFolder),
+      key: context.key,
       ...context.engineOverrides,
     });
     const tokens = context.tokens.replaceListed(candidates.map((candidate) => candidate.path));
@@ -142,11 +153,12 @@ export async function chooseRestoreFileHandler(
   try {
     const picked = await context.pickFile();
     if (picked === null) return channelFailure('restore-file-not-chosen');
-    const candidate = describeExternalCandidate(
-      picked,
-      context.engineOverrides?.appSchemaVersion,
-      context.engineOverrides?.maxInspectableBytes,
-    );
+    const candidate = describeExternalCandidate(picked, {
+      key: context.key,
+      dataFolder: context.dataFolder,
+      appSchemaVersion: context.engineOverrides?.appSchemaVersion,
+      maxInspectableBytes: context.engineOverrides?.maxInspectableBytes,
+    });
     return ok(toView(candidate, context.tokens.addExternal(picked)));
   } catch {
     return fail('restore-failed', CHOOSE_FAILED);
@@ -171,6 +183,8 @@ export async function restoreCopyHandler(
     today: today.value,
     isDevelopment: context.isDevelopment,
     usesFictitiousData: context.usesFictitiousData,
+    key: context.key,
+    keyFilePath: context.keyFilePath,
     ...context.engineOverrides,
   });
 
