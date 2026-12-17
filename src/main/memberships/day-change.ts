@@ -8,6 +8,7 @@ import { parseLastSeenOn } from '../charge-generation/generate';
 import { readLastSeenOn } from '../charge-generation/repository';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import { readId, readToday } from '../handler-input';
 import {
   findMembershipById,
@@ -148,8 +149,8 @@ export function previewDayChangeHandler(
     const plan = planDayChange(db, request.value, todayDate.value);
     if (!plan.ok) return plan;
     return ok(plan.value.preview);
-  } catch {
-    return dayChangePreviewFailed();
+  } catch (error) {
+    return logFailure('memberships:previewDayChange', error, dayChangePreviewFailed());
   }
 }
 
@@ -195,7 +196,7 @@ export function updateMembershipDayHandler(
         return ok(applyDayChange(db, plan.value, todayDate.value));
       })
       .immediate();
-  } catch {
-    return dayChangeFailed();
+  } catch (error) {
+    return logFailure('memberships:updateDay', error, dayChangeFailed());
   }
 }

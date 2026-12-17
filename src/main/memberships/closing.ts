@@ -18,6 +18,7 @@ import { voidCharge } from '../charges/voids';
 import { localToday } from '../clock';
 import { findContactById, insertStageChange, updateContactStage } from '../contacts/repository';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import { readId, readToday } from '../handler-input';
 import {
   closeMembership,
@@ -217,8 +218,8 @@ export function previewCloseHandler(
       debt: debtOf(plan.value, request.value.closedOn),
       asksFormerClient: asksFormerClient(db, plan.value),
     });
-  } catch {
-    return closingPreviewFailed();
+  } catch (error) {
+    return logFailure('memberships:previewClose', error, closingPreviewFailed());
   }
 }
 
@@ -308,7 +309,7 @@ export function closeMembershipHandler(
         return ok(applyClosing(db, plan.value, request.value, todayDate.value));
       })
       .immediate();
-  } catch {
-    return closingFailed();
+  } catch (error) {
+    return logFailure('memberships:close', error, closingFailed());
   }
 }

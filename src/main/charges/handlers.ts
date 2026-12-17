@@ -7,6 +7,8 @@ import { validatePaidOn, validatePayment } from '../../shared/rules/payment';
 import { type VoidReason, validateVoidReason } from '../../shared/rules/void-reason';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import type { LogArea } from '../error-log/entry';
+import { logFailure } from '../error-log/error-log';
 import { readId, readToday } from '../handler-input';
 import { chargeStateOf, findChargeById, insertPaymentEvent, markChargePaid } from './repository';
 import { undoChargeVoid, voidCharge, voidPayment } from './voids';
@@ -69,8 +71,8 @@ export function payChargeHandler(
         return ok({ ...paid, status: status.value });
       })
       .immediate();
-  } catch {
-    return paymentFailed();
+  } catch (error) {
+    return logFailure('charges:pay', error, paymentFailed());
   }
 }
 
@@ -108,6 +110,7 @@ function validateVoidRequest(input: unknown): Result<VoidRequest> {
 }
 
 function runVoidOperation(
+  channel: LogArea,
   operation: VoidOperationFn,
   db: AppDatabase,
   input: unknown,
@@ -120,8 +123,8 @@ function runVoidOperation(
     if (!request.ok) return request;
     const { chargeId, reason } = request.value;
     return db.transaction(() => operation(db, chargeId, reason, todayDate.value)).immediate();
-  } catch {
-    return voidFailed();
+  } catch (error) {
+    return logFailure(channel, error, voidFailed());
   }
 }
 
@@ -129,16 +132,16 @@ export const voidPaymentHandler = (
   db: AppDatabase,
   input: unknown,
   today: () => string = localToday,
-): Result<ContactCharge> => runVoidOperation(voidPayment, db, input, today);
+): Result<ContactCharge> => runVoidOperation('charges:voidPayment', voidPayment, db, input, today);
 
 export const voidChargeHandler = (
   db: AppDatabase,
   input: unknown,
   today: () => string = localToday,
-): Result<ContactCharge> => runVoidOperation(voidCharge, db, input, today);
+): Result<ContactCharge> => runVoidOperation('charges:void', voidCharge, db, input, today);
 
 export const undoChargeVoidHandler = (
   db: AppDatabase,
   input: unknown,
   today: () => string = localToday,
-): Result<ContactCharge> => runVoidOperation(undoChargeVoid, db, input, today);
+): Result<ContactCharge> => runVoidOperation('charges:undoVoid', undoChargeVoid, db, input, today);

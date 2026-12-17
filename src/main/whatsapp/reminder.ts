@@ -5,6 +5,7 @@ import type { IsoDate } from '../../shared/rules/date';
 import { chargeStateOf, findChargeById } from '../charges/repository';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import { readId, readToday } from '../handler-input';
 import { reminderBlockOf } from './eligibility';
 import { formatReminderAmount, formatReminderDate } from './format';
@@ -57,7 +58,9 @@ function prepareReminderLink(db: AppDatabase, chargeId: number, today: IsoDate):
   if (charge === undefined) return fail('charge-not-found', 'No se encontró el cobro.');
   const recipient = findRecipient(db, charge.membership_id);
   const status = chargeStatus(chargeStateOf(charge), today);
-  if (recipient === undefined || !status.ok) return reminderFailed();
+  if (recipient === undefined || !status.ok) {
+    return logFailure('reminders:open', undefined, reminderFailed());
+  }
   const block = reminderBlockOf(status.value, recipient.phone);
   if (block !== null) return fail(block, BLOCK_MESSAGES[block]);
   const text = buildReminderText({
@@ -66,11 +69,13 @@ function prepareReminderLink(db: AppDatabase, chargeId: number, today: IsoDate):
     dueDate: formatReminderDate(charge.due_on as IsoDate),
   });
   const link = buildWhatsAppLink(recipient.phone ?? '', text);
-  return link.ok && isWhatsAppLink(link.url) ? ok(link.url) : linkRejected();
+  if (link.ok && isWhatsAppLink(link.url)) return ok(link.url);
+  return logFailure('reminders:open', undefined, linkRejected());
 }
 
 async function openOnce(openExternal: OpenExternal, url: string): Promise<Result<null>> {
   let timer: NodeJS.Timeout | undefined;
+  let rejection: unknown;
   const timedOut = new Promise<Result<null>>((resolve) => {
     timer = setTimeout(() => {
       resolve(
@@ -83,14 +88,17 @@ async function openOnce(openExternal: OpenExternal, url: string): Promise<Result
   });
   const attempt = new Promise<void>((resolve) => resolve(openExternal(url))).then(
     () => ok(null),
-    () =>
-      fail(
+    (error: unknown) => {
+      rejection = error;
+      return fail(
         'whatsapp-open-failed',
         'No se pudo abrir WhatsApp. Revisá que la computadora tenga un navegador o WhatsApp para abrir enlaces.',
-      ),
+      );
+    },
   );
   try {
-    return await Promise.race([attempt, timedOut]);
+    const outcome = await Promise.race([attempt, timedOut]);
+    return logFailure('reminders:open', rejection, outcome);
   } finally {
     clearTimeout(timer);
   }
@@ -109,8 +117,8 @@ export async function openReminderHandler(
     const todayDate = readToday(today);
     if (!todayDate.ok) return todayDate;
     link = prepareReminderLink(db, charge.value, todayDate.value);
-  } catch {
-    return reminderFailed();
+  } catch (error) {
+    return logFailure('reminders:open', error, reminderFailed());
   }
   return link.ok ? openOnce(openExternal, link.value) : link;
 }

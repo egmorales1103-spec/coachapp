@@ -10,6 +10,7 @@ import {
 } from '../../shared/rules/follow-up';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import {
   findContactStage,
   findPendingFollowUp,
@@ -89,8 +90,8 @@ export function setNextFollowUpHandler(
         return ok(loadContactFollowUps(db, contactId.value, stage, todayDate.value));
       })
       .immediate();
-  } catch {
-    return saveFailed();
+  } catch (error) {
+    return logFailure('followUps:setNext', error, saveFailed());
   }
 }
 
@@ -117,8 +118,8 @@ export function completeFollowUpHandler(
         return ok(loadContactFollowUps(db, contactId.value, stage, todayDate.value));
       })
       .immediate();
-  } catch {
-    return saveFailed();
+  } catch (error) {
+    return logFailure('followUps:complete', error, saveFailed());
   }
 }
 
@@ -135,8 +136,8 @@ export function listFollowUpsForContactHandler(
     const stage = findContactStage(db, contactId.value);
     if (stage === undefined) return contactNotFound();
     return ok(loadContactFollowUps(db, contactId.value, stage, todayDate.value));
-  } catch {
-    return loadFailed();
+  } catch (error) {
+    return logFailure('followUps:listForContact', error, loadFailed());
   }
 }
 
@@ -152,7 +153,7 @@ export function listPendingFollowUpsHandler(
       overdue: isFollowUpOverdue(followUp, stage, todayDate.value),
     }));
     return ok({ today: todayDate.value, items });
-  } catch {
-    return loadFailed();
+  } catch (error) {
+    return logFailure('followUps:listPending', error, loadFailed());
   }
 }

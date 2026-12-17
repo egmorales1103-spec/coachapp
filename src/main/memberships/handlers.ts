@@ -19,6 +19,7 @@ import { chargeStateOf } from '../charges/repository';
 import { localToday } from '../clock';
 import { findContactById, insertStageChange, updateContactStage } from '../contacts/repository';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import { readId, readToday } from '../handler-input';
 import { findPlanById } from '../plans/repository';
 import {
@@ -144,10 +145,11 @@ export function previewConversionHandler(
     if (!planned.ok) return planned;
     const { terms, charges } = planned.value;
     return ok({ price: terms.price, charges, chargeCount: charges.length });
-  } catch {
-    return fail(
-      'conversion-preview-failed',
-      'No se pudo calcular la vista previa. Intentá de nuevo.',
+  } catch (error) {
+    return logFailure(
+      'memberships:previewConversion',
+      error,
+      fail('conversion-preview-failed', 'No se pudo calcular la vista previa. Intentá de nuevo.'),
     );
   }
 }
@@ -186,8 +188,8 @@ export function convertToClientHandler(
         return ok({ contact: updated, membership, charges: savedCharges });
       })
       .immediate();
-  } catch {
-    return conversionFailed();
+  } catch (error) {
+    return logFailure('memberships:convert', error, conversionFailed());
   }
 }
 
@@ -225,7 +227,7 @@ export function listMembershipsForContactHandler(
       charges: charges.value.get(membership.id) ?? [],
     }));
     return ok({ today: todayDate.value, memberships });
-  } catch {
-    return membershipsLoadFailed();
+  } catch (error) {
+    return logFailure('memberships:listForContact', error, membershipsLoadFailed());
   }
 }

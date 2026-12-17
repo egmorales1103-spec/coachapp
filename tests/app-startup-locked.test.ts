@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -194,6 +202,21 @@ describe('arrancar la app bloqueada', () => {
       waitSeconds: 0,
     });
     expect(electron.errorBoxes).toEqual([]);
+  });
+
+  it('registra con su canal lo que un manejador rechaza y el error sigue igual', async () => {
+    await installWithDeletedCharges();
+    await launchApp();
+    unwrap(await call('security:unlock', { password: PASSWORD }));
+
+    await expect(call('backup:chooseFolder')).rejects.toThrow('showOpenDialog');
+
+    const written = readFileSync(join(dataFolder, 'errores.log'), 'utf8');
+    expect(JSON.parse(written)).toMatchObject({
+      area: 'backup:chooseFolder',
+      problem: 'handler-failed',
+      name: 'TypeError',
+    });
   });
 
   it('cuenta en el mismo limitador los fallos al abrir una copia de otra clave', async () => {

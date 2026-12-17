@@ -11,6 +11,7 @@ import type { IsoDate } from '../../shared/rules/date';
 import { ACCEPTED_CURRENCIES } from '../../shared/rules/money';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import { readToday } from '../handler-input';
 import { reminderBlockOf } from '../whatsapp/eligibility';
 import { CHARGE_COLUMNS, chargeStateOf } from './repository';
@@ -118,7 +119,7 @@ export function listChargesHandler(
       count: charges.length,
       ...total,
     });
-  } catch {
-    return chargesLoadFailed();
+  } catch (error) {
+    return logFailure('charges:list', error, chargesLoadFailed());
   }
 }
