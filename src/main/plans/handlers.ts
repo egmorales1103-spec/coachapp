@@ -5,6 +5,8 @@ import { fail, ok, type Result } from '../../shared/result';
 import { planNameKey, validatePlanInput } from '../../shared/rules/plan';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import type { LogArea } from '../error-log/entry';
+import { logFailure } from '../error-log/error-log';
 import {
   findPlanById,
   insertPlan,
@@ -25,8 +27,8 @@ const planNotFound = () => fail('plan-not-found', 'No se encontró el plan.');
 const isUniqueViolation = (error: unknown): boolean =>
   error instanceof Database.SqliteError && error.code === 'SQLITE_CONSTRAINT_UNIQUE';
 
-const saveFailure = (error: unknown): Result<never> =>
-  isUniqueViolation(error) ? duplicatePlanName() : saveFailed();
+const saveFailure = (channel: LogArea, error: unknown): Result<never> =>
+  isUniqueViolation(error) ? duplicatePlanName() : logFailure(channel, error, saveFailed());
 
 function validatePlanId(input: unknown): Result<number> {
   const id = readOwnField(input, 'id');
@@ -57,7 +59,7 @@ export function createPlanHandler(
       })
       .immediate();
   } catch (error) {
-    return saveFailure(error);
+    return saveFailure('plans:create', error);
   }
 }
 
@@ -76,19 +78,24 @@ export function updatePlanHandler(db: AppDatabase, input: unknown): Result<Plan>
       })
       .immediate();
   } catch (error) {
-    return saveFailure(error);
+    return saveFailure('plans:update', error);
   }
 }
 
 export function listPlansHandler(db: AppDatabase): Result<Plan[]> {
   try {
     return ok(listPlans(db));
-  } catch {
-    return fail('plan-list-failed', 'No se pudieron cargar los planes. Intentá de nuevo.');
+  } catch (error) {
+    return logFailure(
+      'plans:list',
+      error,
+      fail('plan-list-failed', 'No se pudieron cargar los planes. Intentá de nuevo.'),
+    );
   }
 }
 
 function changeActivation(
+  channel: LogArea,
   db: AppDatabase,
   input: unknown,
   deactivatedOn: () => string | null,
@@ -106,8 +113,8 @@ function changeActivation(
         return updated === undefined ? planNotFound() : ok(updated);
       })
       .immediate();
-  } catch {
-    return saveFailed();
+  } catch (error) {
+    return logFailure(channel, error, saveFailed());
   }
 }
 
@@ -116,9 +123,9 @@ export function deactivatePlanHandler(
   input: unknown,
   today: () => string = localToday,
 ): Result<Plan> {
-  return changeActivation(db, input, today);
+  return changeActivation('plans:deactivate', db, input, today);
 }
 
 export function reactivatePlanHandler(db: AppDatabase, input: unknown): Result<Plan> {
-  return changeActivation(db, input, () => null);
+  return changeActivation('plans:reactivate', db, input, () => null);
 }

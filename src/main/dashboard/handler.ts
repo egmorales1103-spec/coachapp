@@ -8,6 +8,7 @@ import { readListedCharges } from '../charges/list';
 import { sumChargeAmounts } from '../charges/totals';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import { listPendingFollowUpsWithStage } from '../follow-ups/repository';
 import { readToday } from '../handler-input';
 
@@ -64,7 +65,7 @@ export function getDashboardHandler(
     const todayDate = readToday(today);
     if (!todayDate.ok) return todayDate;
     return ok(db.transaction(() => readDashboard(db, todayDate.value))());
-  } catch {
-    return dashboardLoadFailed();
+  } catch (error) {
+    return logFailure('dashboard:get', error, dashboardLoadFailed());
   }
 }

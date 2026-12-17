@@ -4,6 +4,7 @@ import type {
 } from '../../shared/charge-generation';
 import { fail, ok, type Result } from '../../shared/result';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import {
   type ChargeGenerationReport,
   latestChargeGenerationReport,
@@ -42,10 +43,14 @@ export function getGenerationReportHandler(
   try {
     const report = latestReport();
     return ok(report === null ? null : summarizeChargeGeneration(db, report));
-  } catch {
-    return fail(
-      'generation-report-unavailable',
-      'No se pudo leer el resultado de la generación de cobros. Cerrá y volvé a abrir la app.',
+  } catch (error) {
+    return logFailure(
+      'charges:getGenerationReport',
+      error,
+      fail(
+        'generation-report-unavailable',
+        'No se pudo leer el resultado de la generación de cobros. Cerrá y volvé a abrir la app.',
+      ),
     );
   }
 }

@@ -1,5 +1,6 @@
 import { appendFileSync, closeSync, openSync, readSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Result } from '../../shared/result';
 import { type LogArea, toLogEntry } from './entry';
 
 export const ERROR_LOG_FILE = 'errores.log';
@@ -79,4 +80,9 @@ export function logError(area: LogArea, problem: string, error?: unknown): void 
     log.hasWarned = true;
     console.warn('No se pudo escribir en el registro de errores.');
   }
+}
+
+export function logFailure<T>(area: LogArea, error: unknown, failure: Result<T>): Result<T> {
+  if (!failure.ok) logError(area, failure.errors[0]?.code ?? 'unexpected', error);
+  return failure;
 }

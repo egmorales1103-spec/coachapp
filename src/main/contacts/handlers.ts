@@ -5,6 +5,7 @@ import { validateContactInput } from '../../shared/rules/contact';
 import { canChangeStage, isContactStage } from '../../shared/rules/stage';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { logFailure } from '../error-log/error-log';
 import { checkFormerClientAllowed } from '../memberships/closing';
 import {
   findContactById,
@@ -55,8 +56,8 @@ export function createContactHandler(
         return ok(insertContact(db, contact.value, createdOn));
       })
       .immediate();
-  } catch {
-    return saveFailed();
+  } catch (error) {
+    return logFailure('contacts:create', error, saveFailed());
   }
 }
 
@@ -80,8 +81,8 @@ export function updateContactHandler(db: AppDatabase, input: unknown): Result<Co
         return updated === undefined ? contactNotFound() : ok(updated);
       })
       .immediate();
-  } catch {
-    return saveFailed();
+  } catch (error) {
+    return logFailure('contacts:update', error, saveFailed());
   }
 }
 
@@ -91,16 +92,24 @@ export function getContactHandler(db: AppDatabase, input: unknown): Result<Conta
     if (!id.ok) return id;
     const contact = findContactById(db, id.value);
     return contact === undefined ? contactNotFound() : ok(contact);
-  } catch {
-    return fail('contact-load-failed', 'No se pudo cargar el contacto. Intentá de nuevo.');
+  } catch (error) {
+    return logFailure(
+      'contacts:get',
+      error,
+      fail('contact-load-failed', 'No se pudo cargar el contacto. Intentá de nuevo.'),
+    );
   }
 }
 
 export function listContactsHandler(db: AppDatabase): Result<Contact[]> {
   try {
     return ok(listContacts(db));
-  } catch {
-    return fail('contact-list-failed', 'No se pudieron cargar los contactos. Intentá de nuevo.');
+  } catch (error) {
+    return logFailure(
+      'contacts:list',
+      error,
+      fail('contact-list-failed', 'No se pudieron cargar los contactos. Intentá de nuevo.'),
+    );
   }
 }
 
@@ -129,10 +138,14 @@ export function changeContactStageHandler(
         return ok(updated);
       })
       .immediate();
-  } catch {
-    return fail(
-      'stage-change-failed',
-      'No se pudo cambiar la etapa. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+  } catch (error) {
+    return logFailure(
+      'contacts:changeStage',
+      error,
+      fail(
+        'stage-change-failed',
+        'No se pudo cambiar la etapa. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+      ),
     );
   }
 }
@@ -158,10 +171,14 @@ export function becomeFormerClientHandler(
         return ok(updated);
       })
       .immediate();
-  } catch {
-    return fail(
-      'stage-change-failed',
-      'No se pudo cambiar la etapa. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+  } catch (error) {
+    return logFailure(
+      'contacts:becomeFormerClient',
+      error,
+      fail(
+        'stage-change-failed',
+        'No se pudo cambiar la etapa. Intentá de nuevo; si sigue pasando, revisá que haya espacio en el disco y que el archivo no esté abierto en otro programa.',
+      ),
     );
   }
 }

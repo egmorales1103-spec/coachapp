@@ -140,80 +140,82 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
+function handle(
+  channel: (typeof IPC)[keyof typeof IPC],
+  listener: Parameters<typeof ipcMain.handle>[1],
+): void {
+  ipcMain.handle(channel, async (event, ...input) => {
+    try {
+      return await listener(event, ...input);
+    } catch (error) {
+      logError(channel, 'handler-failed', error);
+      throw error;
+    }
+  });
+}
+
 function registerHandlers(db: AppDatabase): void {
-  ipcMain.handle(
+  handle(
     IPC.systemStatus,
     (): SystemStatus => ({ sqliteVersion: getSqliteVersion(db), isDevelopment }),
   );
-  ipcMain.handle(IPC.contactsCreate, (_event, input: unknown) => createContactHandler(db, input));
-  ipcMain.handle(IPC.contactsList, () => listContactsHandler(db));
-  ipcMain.handle(IPC.contactsUpdate, (_event, input: unknown) => updateContactHandler(db, input));
-  ipcMain.handle(IPC.contactsGet, (_event, input: unknown) => getContactHandler(db, input));
-  ipcMain.handle(IPC.contactsChangeStage, (_event, input: unknown) =>
-    changeContactStageHandler(db, input),
-  );
-  ipcMain.handle(IPC.followUpsSetNext, (_event, input: unknown) =>
-    setNextFollowUpHandler(db, input),
-  );
-  ipcMain.handle(IPC.followUpsComplete, (_event, input: unknown) =>
-    completeFollowUpHandler(db, input),
-  );
-  ipcMain.handle(IPC.followUpsListForContact, (_event, input: unknown) =>
+  handle(IPC.contactsCreate, (_event, input: unknown) => createContactHandler(db, input));
+  handle(IPC.contactsList, () => listContactsHandler(db));
+  handle(IPC.contactsUpdate, (_event, input: unknown) => updateContactHandler(db, input));
+  handle(IPC.contactsGet, (_event, input: unknown) => getContactHandler(db, input));
+  handle(IPC.contactsChangeStage, (_event, input: unknown) => changeContactStageHandler(db, input));
+  handle(IPC.followUpsSetNext, (_event, input: unknown) => setNextFollowUpHandler(db, input));
+  handle(IPC.followUpsComplete, (_event, input: unknown) => completeFollowUpHandler(db, input));
+  handle(IPC.followUpsListForContact, (_event, input: unknown) =>
     listFollowUpsForContactHandler(db, input),
   );
-  ipcMain.handle(IPC.followUpsListPending, () => listPendingFollowUpsHandler(db));
-  ipcMain.handle(IPC.plansCreate, (_event, input: unknown) => createPlanHandler(db, input));
-  ipcMain.handle(IPC.plansUpdate, (_event, input: unknown) => updatePlanHandler(db, input));
-  ipcMain.handle(IPC.plansList, () => listPlansHandler(db));
-  ipcMain.handle(IPC.plansDeactivate, (_event, input: unknown) => deactivatePlanHandler(db, input));
-  ipcMain.handle(IPC.plansReactivate, (_event, input: unknown) => reactivatePlanHandler(db, input));
-  ipcMain.handle(IPC.membershipsPreviewConversion, (_event, input: unknown) =>
+  handle(IPC.followUpsListPending, () => listPendingFollowUpsHandler(db));
+  handle(IPC.plansCreate, (_event, input: unknown) => createPlanHandler(db, input));
+  handle(IPC.plansUpdate, (_event, input: unknown) => updatePlanHandler(db, input));
+  handle(IPC.plansList, () => listPlansHandler(db));
+  handle(IPC.plansDeactivate, (_event, input: unknown) => deactivatePlanHandler(db, input));
+  handle(IPC.plansReactivate, (_event, input: unknown) => reactivatePlanHandler(db, input));
+  handle(IPC.membershipsPreviewConversion, (_event, input: unknown) =>
     previewConversionHandler(db, input),
   );
-  ipcMain.handle(IPC.membershipsConvert, (_event, input: unknown) =>
-    convertToClientHandler(db, input),
-  );
-  ipcMain.handle(IPC.membershipsListForContact, (_event, input: unknown) =>
+  handle(IPC.membershipsConvert, (_event, input: unknown) => convertToClientHandler(db, input));
+  handle(IPC.membershipsListForContact, (_event, input: unknown) =>
     listMembershipsForContactHandler(db, input),
   );
-  ipcMain.handle(IPC.chargesPay, (_event, input: unknown) => payChargeHandler(db, input));
-  ipcMain.handle(IPC.chargesVoidPayment, (_event, input: unknown) => voidPaymentHandler(db, input));
-  ipcMain.handle(IPC.chargesVoid, (_event, input: unknown) => voidChargeHandler(db, input));
-  ipcMain.handle(IPC.chargesUndoVoid, (_event, input: unknown) => undoChargeVoidHandler(db, input));
-  ipcMain.handle(IPC.chargesGetGenerationReport, () => getGenerationReportHandler(db));
-  ipcMain.handle(IPC.membershipsPreviewClose, (_event, input: unknown) =>
-    previewCloseHandler(db, input),
-  );
-  ipcMain.handle(IPC.membershipsClose, (_event, input: unknown) =>
-    closeMembershipHandler(db, input),
-  );
-  ipcMain.handle(IPC.contactsBecomeFormerClient, (_event, input: unknown) =>
+  handle(IPC.chargesPay, (_event, input: unknown) => payChargeHandler(db, input));
+  handle(IPC.chargesVoidPayment, (_event, input: unknown) => voidPaymentHandler(db, input));
+  handle(IPC.chargesVoid, (_event, input: unknown) => voidChargeHandler(db, input));
+  handle(IPC.chargesUndoVoid, (_event, input: unknown) => undoChargeVoidHandler(db, input));
+  handle(IPC.chargesGetGenerationReport, () => getGenerationReportHandler(db));
+  handle(IPC.membershipsPreviewClose, (_event, input: unknown) => previewCloseHandler(db, input));
+  handle(IPC.membershipsClose, (_event, input: unknown) => closeMembershipHandler(db, input));
+  handle(IPC.contactsBecomeFormerClient, (_event, input: unknown) =>
     becomeFormerClientHandler(db, input),
   );
-  ipcMain.handle(IPC.chargesList, (_event, input: unknown) => listChargesHandler(db, input));
-  ipcMain.handle(IPC.membershipsPreviewDayChange, (_event, input: unknown) =>
+  handle(IPC.chargesList, (_event, input: unknown) => listChargesHandler(db, input));
+  handle(IPC.membershipsPreviewDayChange, (_event, input: unknown) =>
     previewDayChangeHandler(db, input),
   );
-  ipcMain.handle(IPC.membershipsUpdateDay, (_event, input: unknown) =>
+  handle(IPC.membershipsUpdateDay, (_event, input: unknown) =>
     updateMembershipDayHandler(db, input),
   );
-  ipcMain.handle(IPC.remindersOpen, (_event, input: unknown) =>
+  handle(IPC.remindersOpen, (_event, input: unknown) =>
     openReminderHandler(db, input, (url) => shell.openExternal(url)),
   );
-  ipcMain.handle(IPC.dashboardGet, () => getDashboardHandler(db));
+  handle(IPC.dashboardGet, () => getDashboardHandler(db));
 }
 
 function registerBackupHandlers(context: BackupContext): void {
-  ipcMain.handle(IPC.backupGetStatus, () => getBackupStatusHandler(context));
-  ipcMain.handle(IPC.backupChooseFolder, () => chooseBackupFolderHandler(context));
-  ipcMain.handle(IPC.backupRunNow, () => runBackupNowHandler(context));
+  handle(IPC.backupGetStatus, () => getBackupStatusHandler(context));
+  handle(IPC.backupChooseFolder, () => chooseBackupFolderHandler(context));
+  handle(IPC.backupRunNow, () => runBackupNowHandler(context));
 }
 
 function registerRestoreHandlers(context: RestoreContext): void {
-  ipcMain.handle(IPC.restoreListCopies, () => listRestoreCopiesHandler(context));
-  ipcMain.handle(IPC.restoreChooseFile, () => chooseRestoreFileHandler(context));
-  ipcMain.handle(IPC.restoreRun, (_event, input: unknown) => restoreCopyHandler(context, input));
-  ipcMain.handle(IPC.restoreUnlockCopy, (_event, input: unknown) =>
+  handle(IPC.restoreListCopies, () => listRestoreCopiesHandler(context));
+  handle(IPC.restoreChooseFile, () => chooseRestoreFileHandler(context));
+  handle(IPC.restoreRun, (_event, input: unknown) => restoreCopyHandler(context, input));
+  handle(IPC.restoreUnlockCopy, (_event, input: unknown) =>
     unlockRestoreCopyHandler(context, input),
   );
 }
@@ -304,17 +306,15 @@ interface UnlockedData {
 }
 
 function registerSecurityHandlers(handlers: SecurityHandlers): void {
-  ipcMain.handle(IPC.securityGetState, () => handlers.getState());
-  ipcMain.handle(IPC.securityStartCreation, () => handlers.startCreation());
-  ipcMain.handle(IPC.securityCreate, (_event, input: unknown) => handlers.create(input));
-  ipcMain.handle(IPC.securityUnlock, (_event, input: unknown) => handlers.unlock(input));
-  ipcMain.handle(IPC.securityStartRecovery, (_event, input: unknown) =>
-    handlers.startRecovery(input),
-  );
-  ipcMain.handle(IPC.securityCompleteRecovery, (_event, input: unknown) =>
+  handle(IPC.securityGetState, () => handlers.getState());
+  handle(IPC.securityStartCreation, () => handlers.startCreation());
+  handle(IPC.securityCreate, (_event, input: unknown) => handlers.create(input));
+  handle(IPC.securityUnlock, (_event, input: unknown) => handlers.unlock(input));
+  handle(IPC.securityStartRecovery, (_event, input: unknown) => handlers.startRecovery(input));
+  handle(IPC.securityCompleteRecovery, (_event, input: unknown) =>
     handlers.completeRecovery(input),
   );
-  ipcMain.handle(IPC.securityChooseKeyFile, () => handlers.chooseKeyFile());
+  handle(IPC.securityChooseKeyFile, () => handlers.chooseKeyFile());
 }
 
 function stopWithStartupError(error: unknown): void {
