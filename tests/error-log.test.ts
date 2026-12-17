@@ -76,6 +76,37 @@ describe('caso normal', () => {
     expect(lines().map((line) => line.repeated)).toEqual([0, 59]);
   });
 
+  it('con el reloj atrasado un año sigue escribiendo una línea por hora', () => {
+    const error = fullDisk();
+    clock = Date.parse('2027-12-17T08:00:00.000Z');
+    logError('day-watcher', 'generation-failed', error);
+    clock = Date.parse('2026-12-17T08:00:00.000Z');
+    for (let hour = 0; hour < 5; hour += 1) {
+      logError('day-watcher', 'generation-failed', error);
+      clock += REPEAT_WINDOW_MS;
+    }
+    expect(lines()).toHaveLength(6);
+  });
+
+  it('un atraso corto del reloj no saltea el freno y luego cuenta lo omitido', () => {
+    const error = fullDisk();
+    logError('day-watcher', 'generation-failed', error);
+    clock -= REPEAT_WINDOW_MS / 6;
+    logError('day-watcher', 'generation-failed', error);
+    clock += REPEAT_WINDOW_MS * 2;
+    logError('day-watcher', 'generation-failed', error);
+    expect(lines().map((line) => line.repeated)).toEqual([0, 1]);
+  });
+
+  it('una línea cortada no se pega con la siguiente', () => {
+    writeFileSync(logPath(), '{"at":"cortada');
+    logError('backup', 'backup-failed', fullDisk());
+    logError('restore', 'restore-failed', fullDisk());
+    const written = readFileSync(logPath(), 'utf8').trimEnd().split('\n');
+    expect(written[0]).toBe('{"at":"cortada');
+    expect(written.slice(1).map((line) => JSON.parse(line).area)).toEqual(['backup', 'restore']);
+  });
+
   it('al pasar de 512 KB rota y nunca quedan más de dos archivos', () => {
     for (let round = 0; round < 3; round += 1) {
       writeFileSync(logPath(), 'x'.repeat(ERROR_LOG_MAX_BYTES));
