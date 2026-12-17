@@ -55,9 +55,19 @@ function classifyFailure(error: unknown): CopyProblem {
   return 'invalid';
 }
 
+const UNUSABLE_DATABASE_CODE = /^SQLITE_(NOTADB|CORRUPT)/;
+
+function isUnusableDatabase(error: unknown): boolean {
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' && UNUSABLE_DATABASE_CODE.test(code);
+}
+
 function problemOfFailure(error: unknown): CopyProblem {
   const problem = classifyFailure(error);
   if (problem === 'unreadable') logError('restore', 'copy-unreadable', error);
+  if (problem === 'invalid' && !isUnusableDatabase(error)) {
+    logError('restore', 'copy-check-failed', error);
+  }
   return problem;
 }
 

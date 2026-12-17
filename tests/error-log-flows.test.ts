@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,11 +6,19 @@ import { backUpThenGenerateCharges, runDailyBackup } from '../src/main/backup/da
 import { saveBackupFolder } from '../src/main/backup/settings';
 import { createDayWatcher } from '../src/main/charge-generation/day-watcher';
 import type { ChargeGenerationReport } from '../src/main/charge-generation/generate';
+import { openDatabase } from '../src/main/db/open';
 import { logError } from '../src/main/error-log/error-log';
+import { inspectCopy } from '../src/main/restore/inspect';
+import { restoreFromCopy } from '../src/main/restore/restore';
 import { createKeyMaterial, unlockWithPassword, writeKeyFile } from '../src/main/security/key-file';
 import { openTestDatabase } from './support/test-database';
 
 vi.mock('../src/main/error-log/error-log', { spy: true });
+
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs')>();
+  return { ...real, readFileSync: vi.fn(real.readFileSync) };
+});
 
 let folder: string;
 
@@ -112,5 +120,54 @@ describe('seguridad', () => {
     writeFileSync(join(path, 'ocupado'), 'x');
     expect(() => writeKeyFile(path, keyFile)).toThrow();
     expect(calls()).toEqual([['security', 'key-file-write-failed', expect.any(Error)]]);
+  });
+});
+
+describe('comprobar una copia', () => {
+  function copyFile(content: string): string {
+    const path = join(folder, 'copia.db');
+    writeFileSync(path, content);
+    return path;
+  }
+
+  it.each(['EIO', 'EMFILE', 'UNKNOWN', 'SQLITE_FULL', undefined])(
+    'una falla técnica %s se registra y la copia sigue como inválida',
+    (code) => {
+      const path = copyFile('x');
+      const failure = Object.assign(new Error('falla'), { code });
+      vi.mocked(readFileSync).mockImplementationOnce(() => {
+        throw failure;
+      });
+      expect(inspectCopy(path)).toEqual({ ok: false, problem: 'invalid' });
+      expect(calls()).toEqual([['restore', 'copy-check-failed', failure]]);
+    },
+  );
+
+  it('un archivo que no es una base o que no está no se registra', () => {
+    expect(inspectCopy(copyFile('no es una base '.repeat(100)))).toEqual({
+      ok: false,
+      problem: 'invalid',
+    });
+    expect(inspectCopy(join(folder, 'no-existe.db'))).toEqual({ ok: false, problem: 'missing' });
+    expect(calls()).toEqual([]);
+  });
+});
+
+describe('restaurar con datos que no permiten empezar', () => {
+  it.each([
+    ['restore-date-invalid', 'ayer', true],
+    ['restore-data-file-mismatch', '2026-12-17', false],
+  ])('%s queda registrado', (problem, today, usesOwnFile) => {
+    const db = openDatabase(join(folder, 'datos.db'));
+    const result = restoreFromCopy(db, {
+      copyPath: join(folder, 'copia.db'),
+      dataFilePath: usesOwnFile ? db.name : join(folder, 'otro.db'),
+      today,
+      isDevelopment: true,
+      usesFictitiousData: false,
+    });
+    db.close();
+    expect(result).toMatchObject({ ok: false, code: 'restore-failed' });
+    expect(calls()).toEqual([['restore:run', problem]]);
   });
 });

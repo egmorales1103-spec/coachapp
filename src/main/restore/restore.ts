@@ -236,9 +236,15 @@ function runRestore(
   const dataFolder = dirname(dataFilePath);
   const stagingPath = `${dataFilePath}.restaurando`;
   const date = parseIsoDate(today);
-  if (!date.ok) return failure('restore-failed');
+  if (!date.ok) {
+    logError('restore:run', 'restore-date-invalid');
+    return failure('restore-failed');
+  }
 
-  if (!isSameFile(db.name, dataFilePath)) return failure('restore-failed');
+  if (!isSameFile(db.name, dataFilePath)) {
+    logError('restore:run', 'restore-data-file-mismatch');
+    return failure('restore-failed');
+  }
   if (isSameFile(copyPath, dataFilePath) || isSameFile(copyPath, stagingPath)) {
     return failure('restore-copy-invalid');
   }
