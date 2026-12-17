@@ -2,8 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CHOSEN_KEY_FILE_UNREAD_MESSAGE,
   chooseKeyFileMessage,
+  codeFeedbackFrom,
   gateLoadFrom,
   LOSS_WARNING,
+  NOTHING_SAVED,
+  passwordProblemFrom,
+  readStatusFrom,
+  saveLockAfter,
   screenFor,
   secondsLeft,
   UNREACHABLE_MESSAGE,
@@ -29,8 +34,8 @@ describe('pantalla según el estado', () => {
     expect(screenFor('fictitious')).toBe('app');
     expect(screenFor('unlock')).toBe('unlock');
     expect(screenFor('missing-key-file')).toBe('missing-key-file');
-    expect(screenFor('create')).toBe('pending-creation');
-    expect(screenFor('protect-existing')).toBe('pending-creation');
+    expect(screenFor('create')).toBe('create');
+    expect(screenFor('protect-existing')).toBe('create');
   });
 
   it('un estado que no se pudo leer queda como fallo con el mensaje del canal', () => {
@@ -148,5 +153,127 @@ describe('límite de espera de un canal', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     await outcome;
+  });
+});
+
+describe('contraseña nueva', () => {
+  it('acepta una contraseña válida repetida igual', () => {
+    expect(passwordProblemFrom('gimnasio-2026', 'gimnasio-2026')).toBeNull();
+  });
+
+  it('con 9 caracteres señala el primer campo con la regla', () => {
+    expect(passwordProblemFrom('123456789', '123456789')).toEqual({
+      field: 'password',
+      message: 'La contraseña debe tener al menos 10 caracteres.',
+    });
+  });
+
+  it('con repetición distinta señala el segundo campo', () => {
+    expect(passwordProblemFrom('gimnasio-2026', 'gimnasio-2027')).toEqual({
+      field: 'passwordRepeat',
+      message: 'Las dos contraseñas no coinciden.',
+    });
+  });
+});
+
+describe('código reescrito', () => {
+  const shown = 'ABCD-EFGH-JK01-MNPQ-RSTV';
+
+  it.each([shown, 'abcdefghjkolmnpqrstv', 'ABCD EFGH JKOI MNPQ RSTV'])('acepta %s', (typed) => {
+    expect(codeFeedbackFrom(typed, shown)).toMatchObject({ isMatch: true, error: null });
+  });
+
+  it('dice qué grupo está mal sin mostrar el correcto', () => {
+    const feedback = codeFeedbackFrom('ABCD-EFGX-JK01-MNPQ-RSTV', shown);
+
+    expect(feedback).toEqual({
+      isMatch: false,
+      hint: null,
+      error: 'El grupo 2 no coincide. Revisalo en tu papel.',
+    });
+    expect(feedback.error).not.toContain('EFGH');
+  });
+
+  it('nombra todos los grupos equivocados, también con caracteres que no existen', () => {
+    expect(codeFeedbackFrom('UUUU-EFGH-JK01-MNPQ-AAAA', shown).error).toContain(
+      'Los grupos 1 y 5 no coinciden',
+    );
+  });
+
+  it('incompleto no coincide y cuenta lo escrito', () => {
+    expect(codeFeedbackFrom('ABCD-EF', shown)).toEqual({
+      isMatch: false,
+      hint: 'Llevás 6 de 20.',
+      error: null,
+    });
+  });
+
+  it('con caracteres de más no coincide', () => {
+    expect(codeFeedbackFrom(`${shown}A`, shown)).toMatchObject({ isMatch: false });
+    expect(codeFeedbackFrom(`${shown}A`, shown).error).toContain('Sobran caracteres');
+  });
+});
+
+describe('qué se puede cambiar después de un guardado fallido', () => {
+  const locked = { isLocked: true, isKeySaved: false };
+  const saved = { isLocked: true, isKeySaved: true };
+
+  it.each([
+    ['create', 'create'],
+    ['create', 'protect-existing'],
+    ['create', 'unlock'],
+    ['recovery', 'unlock'],
+  ] as const)('sin respuesta, %s queda bloqueado aunque el estado sea %s', (flow, status) => {
+    expect(saveLockAfter(NOTHING_SAVED, { flow, isAnswered: false, status }).isLocked).toBe(true);
+  });
+
+  it.each(['create', 'recovery'] as const)(
+    'si no se puede leer el estado, %s queda bloqueado sin afirmar que se guardó',
+    (flow) => {
+      expect(saveLockAfter(NOTHING_SAVED, { flow, isAnswered: true, status: null })).toEqual(
+        locked,
+      );
+    },
+  );
+
+  it('un estado ilegible no olvida que ya se había guardado', () => {
+    expect(saveLockAfter(saved, { flow: 'create', isAnswered: false, status: null })).toEqual(
+      saved,
+    );
+  });
+
+  it('al crear, si ya existe el archivo de clave quedó guardado y no se cambia', () => {
+    expect(
+      saveLockAfter(NOTHING_SAVED, { flow: 'create', isAnswered: true, status: 'unlock' }),
+    ).toEqual(saved);
+  });
+
+  it.each([
+    ['create', 'create'],
+    ['create', 'protect-existing'],
+    ['recovery', 'unlock'],
+  ] as const)('con respuesta de fallo, %s en estado %s deja corregir', (flow, status) => {
+    expect(saveLockAfter(locked, { flow, isAnswered: true, status })).toEqual(NOTHING_SAVED);
+  });
+});
+
+describe('leer el estado después de un fallo', () => {
+  it('entrega el estado del canal', async () => {
+    await expect(
+      readStatusFrom(() => Promise.resolve(ok({ status: 'unlocked', waitSeconds: 0 }))),
+    ).resolves.toBe('unlocked');
+  });
+
+  it('un rechazo, un fallo o el silencio quedan como estado desconocido', async () => {
+    vi.useFakeTimers();
+    await expect(readStatusFrom(() => Promise.reject(new Error('caido')))).resolves.toBeNull();
+    await expect(
+      readStatusFrom(() => Promise.resolve(fail('startup-failed', 'No se pudo leer.'))),
+    ).resolves.toBeNull();
+    const silent = expect(readStatusFrom(() => new Promise(() => {}))).resolves.toBeNull();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await silent;
   });
 });

@@ -3,16 +3,15 @@ import type { SecurityState } from '../../../shared/security';
 import { App } from '../App';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
+import { CreatePasswordScreen } from './CreatePasswordScreen';
 import { MissingKeyFileScreen } from './MissingKeyFileScreen';
+import { RecoveryScreen } from './RecoveryScreen';
 import styles from './SecurityGate.module.css';
-import { SecurityLayout } from './SecurityLayout';
 import {
   CHOSEN_KEY_FILE_GONE_MESSAGE,
   type GateLoad,
   gateLoadFrom,
   LOADING_LABEL,
-  PENDING_CREATION_DESCRIPTION,
-  PENDING_CREATION_TITLE,
   RETRY_LABEL,
   START_FAILED_TITLE,
   STATE_TIME_LIMIT_MS,
@@ -26,6 +25,7 @@ export function SecurityGate() {
   const [load, setLoad] = useState<GateLoad>({ status: 'loading' });
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [keyFileNotice, setKeyFileNotice] = useState<string | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
   const latestRequest = useRef(0);
 
   const refresh = useCallback(async (): Promise<SecurityState | null> => {
@@ -81,16 +81,36 @@ export function SecurityGate() {
 
   if (screen === 'app') return <App />;
 
+  function showRecovery(isShown: boolean) {
+    void refresh().then(() => setIsRecovering(isShown));
+  }
+
+  function returnToKeyFileSearch() {
+    setIsRecovering(false);
+    setKeyFileNotice(CHOSEN_KEY_FILE_GONE_MESSAGE);
+    void refresh();
+  }
+
+  if (screen === 'unlock' && isRecovering) {
+    return (
+      <RecoveryScreen
+        initialWaitSeconds={load.state.waitSeconds}
+        onUnlocked={() => setIsUnlocked(true)}
+        onStateChanged={refresh}
+        onKeyFileGone={returnToKeyFileSearch}
+        onBack={() => showRecovery(false)}
+      />
+    );
+  }
+
   if (screen === 'unlock') {
     return (
       <UnlockScreen
         initialWaitSeconds={load.state.waitSeconds}
         onUnlocked={() => setIsUnlocked(true)}
         onStateChanged={refresh}
-        onKeyFileGone={() => {
-          setKeyFileNotice(CHOSEN_KEY_FILE_GONE_MESSAGE);
-          void refresh();
-        }}
+        onKeyFileGone={returnToKeyFileSearch}
+        onForgot={() => showRecovery(true)}
       />
     );
   }
@@ -106,10 +126,9 @@ export function SecurityGate() {
   }
 
   return (
-    <SecurityLayout
-      icon="lock"
-      title={PENDING_CREATION_TITLE}
-      description={PENDING_CREATION_DESCRIPTION}
+    <CreatePasswordScreen
+      protectsExistingData={load.state.status === 'protect-existing'}
+      onUnlocked={() => setIsUnlocked(true)}
     />
   );
 }
