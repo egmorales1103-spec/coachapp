@@ -9,6 +9,7 @@ import {
 import { localToday } from '../clock';
 import type { DatabaseKey } from '../db/database-key';
 import type { AppDatabase } from '../db/open';
+import { logError } from '../error-log/error-log';
 import { listFileNames, removeSurplusCopies } from './folder';
 import { DAILY_BACKUPS_KEPT, dailyBackupName, needsDailyBackup } from './rules';
 import { readBackupFolder } from './settings';
@@ -56,7 +57,8 @@ function pruneDailyBackups(folder: string, newName: string, isDevelopment: boole
       isDevelopment,
     });
     return true;
-  } catch {
+  } catch (error) {
+    logError('backup', 'prune-failed', error);
     return false;
   }
 }
@@ -70,7 +72,10 @@ export function runDailyBackup(
   if (!isExistingFolder(folder)) return FOLDER_MISSING;
 
   const date = parseIsoDate(today);
-  if (!date.ok) return BACKUP_FAILED;
+  if (!date.ok) {
+    logError('backup', 'backup-failed');
+    return BACKUP_FAILED;
+  }
   const name = dailyBackupName(date.value);
   try {
     const names = listFileNames(folder);
@@ -78,7 +83,8 @@ export function runDailyBackup(
     const leftover = `${name}.parcial`;
     if (names.includes(leftover)) rmSync(join(folder, leftover));
     writeVerifiedCopy(db, join(folder, name), toCopyProtection(key, keyFilePath));
-  } catch {
+  } catch (error) {
+    logError('backup', 'backup-failed', error);
     return BACKUP_FAILED;
   }
   return {
@@ -131,5 +137,11 @@ export function backUpThenGenerateCharges(
   options: StartupBackupOptions,
 ): ChargeGenerationReport {
   runDailyBackupAndKeepResult(db, options);
-  return generateChargesAndKeepReport(db, options.today);
+  const report = generateChargesAndKeepReport(db, options.today);
+  if (report.outcome === 'failed') {
+    logError('day-watcher', report.problem?.code ?? 'generation-failed', {
+      code: report.errorCode,
+    });
+  }
+  return report;
 }

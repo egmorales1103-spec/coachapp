@@ -7,6 +7,7 @@ import {
   PASSWORD_INPUT_MAX_LENGTH,
 } from '../../shared/rules/password';
 import { DATABASE_KEY_BYTES, type DatabaseKey, parseDatabaseKey } from '../db/database-key';
+import { logError } from '../error-log/error-log';
 
 export interface KdfParams {
   readonly N: number;
@@ -166,7 +167,8 @@ const associatedData = (keyId: string, kind: EnvelopeKind): Buffer =>
 function deriveKey(secret: string, salt: Buffer, params: KdfParams): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
     const secretBytes = Buffer.from(secret, 'utf8');
-    const failDerivation = () => {
+    const failDerivation = (error: unknown) => {
+      logError('security', 'key-derivation-failed', error);
       secretBytes.fill(0);
       reject(new KeyFileError('key-derivation-failed'));
     };
@@ -178,15 +180,15 @@ function deriveKey(secret: string, salt: Buffer, params: KdfParams): Promise<Buf
         { N: params.N, r: params.r, p: params.p, maxmem: SCRYPT_MAX_MEMORY_BYTES },
         (error, derived) => {
           if (error) {
-            failDerivation();
+            failDerivation(error);
             return;
           }
           secretBytes.fill(0);
           resolve(derived);
         },
       );
-    } catch {
-      failDerivation();
+    } catch (error) {
+      failDerivation(error);
     }
   });
 }
@@ -327,23 +329,26 @@ export function readKeyFile(path: string): KeyFile {
     raw = readFileSync(path);
   } catch (error) {
     const missing = (error as NodeJS.ErrnoException).code === 'ENOENT';
+    if (!missing) logError('security', 'key-file-unreadable', error);
     throw new KeyFileError(missing ? 'key-file-missing' : 'key-file-unreadable');
   }
-  if (raw.length > KEY_FILE_MAX_BYTES) throw damaged();
-  let parsedJson: unknown;
   try {
-    parsedJson = JSON.parse(raw.toString('utf8'));
-  } catch {
-    throw damaged();
+    if (raw.length > KEY_FILE_MAX_BYTES) throw damaged();
+    const parsedJson: unknown = JSON.parse(raw.toString('utf8'));
+    parseKeyFile(parsedJson);
+    return parsedJson as KeyFile;
+  } catch (error) {
+    const failure = error instanceof KeyFileError ? error : damaged();
+    logError('security', failure.kind, error);
+    throw failure;
   }
-  parseKeyFile(parsedJson);
-  return parsedJson as KeyFile;
 }
 
 function removePartialFile(path: string): void {
   try {
     rmSync(path, { force: true });
-  } catch {
+  } catch (error) {
+    logError('security', 'key-file-write-failed', error);
     throw new KeyFileError('key-file-write-failed');
   }
 }
@@ -353,7 +358,8 @@ export function writeKeyFile(path: string, keyFile: KeyFile): void {
   try {
     writeFileSync(temporaryPath, JSON.stringify(keyFile, null, 2), { flush: true });
     renameSync(temporaryPath, path);
-  } catch {
+  } catch (error) {
+    logError('security', 'key-file-write-failed', error);
     removePartialFile(temporaryPath);
     throw new KeyFileError('key-file-write-failed');
   }

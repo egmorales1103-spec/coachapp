@@ -3,6 +3,7 @@ import Database from 'better-sqlite3-multiple-ciphers';
 import { DATABASE_BUSY_TIMEOUT_MS } from '../../shared/app-config';
 import { removeSurplusCopies } from '../backup/folder';
 import { FOLDER_COPIES_KEPT } from '../backup/rules';
+import { logError } from '../error-log/error-log';
 import {
   type DatabaseKey,
   parseDatabaseKey,
@@ -87,8 +88,8 @@ function prunePremigrationCopies(folder: string, newName: string, isDevelopment:
       keepName: newName,
       isDevelopment,
     });
-  } catch {
-    console.warn('No se pudieron quitar las copias antiguas previas a migrar.');
+  } catch (error) {
+    logError('startup', 'premigration-prune-failed', error);
   }
 }
 

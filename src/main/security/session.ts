@@ -10,6 +10,7 @@ import type { DatabaseKey } from '../db/database-key';
 import type { Migration } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
 import { type AppDatabase, openDatabase } from '../db/open';
+import { logError } from '../error-log/error-log';
 import { AttemptLimiter } from './attempts';
 import {
   type EncryptionStep,
@@ -232,18 +233,16 @@ export class SecuritySession {
       keyFilePath: this.paths.keyFile,
     });
     if (state.status === 'unlock' && !encryptionPending && dataWasPresent && hasUserData(db)) {
-      this.removeUnencryptedCopiesOrWarn();
+      this.removeUnencryptedCopiesOrLog();
     }
     return { db, key, keyFilePath: this.paths.keyFile };
   }
 
-  private removeUnencryptedCopiesOrWarn(): void {
+  private removeUnencryptedCopiesOrLog(): void {
     try {
       removeUnencryptedCopies(this.options.folder);
-    } catch {
-      console.warn(
-        'No se pudieron borrar las copias sin cifrar; se reintenta en la próxima apertura.',
-      );
+    } catch (error) {
+      logError('security', 'unencrypted-copies-kept', error);
     }
   }
 }

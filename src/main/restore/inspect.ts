@@ -23,6 +23,7 @@ import type { DatabaseKey } from '../db/database-key';
 import { openEncryptedReadOnly } from '../db/encrypted-export';
 import { isPlainSqliteFile } from '../db/file-header';
 import { MIGRATIONS } from '../db/migrations';
+import { logError } from '../error-log/error-log';
 
 export const REQUIRED_TABLES = ['contacts', 'memberships', 'charges'] as const;
 
@@ -52,6 +53,12 @@ function classifyFailure(error: unknown): CopyProblem {
     return 'unreadable';
   }
   return 'invalid';
+}
+
+function problemOfFailure(error: unknown): CopyProblem {
+  const problem = classifyFailure(error);
+  if (problem === 'unreadable') logError('restore', 'copy-unreadable', error);
+  return problem;
 }
 
 const JOURNAL_MODE_BYTES = [18, 19] as const;
@@ -109,7 +116,7 @@ export function inspectCopy(
     copy = openCopyImage(copyPath);
     return readOpenCopy(copy, appSchemaVersion);
   } catch (error) {
-    return { ok: false, problem: classifyFailure(error) };
+    return { ok: false, problem: problemOfFailure(error) };
   } finally {
     copy?.close();
   }
@@ -148,8 +155,8 @@ export function withCheckingCopy<T>(
 export function removeLeftoverCheckingFolder(dataFolder: string): void {
   try {
     rmSync(join(dataFolder, CHECKING_FOLDER_NAME), { recursive: true, force: true });
-  } catch {
-    console.warn('No se pudo borrar la carpeta temporal de comprobación de copias.');
+  } catch (error) {
+    logError('restore', 'checking-folder-left', error);
   }
 }
 
@@ -180,7 +187,7 @@ export function inspectEncryptedCopy(
       }
     });
   } catch (error) {
-    return { ok: false, problem: classifyFailure(error) };
+    return { ok: false, problem: problemOfFailure(error) };
   }
 }
 
@@ -237,7 +244,7 @@ export function probeCopy(copyPath: string, options: ProbeOptions): ProbedCopy {
   } catch (error) {
     return {
       protection: 'this-installation',
-      inspection: { ok: false, problem: classifyFailure(error) },
+      inspection: { ok: false, problem: problemOfFailure(error) },
     };
   }
 }

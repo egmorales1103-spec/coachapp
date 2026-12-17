@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MIGRATIONS } from '../src/main/db/migrations';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { loadFictitiousData } from '../src/main/dev/fictitious-data';
+import { logError } from '../src/main/error-log/error-log';
 import { listRestoreCandidates, MAX_INSPECTABLE_COPY_BYTES } from '../src/main/restore/inspect';
 import { type RestoreOptions, restoreFromCopy } from '../src/main/restore/restore';
 
@@ -26,6 +27,8 @@ const failures = vi.hoisted(() => ({
   unreadableName: null as string | null,
   readPaths: [] as string[],
 }));
+
+vi.mock('../src/main/error-log/error-log', { spy: true });
 
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>();
@@ -253,10 +256,12 @@ describe('restaurar: caso normal', () => {
       writeFileSync(join(dataFolder, `datos.db.antes-de-restaurar-2026-12-10${sequence}.bak`), 'x');
     }
     failures.removeNames.add('antes-de-restaurar-2026-12-10.bak');
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(logError).mockClear();
 
     expect(restoreFromCopy(db, optionsFor(copyPath))).toMatchObject({ ok: true });
-    expect(warning).toHaveBeenCalledOnce();
+    expect(vi.mocked(logError).mock.calls).toEqual([
+      ['restore', 'prerestore-prune-failed', expect.any(AggregateError)],
+    ]);
   });
 });
 
