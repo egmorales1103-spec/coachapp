@@ -14,6 +14,7 @@ import { readBackupFolder } from '../backup/settings';
 import { localToday } from '../clock';
 import type { DatabaseKey } from '../db/database-key';
 import type { AppDatabase } from '../db/open';
+import { logError } from '../error-log/error-log';
 import { readToday } from '../handler-input';
 import type { AttemptLimiter } from '../security/attempts';
 import { KeyFileError } from '../security/key-file';
@@ -191,7 +192,8 @@ export function listRestoreCopiesHandler(context: RestoreContext): Result<Restor
     });
     const tokens = context.tokens.replaceListed(candidates);
     return ok(candidates.map((candidate, index) => toView(candidate, tokens[index] ?? '')));
-  } catch {
+  } catch (error) {
+    logError('restore:listCopies', 'restore-failed', error);
     return fail('restore-failed', LIST_FAILED);
   }
 }
@@ -210,7 +212,8 @@ export async function chooseRestoreFileHandler(
       maxInspectableBytes: context.engineOverrides?.maxInspectableBytes,
     });
     return ok(toView(candidate, context.tokens.addExternal(picked)));
-  } catch {
+  } catch (error) {
+    logError('restore:chooseFile', 'restore-failed', error);
     return fail('restore-failed', CHOOSE_FAILED);
   }
 }
@@ -298,6 +301,9 @@ function failureOfUnlock(error: unknown): Result<never> {
       return unlockFailure('restore-copy-newer-version');
     }
     if (error.kind === 'key-file-damaged') return unlockFailure('restore-copy-invalid');
+  }
+  if (!(error instanceof KeyFileError)) {
+    logError('restore:unlockCopy', 'restore-failed', error);
   }
   return unlockFailure('restore-failed');
 }

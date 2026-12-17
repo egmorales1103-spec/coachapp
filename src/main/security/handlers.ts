@@ -4,6 +4,7 @@ import { fixedSecurityError, SecurityError, type SecurityState } from '../../sha
 import { type DatabaseKey, WrongKeyOrCorruptError } from '../db/database-key';
 import { openEncryptedReadOnly } from '../db/encrypted-export';
 import { describeStartupError } from '../db/startup-error';
+import { logError } from '../error-log/error-log';
 import {
   type KeyFile,
   KeyFileError,
@@ -141,6 +142,7 @@ export function createSecurityHandlers(context: SecurityContext): SecurityHandle
       try {
         return ok(currentState());
       } catch (error) {
+        logError('security:getState', 'startup-failed', error);
         return fail('startup-failed', describeStartupError(error));
       }
     },
