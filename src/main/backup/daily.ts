@@ -137,11 +137,5 @@ export function backUpThenGenerateCharges(
   options: StartupBackupOptions,
 ): ChargeGenerationReport {
   runDailyBackupAndKeepResult(db, options);
-  const report = generateChargesAndKeepReport(db, options.today);
-  if (report.outcome === 'failed') {
-    logError('day-watcher', report.problem?.code ?? 'generation-failed', {
-      code: report.errorCode,
-    });
-  }
-  return report;
+  return generateChargesAndKeepReport(db, options.today);
 }

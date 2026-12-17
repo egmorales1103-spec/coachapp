@@ -253,7 +253,10 @@ function runRestore(
 
   const freeBytesIn = options.freeBytesIn ?? freeBytesOf;
   const neededBytes = Math.max(databaseSizeOf(db), statSync(copyPath).size) * SPACE_MULTIPLIER;
-  if (freeBytesIn(dataFolder) < neededBytes) return failure('restore-not-enough-space');
+  if (freeBytesIn(dataFolder) < neededBytes) {
+    logError('restore:run', 'restore-not-enough-space');
+    return failure('restore-not-enough-space');
+  }
 
   const preCopyName = preRestoreCopyName(
     date.value,

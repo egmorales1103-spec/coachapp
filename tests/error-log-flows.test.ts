@@ -7,6 +7,7 @@ import { saveBackupFolder } from '../src/main/backup/settings';
 import { createDayWatcher } from '../src/main/charge-generation/day-watcher';
 import type { ChargeGenerationReport } from '../src/main/charge-generation/generate';
 import { openDatabase } from '../src/main/db/open';
+import { toLogEntry } from '../src/main/error-log/entry';
 import { logError } from '../src/main/error-log/error-log';
 import { inspectCopy } from '../src/main/restore/inspect';
 import { restoreFromCopy } from '../src/main/restore/restore';
@@ -62,7 +63,7 @@ describe('respaldo', () => {
     expect(calls()).toEqual([['backup', 'backup-failed', expect.any(Error)]]);
   });
 
-  it('una generación de cobros fallida se registra con el código del reporte', () => {
+  it('una generación de cobros fallida deja una sola línea con la causa técnica', () => {
     const db = openTestDatabase();
     db.close();
     const report = backUpThenGenerateCharges(db, {
@@ -70,8 +71,28 @@ describe('respaldo', () => {
       today: () => '2026-12-17',
       usesFictitiousData: true,
     });
-    expect(report.outcome).toBe('failed');
-    expect(calls()).toEqual([['day-watcher', 'generation-failed', { code: report.errorCode }]]);
+    expect(report).toMatchObject({
+      outcome: 'failed',
+      errorCode: 'unexpected',
+      problem: { code: 'generation-failed' },
+    });
+    expect(report).not.toHaveProperty('cause');
+    expect(calls()).toEqual([['day-watcher', 'generation-failed', expect.any(TypeError)]]);
+    const [area, problem, error] = calls()[0] ?? ['startup', ''];
+    const entry = toLogEntry({ at: new Date(), version: '0.0.0', area, problem, error });
+    expect(entry).toMatchObject({ name: 'TypeError' });
+    expect(entry.place).toMatch(/^generate\.ts:\d+:\d+$/);
+  });
+
+  it('una generación que no puede empezar deja una sola línea', () => {
+    const db = openTestDatabase();
+    backUpThenGenerateCharges(db, {
+      ...backupOptions(),
+      today: () => 'ayer',
+      usesFictitiousData: true,
+    });
+    db.close();
+    expect(calls()).toEqual([['day-watcher', 'today-invalid', undefined]]);
   });
 });
 
@@ -169,5 +190,28 @@ describe('restaurar con datos que no permiten empezar', () => {
     db.close();
     expect(result).toMatchObject({ ok: false, code: 'restore-failed' });
     expect(calls()).toEqual([['restore:run', problem]]);
+  });
+});
+
+describe('restaurar sin espacio', () => {
+  it('queda registrado y la respuesta no cambia', () => {
+    const db = openDatabase(join(folder, 'datos.db'));
+    const copyPath = join(folder, 'copia.db');
+    db.prepare('VACUUM INTO ?').run(copyPath);
+    const result = restoreFromCopy(db, {
+      copyPath,
+      dataFilePath: db.name,
+      today: '2026-12-17',
+      isDevelopment: true,
+      usesFictitiousData: false,
+      freeBytesIn: () => 0,
+    });
+    db.close();
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'restore-not-enough-space',
+      databaseClosed: false,
+    });
+    expect(calls()).toEqual([['restore:run', 'restore-not-enough-space']]);
   });
 });
