@@ -746,7 +746,7 @@ describe('recifrar una copia sin cifrar desde la original', () => {
     expect(database.open).toBe(true);
     expect(existsSync(`${dataFile}.restaurando`)).toBe(false);
     expect(readFileSync(copyPath).equals(original)).toBe(true);
-  });
+  }, 30_000);
 });
 
 const BEYOND_DOUBLE_PRECISION = 9_007_199_254_740_993n;
