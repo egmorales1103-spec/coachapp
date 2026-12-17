@@ -1,4 +1,5 @@
 import { localToday } from '../clock';
+import { logError } from '../error-log/error-log';
 import type { ChargeGenerationReport } from './generate';
 
 export const DAY_CHECK_INTERVAL_MS = 60_000;
@@ -42,7 +43,15 @@ export function createDayWatcher({
     if (isStopped || isDaySettled()) return;
     const report = generate();
     settledDay = settledDayOf(report);
-    onReport(report);
+    notify(report);
+  }
+
+  function notify(report: ChargeGenerationReport): void {
+    try {
+      onReport(report);
+    } catch (error) {
+      logError('day-watcher', 'report-notice-failed', error);
+    }
   }
 
   const timer = setInterval(check, intervalMs);
