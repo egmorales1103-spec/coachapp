@@ -26,6 +26,7 @@ src/
     security/     → contraseña, código de recuperación, archivo de clave y arranque bloqueado
     backup/       → copias de respaldo
     restore/      → comprobar y restaurar copias
+    error-log/    → registro local de errores, sin datos personales
   preload/        → puente entre interfaz y proceso principal
   renderer/       → interfaz React; no toca la base ni el disco
   shared/         → contrato de canales (ipc.ts) y nombre de la app (app-config.ts)
