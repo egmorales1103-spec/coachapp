@@ -25,9 +25,12 @@ import type { Migration } from '../src/main/db/migrate';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { createPremigrationCopy } from '../src/main/db/premigration-copy';
 import { loadFictitiousData } from '../src/main/dev/fictitious-data';
+import { logError } from '../src/main/error-log/error-log';
 import type { IsoDate } from '../src/shared/rules/date';
 
 const lockedFiles = vi.hoisted(() => new Set<string>());
+
+vi.mock('../src/main/error-log/error-log', { spy: true });
 
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>();
@@ -504,14 +507,15 @@ describe('copias previas a migrar: numeración y limpieza', () => {
     seedVersionOne();
     writeCopies([oldCopy(1), oldCopy(2)]);
     lockedFiles.add(inData(oldCopy(1)));
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(logError).mockClear();
 
     const db = track(openDatabase(dataFile(), migrations, { isDevelopment: false }));
 
     expect(db.pragma('user_version', { simple: true })).toBe(2);
     expect(copies()).toHaveLength(2);
     expect(existsSync(inData(oldCopy(1)))).toBe(true);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls.flat().join(' ')).not.toContain(root);
+    expect(vi.mocked(logError).mock.calls).toEqual([
+      ['startup', 'premigration-prune-failed', expect.any(AggregateError)],
+    ]);
   });
 });

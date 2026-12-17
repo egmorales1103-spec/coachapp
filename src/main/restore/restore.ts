@@ -9,6 +9,7 @@ import { toCopyProtection, writeVerifiedCopy } from '../backup/verified-copy';
 import type { DatabaseKey } from '../db/database-key';
 import { exportToEncryptedFile } from '../db/encrypted-export';
 import type { AppDatabase } from '../db/open';
+import { logError } from '../error-log/error-log';
 import { encryptPlainCopy } from './encrypt-plain-copy';
 import {
   type CopyInspection,
@@ -204,8 +205,8 @@ function pruneOldPreRestoreCopies(folder: string, keepName: string, isDevelopmen
       keepName,
       isDevelopment,
     });
-  } catch {
-    console.warn('No se pudieron quitar las copias antiguas previas a restaurar.');
+  } catch (error) {
+    logError('restore', 'prerestore-prune-failed', error);
   }
 }
 
@@ -218,7 +219,8 @@ export function restoreFromCopy(db: AppDatabase, options: RestoreOptions): Resto
     return runRestore(db, options, () => {
       databaseClosed = true;
     });
-  } catch {
+  } catch (error) {
+    logError('restore:run', 'restore-failed', error);
     return failure('restore-failed', databaseClosed);
   } finally {
     if (db.open) busyDatabases.delete(db);
@@ -234,9 +236,15 @@ function runRestore(
   const dataFolder = dirname(dataFilePath);
   const stagingPath = `${dataFilePath}.restaurando`;
   const date = parseIsoDate(today);
-  if (!date.ok) return failure('restore-failed');
+  if (!date.ok) {
+    logError('restore:run', 'restore-date-invalid');
+    return failure('restore-failed');
+  }
 
-  if (!isSameFile(db.name, dataFilePath)) return failure('restore-failed');
+  if (!isSameFile(db.name, dataFilePath)) {
+    logError('restore:run', 'restore-data-file-mismatch');
+    return failure('restore-failed');
+  }
   if (isSameFile(copyPath, dataFilePath) || isSameFile(copyPath, stagingPath)) {
     return failure('restore-copy-invalid');
   }
@@ -245,7 +253,10 @@ function runRestore(
 
   const freeBytesIn = options.freeBytesIn ?? freeBytesOf;
   const neededBytes = Math.max(databaseSizeOf(db), statSync(copyPath).size) * SPACE_MULTIPLIER;
-  if (freeBytesIn(dataFolder) < neededBytes) return failure('restore-not-enough-space');
+  if (freeBytesIn(dataFolder) < neededBytes) {
+    logError('restore:run', 'restore-not-enough-space');
+    return failure('restore-not-enough-space');
+  }
 
   const preCopyName = preRestoreCopyName(
     date.value,
@@ -257,7 +268,8 @@ function runRestore(
       join(dataFolder, preCopyName),
       toCopyProtection(options.key, options.keyFilePath),
     );
-  } catch {
+  } catch (error) {
+    logError('restore:run', 'restore-pre-copy-failed', error);
     return failure('restore-pre-copy-failed');
   }
 
@@ -266,12 +278,14 @@ function runRestore(
     stageCopy(options, source.recipherFrom, stagingPath, dataFolder);
     const staged = inspectStaged(options, stagingPath, dataFolder);
     if (!staged.ok) {
+      const code =
+        staged.problem === 'newer-version' ? 'restore-copy-newer-version' : 'restore-copy-invalid';
+      logError('restore:run', code);
       removeStagingFiles(stagingPath);
-      return failure(
-        staged.problem === 'newer-version' ? 'restore-copy-newer-version' : 'restore-copy-invalid',
-      );
+      return failure(code);
     }
-  } catch {
+  } catch (error) {
+    logError('restore:run', 'restore-failed', error);
     removeStagingFiles(stagingPath);
     return failure('restore-failed');
   }
@@ -281,7 +295,8 @@ function runRestore(
   try {
     if (!removeStaleSidecars(dataFilePath)) throw new Error('El registro de la base no está vacío');
     renameSync(stagingPath, dataFilePath);
-  } catch {
+  } catch (error) {
+    logError('restore:run', 'restore-replace-failed', error);
     removeStagingFiles(stagingPath);
     return failure('restore-replace-failed', true);
   }

@@ -6,6 +6,7 @@ import { type IsoDate, type Period, parseIsoDate } from '../../shared/rules/date
 import { validateMembership } from '../../shared/rules/membership';
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
+import { logError } from '../error-log/error-log';
 import { readToday } from '../handler-input';
 import { insertCharge } from '../memberships/repository';
 import {
@@ -128,20 +129,33 @@ function generateWithinTransaction(db: AppDatabase, today: IsoDate): ChargeGener
   return report;
 }
 
+interface GenerationAttempt {
+  report: ChargeGenerationReport;
+  failure?: unknown;
+}
+
+function attemptGeneration(db: AppDatabase, today: () => string): GenerationAttempt {
+  let todayDate: IsoDate | null = null;
+  try {
+    const readDate = readToday(today);
+    if (!readDate.ok)
+      return { report: failedReport(null, readDate.errors[0] ?? GENERATION_FAILED) };
+    const validToday = readDate.value;
+    todayDate = validToday;
+    return { report: db.transaction(() => generateWithinTransaction(db, validToday)).immediate() };
+  } catch (error) {
+    return {
+      report: failedReport(todayDate, GENERATION_FAILED, errorCodeOf(error)),
+      failure: error,
+    };
+  }
+}
+
 export function generateMissingCharges(
   db: AppDatabase,
   today: () => string = localToday,
 ): ChargeGenerationReport {
-  let todayDate: IsoDate | null = null;
-  try {
-    const readDate = readToday(today);
-    if (!readDate.ok) return failedReport(null, readDate.errors[0] ?? GENERATION_FAILED);
-    const validToday = readDate.value;
-    todayDate = validToday;
-    return db.transaction(() => generateWithinTransaction(db, validToday)).immediate();
-  } catch (error) {
-    return failedReport(todayDate, GENERATION_FAILED, errorCodeOf(error));
-  }
+  return attemptGeneration(db, today).report;
 }
 
 let latestReport: ChargeGenerationReport | null = null;
@@ -150,8 +164,12 @@ export function generateChargesAndKeepReport(
   db: AppDatabase,
   today: () => string = localToday,
 ): ChargeGenerationReport {
-  latestReport = generateMissingCharges(db, today);
-  return latestReport;
+  const { report, failure } = attemptGeneration(db, today);
+  if (report.outcome === 'failed') {
+    logError('day-watcher', report.problem?.code ?? 'generation-failed', failure);
+  }
+  latestReport = report;
+  return report;
 }
 
 export const latestChargeGenerationReport = (): ChargeGenerationReport | null => latestReport;

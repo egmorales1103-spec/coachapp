@@ -18,10 +18,13 @@ import { isPlainSqliteFile } from '../src/main/db/file-header';
 import type { Migration } from '../src/main/db/migrate';
 import { MIGRATIONS } from '../src/main/db/migrations';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
+import { logError } from '../src/main/error-log/error-log';
 import type { EncryptionStep } from '../src/main/security/encrypt-existing';
 import { type KdfParams, readKeyFile, unlockWithPassword } from '../src/main/security/key-file';
 import { SecuritySession, type UnlockedSession } from '../src/main/security/session';
 import type { SecurityError, SecurityErrorCode } from '../src/shared/security';
+
+vi.mock('../src/main/error-log/error-log', { spy: true });
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -663,7 +666,7 @@ describe('removing the plain copies', () => {
   it('opens anyway when removal fails and tries again on the next opening', async () => {
     const unlocked = await protectExisting({ contacts: 2, plans: 0 });
     unlocked.db.close();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(logError).mockClear();
     vi.mocked(mocked.rmSync).mockImplementation((path, options) => {
       if (String(path).endsWith(COPY_NAME)) throw new Error('archivo bloqueado');
       real.rmSync(path, options);
@@ -673,8 +676,9 @@ describe('removing the plain copies', () => {
     expect(contactNames(first.db)).toEqual(expectedNames(2));
     first.db.close();
     expect(unencryptedCopiesIn()).toEqual([COPY_NAME]);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).not.toContain(folder);
+    expect(vi.mocked(logError).mock.calls).toEqual([
+      ['security', 'unencrypted-copies-kept', expect.any(AggregateError)],
+    ]);
 
     vi.mocked(mocked.rmSync).mockImplementation(real.rmSync);
     track(await newSession().unlock({ password: PASSWORD })).db.close();

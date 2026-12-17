@@ -14,6 +14,7 @@ import {
 import type { Migration } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
 import { type AppDatabase, openDatabase } from '../db/open';
+import { logError } from '../error-log/error-log';
 import { type DataPaths, dataPathsIn } from './startup-state';
 
 export type EncryptionStep =
@@ -81,7 +82,8 @@ function removeEncryptingFiles(encryptingPath: string): void {
 function discardEncryptingFiles(encryptingPath: string): void {
   try {
     removeEncryptingFiles(encryptingPath);
-  } catch {
+  } catch (error) {
+    logError('security', 'encryption-failed', error);
     throw fixedSecurityError('encryption-failed');
   }
 }
@@ -138,6 +140,7 @@ export function encryptExistingData(options: EncryptionOptions): void {
   try {
     encryptOpenDatabase(db, options);
   } catch (error) {
+    logError('security', error instanceof SecurityError ? error.code : 'encryption-failed', error);
     discardEncryptingFiles(paths.encrypting);
     if (error instanceof SecurityError) throw error;
     throw fixedSecurityError('encryption-failed');

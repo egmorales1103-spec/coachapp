@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { logError } from '../error-log/error-log';
 
 export const BACKUP_SETTINGS_FILE = 'respaldo.json';
 const SETTINGS_VERSION = 1;
@@ -46,7 +47,10 @@ export function readBackupFolder(settingsPath: string, dataFolder: string): stri
   let stored: unknown;
   try {
     stored = JSON.parse(readFileSync(settingsPath, 'utf8'));
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      logError('backup', 'settings-read-failed', error);
+    }
     return null;
   }
   if (typeof stored !== 'object' || stored === null) return null;

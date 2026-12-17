@@ -6,6 +6,7 @@ import type { IsoDate } from '../../shared/rules/date';
 import { localToday } from '../clock';
 import type { DatabaseKey } from '../db/database-key';
 import type { AppDatabase } from '../db/open';
+import { logError } from '../error-log/error-log';
 import { readToday } from '../handler-input';
 import { latestDailyBackupResult, runDailyBackupAndKeepResult } from './daily';
 import { listFileNames } from './folder';
@@ -50,7 +51,10 @@ function newestBackupDate(folder: string | null, today: IsoDate): IsoDate | null
       return copy?.kind === 'daily' && copy.date <= today ? [copy.date] : [];
     });
     return dates.sort().at(-1) ?? null;
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      logError('backup:getStatus', 'backup-list-failed', error);
+    }
     return null;
   }
 }
@@ -70,7 +74,8 @@ function readStatus(context: BackupContext): Result<BackupStatus> {
 export function getBackupStatusHandler(context: BackupContext): Result<BackupStatus> {
   try {
     return readStatus(context);
-  } catch {
+  } catch (error) {
+    logError('backup:getStatus', 'status-failed', error);
     return fail('status-failed', STATUS_FAILED);
   }
 }
@@ -86,7 +91,8 @@ function canWriteInside(folder: string): boolean {
     writeFileSync(probe, 'prueba', { flag: 'wx' });
     rmSync(probe);
     return true;
-  } catch {
+  } catch (error) {
+    logError('backup:chooseFolder', 'folder-not-writable', error);
     rmSync(probe, { force: true });
     return false;
   }
@@ -116,7 +122,8 @@ export async function chooseBackupFolderHandler(
   if (!canWriteInside(folder)) return fail('folder-not-writable', FOLDER_NOT_WRITABLE);
   try {
     saveBackupFolder(context.settingsPath, folder);
-  } catch {
+  } catch (error) {
+    logError('backup:chooseFolder', 'settings-save-failed', error);
     return fail('settings-save-failed', SETTINGS_SAVE_FAILED);
   }
   return runBackupNowHandler(context);
