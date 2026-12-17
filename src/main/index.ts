@@ -103,6 +103,9 @@ function watchWindowErrors(window: BrowserWindow): void {
   window.webContents.on('render-process-gone', (_event, { reason, exitCode }) =>
     logGoneProcess('render-process-gone', reason, exitCode),
   );
+  window.webContents.on('preload-error', (_event, _preloadPath, error) =>
+    logError('window', 'preload-error', error),
+  );
   window.webContents.on('console-message', (details) => {
     const failure = uncaughtInterfaceError(details);
     if (failure) logError('window', 'interface-error', failure);
