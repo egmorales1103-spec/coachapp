@@ -39,6 +39,8 @@ Versiones de partida, que se fijan exactas en la etapa 3: Electron 45.4.1, elect
 
 **Vulnerabilidades.** `npm audit` no reporta ninguna en lo que viaja en la app. Hay 6 moderadas en electron-builder, por una dependencia (minimatch, denegación de servicio). Se aceptan porque solo corre al generar el instalador; la corrección que propone npm es bajar a una versión anterior.
 
+**Revisión del 17 de diciembre de 2026.** `npm audit --omit=dev` sigue sin reportar nada. En las herramientas había 14: `npm audit fix` actualizó `cross-spawn` a 7.1.2 (crítica, resuelta) y `tar` a 7.5.24. Quedan 13: 12 moderadas, cuya única corrección propuesta es bajar `electron-builder` a 26.0.20, y 1 alta en `tar`, porque la versión corregida es de la serie 8 y `electron-builder` pide la 7. Se aceptan porque solo corren al generar el instalador, sobre archivos de las propias dependencias; se revisan al actualizar `electron-builder`.
+
 ## Alternativas descartadas
 
 | Alternativa | Por qué no |
