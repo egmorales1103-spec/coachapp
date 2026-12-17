@@ -38,6 +38,9 @@ import {
   openFictitiousDatabase,
   shouldLoadFictitiousData,
 } from './dev/fictitious-data';
+import { goneProcessError, uncaughtInterfaceError } from './error-log/entry';
+import { configureErrorLog, logError } from './error-log/error-log';
+import { watchProcessErrors } from './error-log/process-errors';
 import {
   completeFollowUpHandler,
   listFollowUpsForContactHandler,
@@ -77,12 +80,34 @@ const usesFictitiousData = shouldLoadFictitiousData({
   env: process.env,
 });
 const windowTitle = usesFictitiousData ? `${APP_NAME} (datos ficticios)` : APP_NAME;
+const UNEXPECTED_FAILURE_MESSAGE =
+  'Ocurrió un error inesperado y la app se va a cerrar. Lo que ya habías guardado se conserva. Volvé a abrirla; si sigue pasando, avisá al soporte.';
 
 const dataPath = join(app.getPath('appData'), isDevelopment ? `${DATA_FOLDER}-dev` : DATA_FOLDER);
 mkdirSync(dataPath, { recursive: true });
 app.setPath('userData', dataPath);
 app.setName(APP_NAME);
 app.setAppUserModelId(APP_ID);
+
+configureErrorLog({ folder: dataPath, version: app.getVersion() });
+watchProcessErrors(() => {
+  dialog.showErrorBox(APP_NAME, UNEXPECTED_FAILURE_MESSAGE);
+  app.exit(1);
+});
+
+function logGoneProcess(problem: string, reason: string, exitCode: number): void {
+  if (reason !== 'clean-exit') logError('window', problem, goneProcessError(reason, exitCode));
+}
+
+function watchWindowErrors(window: BrowserWindow): void {
+  window.webContents.on('render-process-gone', (_event, { reason, exitCode }) =>
+    logGoneProcess('render-process-gone', reason, exitCode),
+  );
+  window.webContents.on('console-message', (details) => {
+    const failure = uncaughtInterfaceError(details);
+    if (failure) logError('window', 'interface-error', failure);
+  });
+}
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -98,6 +123,7 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  watchWindowErrors(window);
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   if (usesFictitiousData) window.on('page-title-updated', (event) => event.preventDefault());
@@ -289,6 +315,7 @@ function registerSecurityHandlers(handlers: SecurityHandlers): void {
 }
 
 function stopWithStartupError(error: unknown): void {
+  logError('startup', 'startup-failed', error);
   const message =
     error instanceof FictitiousDataError ? error.message : describeStartupError(error);
   dialog.showErrorBox(`${APP_NAME}: no se pudo iniciar`, message);
@@ -372,4 +399,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => app.quit());
+  app.on('child-process-gone', (_event, { reason, exitCode }) =>
+    logGoneProcess('child-process-gone', reason, exitCode),
+  );
 }

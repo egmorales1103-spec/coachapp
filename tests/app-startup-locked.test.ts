@@ -30,6 +30,7 @@ vi.mock('electron', () => {
   return {
     app: {
       isPackaged: false,
+      getVersion: () => '0.0.0',
       getPath: () => electron.appData,
       setPath: () => undefined,
       setName: () => undefined,
