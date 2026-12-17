@@ -1,6 +1,6 @@
 # Ficha de tarea — T-49: instalador candidato en una computadora limpia
 
-Estado: **propuesta, pendiente de aprobación de Gabriel** · CRM: CD-T-49 en `docs/plan_crm.json` (se actualiza al aprobar) · Cierre · Tamaño S · Verificador: el plan dice **no**; pasa igual por el verificador, por el pedido de Gabriel del 3 dic 2026 · Depende de: T-47 y todas las tareas de las Entregas 0 a 3
+Estado: **cerrada con advertencia el 2026-12-17 por decisión de Gabriel, sin cumplir la prueba en computadora limpia** ([evidencia](../pruebas/T-49-instalador-candidato.md)) · CRM: CD-T-49 en `docs/plan_crm.json` (se actualiza al aprobar) · Cierre · Tamaño S · Verificador: el plan dice **no**; pasa igual por el verificador, por el pedido de Gabriel del 3 dic 2026 · Depende de: T-47 y todas las tareas de las Entregas 0 a 3
 
 Segunda de tres fichas en orden: [T-47](T-47-registro-local-de-errores.md) → **T-49** → [T-50](T-50-actualizacion-y-vuelta-atras.md).
 
