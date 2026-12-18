@@ -4009,7 +4009,7 @@
       "workstream": "cierre",
       "jornada": null,
       "title": "T-65 Cerrar el modo de depuración en la app instalada",
-      "description": "Cerrar el modo de depuración, el modo Node y la carga de código no verificado en la app instalada (observación 3 de T-49). Depende de: T-49. Ficha propuesta el 17 dic 2026, sin aprobar: docs/tareas/T-65-cerrar-modo-de-depuracion.md. Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24).",
+      "description": "Cerrar el modo de depuración, el modo Node y la carga de código no verificado en la app instalada (observación 3 de T-49). Depende de: T-49. Ficha propuesta el 17 dic 2026, sin aprobar: docs/tareas/T-65-cerrar-modo-de-depuracion.md. Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24). En pausa el 17 dic 2026: código hecho en la rama feat/cerrar-modo-de-depuracion, sin verificación independiente y con una ventana en blanco sin explicar en 0.1.1 (docs/pruebas/T-65-estado-ventana-en-blanco.md).",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -4026,7 +4026,7 @@
       "independent_verifier": true,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "en_curso",
       "tags": [
         "coachdesk",
         "entrega-cierre",
