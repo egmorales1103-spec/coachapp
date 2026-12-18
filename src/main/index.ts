@@ -70,6 +70,7 @@ import {
   unlockRestoreCopyHandler,
 } from './restore/handlers';
 import { removeLeftoverCheckingFolder } from './restore/inspect';
+import { isDebuggingLaunch } from './security/debug-launch';
 import { createSecurityHandlers, type SecurityHandlers } from './security/handlers';
 import { SecuritySession } from './security/session';
 import { openReminderHandler } from './whatsapp/reminder';
@@ -123,6 +124,7 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      devTools: isDevelopment,
     },
   });
 
@@ -367,7 +369,16 @@ function startApp(
   });
 }
 
-if (!app.requestSingleInstanceLock()) {
+const isRefusedLaunch = isDebuggingLaunch({
+  isPackaged: app.isPackaged,
+  argv: process.argv,
+  hasSwitch: (name) => app.commandLine.hasSwitch(name),
+});
+
+if (isRefusedLaunch) {
+  logError('startup', 'debugging-switch');
+  app.exit(1);
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   void app.whenReady().then(() => {

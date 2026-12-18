@@ -13,11 +13,17 @@ const config: Configuration = {
   ],
   asarUnpack: ['node_modules/better-sqlite3-multiple-ciphers/prebuilds/**'],
   npmRebuild: false,
+  electronFuses: {
+    runAsNode: false,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+  },
   win: { target: 'nsis' },
   nsis: {
     oneClick: false,
     perMachine: false,
-    // Desinstalar nunca borra los datos del coach.
     deleteAppDataOnUninstall: false,
   },
 };
