@@ -4115,7 +4115,7 @@
       "workstream": "cierre",
       "jornada": null,
       "title": "T-50 Ensayar una actualización con datos y la vuelta atrás",
-      "description": "Ensayar una actualización con datos y la vuelta atrás: versión anterior más copia previa. Depende de: T-49. Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24).",
+      "description": "Ensayar una actualización con datos y la vuelta atrás: versión anterior más copia previa. Depende de: T-49 y T-65. Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24).",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -4140,7 +4140,8 @@
         "verificador"
       ],
       "depends_on": [
-        "CD-T-49"
+        "CD-T-49",
+        "CD-T-65"
       ],
       "blocks": [],
       "blocked_by_decisions": [],
