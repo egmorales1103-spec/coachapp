@@ -1,6 +1,6 @@
 # Ficha de tarea — T-65: cerrar el modo de depuración en la app instalada
 
-Estado: **propuesta, pendiente de aprobación de Gabriel** · CRM: se crea CD-T-65 en `docs/plan_crm.json` al aprobar · Cierre · Tamaño S · Verificador: **sí** · Revisión humana: **sí** (protección de datos) · Depende de: T-49
+Estado: **aprobada el 17 dic 2026 · integrada el 20 dic 2026 (PR #117)** · CRM: CD-T-65 · Cierre · Tamaño S · Verificador: **sí** · Revisión humana: **sí** (protección de datos) · Depende de: T-49
 
 Nace de la observación 3 de [la evidencia de T-49](../pruebas/T-49-instalador-candidato.md). No crea migraciones ni agrega dependencias: `electron-builder` 26.18.0 ya trae la opción `electronFuses`.
 
@@ -75,7 +75,7 @@ Servicio externo caído
 - **Cómo se prueba el paquete.** El arranque que se usó en T-42 y T-49 (agregar `resources\app` y correr el `.exe` como Node) dejará de funcionar. Para pruebas se genera aparte una versión con esos fusibles apagados, desde el mismo commit, que **nunca se entrega**. El instalador real se prueba a mano.
 - **T-50** debe partir del candidato 0.1.1 en vez de 0.1.0, y sus instaladores de ensayo pasan a 0.1.2. Por eso conviene hacer T-65 **antes** de T-50.
 
-## Decisiones de diseño (pendientes de aprobación)
+## Decisiones de diseño (aprobadas el 17 dic 2026)
 
 1. **Incluir la integridad de `app.asar`.** Recomendado: **sí**. Sin ella, quien no puede depurar puede cambiar el código. Cuesta las pruebas con arranque propio (ver arriba). Alternativa: solo depuración; pruebas más fáciles, pero queda la otra puerta.
 2. **Quitar las herramientas de desarrollo en la app instalada.** Recomendado: **sí**. El coach no las necesita y permiten que alguien le pida «pegá esto aquí». Para soporte existe `errores.log`.

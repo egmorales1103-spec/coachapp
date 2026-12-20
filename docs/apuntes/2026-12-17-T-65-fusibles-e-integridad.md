@@ -39,3 +39,12 @@ En desarrollo todo sigue igual.
 3. ¿Qué parte de la app queda fuera de la integridad?
 
 **Respuestas:** 1. Electron no ofrece ese fusible; lo abre Chromium al leer el parámetro. 2. La huella no coincide y la app no arranca. 3. El binario de SQLite, que va en `app.asar.unpacked`.
+
+## Agregado al cerrar (20 dic 2026): la ventana en blanco que no era un error
+- **Qué pasó:** la prueba automática a veces capturaba la ventana de 0.1.1 en blanco, y pareció que T-65 rompía algo.
+- **Causa:** Chromium no dibuja una ventana tapada por otra, para ahorrar trabajo (*oclusión*). La prueba capturaba con `PrintWindow` ventanas que habían quedado detrás. 0.1.1 arranca un poco más lento por la integridad y quedaba detrás más veces.
+- **Cómo se confirmó:** se tapó la app a propósito con una ventana gris, en las dos versiones: 20 de 20 en blanco tapadas y 0 en la pantalla real.
+- **Lección:** antes de culpar a un cambio, repetí la misma situación con la versión anterior, y medí lo que ve la persona, no un atajo.
+
+**Pregunta 4.** ¿Por qué una ventana de Electron capturada detrás de otra puede salir en blanco aunque la app esté bien?
+**Respuesta 4.** Porque Chromium no la dibuja mientras la cree tapada; se pinta apenas queda a la vista.

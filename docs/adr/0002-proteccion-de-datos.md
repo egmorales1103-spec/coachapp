@@ -56,6 +56,16 @@ El cifrado está encendido desde T-44b. Las pantallas de contraseña llegan con 
 - El desarrollo con datos propios (`npm run dev`) queda cifrado; el conjunto ficticio sigue sin cifrar.
 - Pendiente para T-49: volver a medir scrypt en una computadora limpia (800 a 1284 ms en Electron con la máquina ocupada; umbral 1,5 s; plan B `N = 2^16`).
 
+## Resultado de T-65 (20 de diciembre de 2026)
+
+Desde el instalador 0.1.1, la app instalada no se puede abrir en modo de depuración ni usar como Node, y no carga un `app.asar` modificado (ver `docs/pruebas/T-65-cerrar-modo-de-depuracion.md`).
+
+- Fusibles en `CoachDesk.exe`: sin modo Node, sin `NODE_OPTIONS`, sin `--inspect`, integridad de `app.asar` y carga solo desde él. También impiden abrir el depurador de Node sobre la app ya desbloqueada desde otro programa.
+- `--remote-debugging-port` y `--remote-debugging-pipe` no tienen fusible: la app empaquetada sale antes de abrir la ventana y anota `startup/debugging-switch` en `errores.log`.
+- Sin herramientas de desarrollo en la app instalada.
+- **Límite hasta que haya firma (D17):** quien puede escribir en la carpeta de instalación puede volver a encender los fusibles en el `.exe` o cambiar el binario de SQLite, que queda fuera de la integridad. El verificador lo comprobó sobre copias.
+- Pendiente para T-66: `--no-sandbox --gpu-launcher` todavía ejecuta un programa ajeno.
+
 ## Alternativas descartadas
 
 | Alternativa | Por qué no |
