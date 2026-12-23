@@ -295,11 +295,28 @@ describe('solicitudes inválidas', () => {
   });
 
   it('rechaza por tamaño declarado sin esperar el cuerpo', async () => {
-    const answer = await coach.call(COACH_API.acknowledge, {
-      method: 'POST',
-      rawBody: ' '.repeat(MAX_REQUEST_BYTES + 1),
+    const received = await new Promise<string>((resolve, reject) => {
+      const socket = connect(platform.port, '127.0.0.1');
+      let text = '';
+      socket.on('data', (chunk) => {
+        text += chunk.toString('utf8');
+      });
+      socket.on('close', () => resolve(text));
+      socket.on('error', reject);
+      socket.write(
+        [
+          `POST ${COACH_API.acknowledge} HTTP/1.1`,
+          'Host: 127.0.0.1',
+          `Authorization: Bearer ${coach.token}`,
+          'Content-Type: application/json',
+          `Content-Length: ${MAX_REQUEST_BYTES + 1}`,
+          '',
+          '',
+        ].join('\r\n'),
+      );
     });
-    expect([answer.status, answer.headers.connection]).toEqual([413, 'close']);
+    expect(received).toMatch(/^HTTP\/1\.1 413 /);
+    expect(received.toLowerCase()).toContain('connection: close');
   });
 
   it('corta un cuerpo por partes apenas pasa el máximo', async () => {
@@ -310,7 +327,7 @@ describe('solicitudes inválidas', () => {
         text += chunk.toString('utf8');
       });
       socket.on('close', () => resolve(text));
-      socket.on('error', reject);
+      socket.on('error', (error) => (text ? resolve(text) : reject(error)));
       const part = ' '.repeat(MAX_REQUEST_BYTES + 1);
       socket.write(
         [
@@ -475,6 +492,29 @@ describe('privacidad y cabeceras', () => {
       expect(headers['x-content-type-options']).toBe('nosniff');
       expect(headers['referrer-policy']).toBe('no-referrer');
       expect(headers['cache-control']).toBe('no-store');
+    }
+  });
+
+  it('detrás de HTTPS usa la dirección pública configurada', async () => {
+    const publicOrigin = 'https://clientes.ejemplo.test';
+    const published = await startPlatform({ publicOrigin });
+    try {
+      const code = newCode();
+      await (await enrollCoach(published)).invite(randomUUID(), code);
+      const enter = (origin: string) =>
+        published.call(CLIENT_API.redeem, {
+          method: 'POST',
+          body: { code },
+          headers: { Origin: origin },
+        });
+      for (const origin of [published.origin, 'http://clientes.ejemplo.test']) {
+        expect(codeOf(await enter(origin))).toBe('origin-rejected');
+      }
+      const answer = await enter(publicOrigin);
+      expect(answer.status).toBe(200);
+      expect(answer.headers['set-cookie']?.[0]).toMatch(/; Secure$/);
+    } finally {
+      await published.stop();
     }
   });
 

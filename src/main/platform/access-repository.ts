@@ -1,3 +1,4 @@
+import type { DeletionRequest } from '../../shared/platform/coach-ipc';
 import type { AppDatabase } from '../db/open';
 
 const ACCESS_COLUMNS =
@@ -170,6 +171,40 @@ export function countPendingRevocations(db: AppDatabase): number {
     .get() as number;
 }
 
+export function hasPendingRevocation(db: AppDatabase, contactId: number): boolean {
+  return (
+    db
+      .prepare<[number], number>(
+        'SELECT 1 FROM client_revocations WHERE contact_id = ? AND uploaded_at IS NULL LIMIT 1',
+      )
+      .pluck()
+      .get(contactId) !== undefined
+  );
+}
+
+export function listDeletionRequests(db: AppDatabase): DeletionRequest[] {
+  return db
+    .prepare<[], DeletionRequest>(
+      `SELECT a.contact_id AS contactId, c.name AS contactName, a.deletion_requested_at AS requestedAt
+       FROM client_access a JOIN contacts c ON c.id = a.contact_id
+       WHERE a.deletion_requested_at IS NOT NULL ORDER BY a.deletion_requested_at, a.contact_id`,
+    )
+    .all();
+}
+
+export function countAccessesOnServer(db: AppDatabase): number {
+  return db
+    .prepare<[], number>(
+      `SELECT COUNT(*) FROM client_access a
+       WHERE a.revoked_at IS NULL AND (a.uploaded_revision > 0 OR a.joined_at IS NOT NULL OR EXISTS (
+         SELECT 1 FROM client_invitations i
+         WHERE i.contact_id = a.contact_id AND i.uploaded_at IS NOT NULL AND i.created_at >= COALESCE(
+           (SELECT MAX(r.revoked_at) FROM client_revocations r WHERE r.contact_id = a.contact_id), '')))`,
+    )
+    .pluck()
+    .get() as number;
+}
+
 export function markRevocationSent(db: AppDatabase, id: number, at: string): void {
   db.prepare<[string, number]>('UPDATE client_revocations SET uploaded_at = ? WHERE id = ?').run(
     at,
@@ -255,13 +290,13 @@ export function reopenRevocation(db: AppDatabase, uid: string): void {
 
 export function forgetSentInvitations(db: AppDatabase, contactId: number): void {
   db.prepare<[number]>(
-    'UPDATE client_invitations SET uploaded_at = NULL WHERE contact_id = ? AND cancelled_at IS NULL AND uploaded_at IS NOT NULL',
+    'UPDATE client_invitations SET uploaded_at = NULL WHERE contact_id = ? AND uploaded_at IS NOT NULL',
   ).run(contactId);
 }
 
 export function forgetUploads(db: AppDatabase): void {
   db.prepare('UPDATE client_access SET uploaded_revision = 0, joined_at = NULL').run();
-  db.prepare('UPDATE client_invitations SET uploaded_at = NULL WHERE cancelled_at IS NULL').run();
+  db.prepare('UPDATE client_invitations SET uploaded_at = NULL').run();
 }
 
 export function countPendingUploads(db: AppDatabase, now: string): number {

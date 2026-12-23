@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COACH_API, type EventsPage } from '../src/shared/platform/api';
 import {
   deletionRequest,
   enrollCoach,
@@ -46,6 +47,62 @@ describe('borrado físico', () => {
     expect((await coach.revoke(clientId)).status).toBe(200);
     expect(isOnDisk('MARCA-NOMBRE')).toBe(false);
   }, 20_000);
+});
+
+describe('retiro con muchos registros', () => {
+  const fill = (rows: number) => {
+    const db = new Database(platform.databasePath);
+    const insert = db.prepare(
+      `INSERT INTO events (workspace_id, sequence, client_id, uid, body, received_at)
+       SELECT workspace_id, ?, id, ?, ?, created_at FROM clients`,
+    );
+    db.transaction(() => {
+      for (let sequence = 1; sequence <= rows; sequence += 1) {
+        const event = planRequest();
+        insert.run(sequence, event.id, JSON.stringify(event));
+      }
+      db.prepare('UPDATE workspaces SET last_sequence = ?').run(rows);
+    })();
+    db.close();
+  };
+  const remaining = (table: string) => {
+    const db = new Database(platform.databasePath, { readonly: true });
+    const count = db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get();
+    db.close();
+    return count;
+  };
+
+  it('atiende a los demás mientras borra, y corta el acceso al instante', async () => {
+    const { clientId, device } = await joinClient(coach, 'Ana Ficticia');
+    fill(20_000);
+    let isDone = false;
+    const removal = coach.revoke(clientId).then((answer) => {
+      isDone = true;
+      return answer;
+    });
+    let servedMeanwhile = 0;
+    while (!isDone) {
+      expect((await platform.call('/salud')).status).toBe(200);
+      if (!isDone) servedMeanwhile += 1;
+    }
+    expect((await removal).status).toBe(200);
+    expect(servedMeanwhile).toBeGreaterThan(0);
+    expect((await device.me()).status).toBe(401);
+    expect(['clients', 'events'].map(remaining)).toEqual([0, 0]);
+  }, 20_000);
+
+  it('retoma al arrancar un borrado cortado a la mitad, sin mostrar lo que falta', async () => {
+    await joinClient(coach, 'Ana Ficticia');
+    fill(1200);
+    const db = new Database(platform.databasePath);
+    db.exec(`UPDATE clients SET removed_at = created_at, revision = NULL, snapshot = NULL,
+      published_name = NULL`);
+    db.close();
+    expect((await coach.events()).json).toEqual({ events: [], hasMore: false });
+    expect((await coach.call(COACH_API.status)).json).toMatchObject({ clients: [] });
+    await platform.restart();
+    await vi.waitFor(() => expect(['clients', 'events'].map(remaining)).toEqual([0, 0]), 4000);
+  });
 });
 
 describe('limpieza pendiente', () => {
@@ -107,9 +164,9 @@ describe('solicitud de borrado', () => {
     expect((await device.send(request)).json).toEqual({ accepted: [request.id] });
 
     const many = Array.from({ length: 30 }, deletionRequest);
-    const bounded = (await device.send(...many)).json as { accepted: string[] };
-    expect(bounded.accepted).toHaveLength(18);
-    expect((await device.send(deletionRequest())).status).toBe(507);
+    expect((await device.send(...many)).json).toEqual({ accepted: many.map(({ id }) => id) });
+    expect((await coach.events(1)).json).toMatchObject({ events: [{ event: request }] });
+    expect(((await coach.events(1)).json as EventsPage).events).toHaveLength(1);
   });
 });
 

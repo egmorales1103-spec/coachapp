@@ -16,14 +16,20 @@ CREATE TABLE clients (
   uid TEXT NOT NULL CHECK (length(uid) = 36),
   revision INTEGER CHECK (revision >= 1),
   snapshot TEXT CHECK (snapshot IS NULL OR json_valid(snapshot)),
+  published_name TEXT,
+  event_bytes INTEGER NOT NULL DEFAULT 0 CHECK (event_bytes >= 0),
   consent_version INTEGER,
   consented_at TEXT,
   joined_at TEXT,
+  removed_at TEXT,
   created_at TEXT NOT NULL,
   UNIQUE (workspace_id, uid),
+  CHECK (removed_at IS NULL OR (snapshot IS NULL AND published_name IS NULL)),
   CHECK ((snapshot IS NULL) = (revision IS NULL)),
   CHECK ((consent_version IS NULL) = (consented_at IS NULL))
 );
+
+CREATE INDEX removed_clients ON clients (id) WHERE removed_at IS NOT NULL;
 
 CREATE TABLE revoked_clients (
   workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -65,6 +71,12 @@ CREATE TABLE events (
   PRIMARY KEY (workspace_id, sequence),
   UNIQUE (client_id, uid)
 );
+CREATE INDEX events_by_client ON events (client_id, sequence);
+CREATE UNIQUE INDEX one_deletion_request ON events (client_id)
+  WHERE json_extract(body, '$.type') = 'deletion-request';
+CREATE TRIGGER count_event_bytes AFTER INSERT ON events BEGIN
+  UPDATE clients SET event_bytes = event_bytes + octet_length(NEW.body) WHERE id = NEW.client_id;
+END;
 `;
 
 export const SERVER_MIGRATIONS: readonly Migration[] = [

@@ -45,7 +45,7 @@ const sessionExpiry = (now: Date): string =>
 const readCode = (body: unknown): unknown =>
   typeof body === 'object' && body !== null ? field(body, 'code') : undefined;
 
-export function createClientRoutes({ client, allowsPlainHttp }: Services): Route[] {
+export function createClientRoutes({ client, originPolicy }: Services): Route[] {
   const findSession = (request: IncomingMessage, now: Date): ClientSession | undefined => {
     const token = readSessionToken(request);
     return token ? client.findSession(hashSecret(token), now.toISOString()) : undefined;
@@ -80,11 +80,7 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
   };
 
   const newCookie = (request: IncomingMessage, token: string) => ({
-    'Set-Cookie': sessionCookie(
-      token,
-      SESSION_SECONDS,
-      needsSecureCookie(request, allowsPlainHttp),
-    ),
+    'Set-Cookie': sessionCookie(token, SESSION_SECONDS, needsSecureCookie(request, originPolicy)),
   });
 
   const renewalHeaders = ({ request, now }: RouteInput, session: ClientSession) => {
@@ -182,7 +178,8 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
       { method: 'GET', template: CLIENT_API.export, takesBody: false },
       requireSession,
       ({ clientId }, { now }) => ({
-        body: { exportedAt: now.toISOString(), ...client.readExport(clientId) },
+        ...EMPTY_REPLY,
+        text: client.exportText(clientId, now.toISOString()),
         headers: { 'Content-Disposition': 'attachment; filename="mis-datos-coachdesk.json"' },
       }),
     ),
@@ -197,7 +194,7 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
         if (token) client.deleteSession(hashSecret(token));
         return {
           ...EMPTY_REPLY,
-          headers: { 'Set-Cookie': expiredCookie(needsSecureCookie(request, allowsPlainHttp)) },
+          headers: { 'Set-Cookie': expiredCookie(needsSecureCookie(request, originPolicy)) },
         };
       },
     },

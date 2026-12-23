@@ -12,6 +12,7 @@ import {
   countPendingUploads,
   findLatestInvitation,
   insertUnknownRevocation,
+  listDeletionRequests,
 } from './access-repository';
 import {
   accessDisabled,
@@ -112,6 +113,7 @@ function readStatus(
     outcome: report.outcome,
     message: report.message,
     unknownAccesses: listUnknownAccesses(context, serverClients),
+    deletionRequests: context.isEnabled ? listDeletionRequests(context.db) : [],
     blockedServerChange: findBlockedServerChange(context),
   });
 }
@@ -222,7 +224,7 @@ export function createPlatform({
     if (readOwnField(input, 'abandonsPendingRemovals') !== true) {
       return fail(
         'server-change-unconfirmed',
-        'Confirmá que querés cambiar de servidor sin retirar los accesos del anterior.',
+        'Confirmá que querés usar la conexión nueva sin retirar los accesos de la anterior.',
       );
     }
     const isBlocked = loading('platform:changeServer', context, () =>
@@ -230,7 +232,7 @@ export function createPlatform({
     );
     if (!isBlocked.ok) return isBlocked;
     if (!isBlocked.value) {
-      return fail('server-change-not-needed', 'No hay un cambio de servidor por confirmar.');
+      return fail('server-change-not-needed', 'No hay un cambio de conexión por confirmar.');
     }
     synchronizer.allowServerChange();
     return syncNow();
@@ -246,7 +248,10 @@ export function createPlatform({
       [IPC.programsSaveAsTemplate, (input) => saveProgramAsTemplateHandler(context, input)],
       [IPC.platformStatus, getStatus],
       [IPC.platformSync, syncNow],
-      [IPC.platformRename, (input) => renameCoachHandler(context, input, connection())],
+      [
+        IPC.platformRename,
+        thenSync((_context, input) => renameCoachHandler(context, input, connection())),
+      ],
       [IPC.platformActivity, () => getPlatformActivityHandler(context)],
       [IPC.platformClient, (input) => getClientSpaceHandler(context, input)],
       [IPC.platformInvite, invite],

@@ -1,0 +1,41 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.field label {
+  font-size: var(--texto-xs);
+  font-weight: 500;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.link,
+.code {
+  flex: 1;
+  min-width: 0;
+  height: var(--alto-control);
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-2);
+  color: var(--color-texto);
+  text-overflow: ellipsis;
+}
+
+.code {
+  font-size: var(--texto-l);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.field .message {
+  min-height: 20px;
+  font-size: var(--texto-xs);
+}

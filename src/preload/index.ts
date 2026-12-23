@@ -12,6 +12,7 @@ const api: AppApi = {
   completeRecovery: (input) => ipcRenderer.invoke(IPC.securityCompleteRecovery, input),
   chooseKeyFile: () => ipcRenderer.invoke(IPC.securityChooseKeyFile),
   getSystemStatus: () => ipcRenderer.invoke(IPC.systemStatus),
+  leaveWindow: () => ipcRenderer.invoke(IPC.windowLeave),
   createContact: (input) => ipcRenderer.invoke(IPC.contactsCreate, input),
   updateContact: (input) => ipcRenderer.invoke(IPC.contactsUpdate, input),
   getContact: (input) => ipcRenderer.invoke(IPC.contactsGet, input),

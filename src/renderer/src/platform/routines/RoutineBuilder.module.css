@@ -1,0 +1,127 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: var(--esp-4);
+  align-items: start;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  min-width: 0;
+  padding-bottom: var(--esp-7);
+}
+
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.days {
+  display: flex;
+  gap: var(--esp-2);
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-color: var(--color-superficie-4) transparent;
+  scrollbar-width: thin;
+}
+
+.dayTab,
+.addDay {
+  flex: 1 0 116px;
+  max-width: 200px;
+  border: 0;
+  border-radius: var(--radio-l);
+  cursor: pointer;
+}
+
+.dayTab {
+  display: flex;
+  flex-direction: column;
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--color-superficie-1);
+  color: var(--color-texto-2);
+  text-align: left;
+}
+
+.dayTab:hover {
+  background: var(--color-superficie-2);
+}
+
+.dayTab[aria-current] {
+  background: var(--color-superficie-3);
+}
+
+.dayTabName,
+.dayTabDetail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dayTabName {
+  font-weight: 600;
+  color: var(--color-texto);
+}
+
+.dayTabName svg {
+  margin-right: var(--esp-1);
+  vertical-align: -2px;
+  color: var(--color-peligro);
+}
+
+.dayTabDetail {
+  font-size: var(--texto-xs);
+  color: var(--color-texto-2);
+}
+
+.addDay {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: 0 var(--esp-4);
+  background: none;
+  color: var(--color-texto-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.addDay:hover {
+  background: var(--color-superficie-2);
+  color: var(--color-texto);
+}
+
+.noDays {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-7);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+  color: var(--color-texto-2);
+}
+
+.noDays p {
+  margin: 0;
+}
+
+@media (min-width: 1240px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: var(--esp-5);
+  }
+}
+
+@media (min-width: 1600px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}

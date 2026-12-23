@@ -16,7 +16,7 @@ import { publishClientHandler } from '../src/main/platform/publication';
 import { getClientSpaceHandler, resolvePlanRequestHandler } from '../src/main/platform/queries';
 import { listUnknownAccesses } from '../src/main/platform/reconciliation';
 import { MAX_RESPONSE_BYTES } from '../src/main/platform/server-client';
-import { createPlatform } from '../src/main/platform/service';
+import { createPlatform, renameCoachHandler } from '../src/main/platform/service';
 import { createSynchronizer, type Synchronizer } from '../src/main/platform/synchronizer';
 import { PLATFORM_IPC } from '../src/shared/platform/coach-ipc';
 import { ENROLLMENT_KEY, FakePlatformServer, type Fault } from './support/fake-platform-server';
@@ -249,6 +249,28 @@ describe('revocar con problemas', () => {
     expect(pending).toBe(1);
   });
 
+  it('el retiro queda pendiente por cliente hasta que se confirma', async () => {
+    prepare(clients.ana);
+    await sync();
+    const pendingOf = (contactId: number) => spaceOf(contactId).hasPendingRevocation;
+    always('lose-request');
+    revoke(clients.ana);
+    await sync();
+    expect([pendingOf(clients.ana), pendingOf(clients.beto)]).toEqual([true, false]);
+    invite(clients.ana);
+    expect(spaceOf(clients.ana)).toMatchObject({
+      access: 'invited',
+      hasPendingRevocation: true,
+      isInvitationUploaded: false,
+    });
+    server.faultOf = () => null;
+    await sync();
+    expect(spaceOf(clients.ana)).toMatchObject({
+      hasPendingRevocation: false,
+      isInvitationUploaded: true,
+    });
+  });
+
   it('un ex cliente no se publica de nuevo, pero se le puede retirar el acceso', async () => {
     const uid = prepare(clients.ana, true);
     await sync();
@@ -291,6 +313,28 @@ describe('estado del servidor', () => {
     restoreBackup();
     expect(await sync()).toBe('synced');
     expect(onServer(uid)).toMatchObject({ revision: 2, snapshot: { routines: [], charges: [] } });
+  });
+
+  it('sin nombre del coach dice qué falta, no frena a los demás y al escribirlo se envía', async () => {
+    invite(clients.ana);
+    await sync();
+    db.prepare("UPDATE platform_settings SET coach_name = ''").run();
+    backUp();
+    unwrap(renameCoachHandler(context, { name: 'Coach Ficticia' }));
+    giveRoutine(context, clients.ana);
+    publish(clients.ana);
+    await sync();
+    const uid = clientUid(db, clients.ana);
+    restoreBackup();
+    invite(clients.beto);
+    server.faultOf = (step) => (step === 'PUT snapshot' ? { status: 500 } : null);
+    expect(await sync()).toBe('rejected');
+    expect(synchronizer.report().message).toContain('Escribí tu nombre');
+    expect(server.workspace.clients.has(clientUid(db, clients.beto))).toBe(true);
+    server.faultOf = () => null;
+    unwrap(renameCoachHandler(context, { name: 'Coach Ficticia' }));
+    expect(await sync()).toBe('synced');
+    expect(onServer(uid)).toMatchObject({ revision: 2, snapshot: { routines: [] } });
   });
 
   it('si el servidor volvió atrás, recibe otra vez la invitación y la publicación', async () => {

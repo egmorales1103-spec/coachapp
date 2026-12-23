@@ -6,7 +6,7 @@ import type { ClientEvent } from '../../src/shared/platform/client-events';
 import { parseVersionedSnapshot, type VersionedSnapshot } from '../../src/shared/platform/snapshot';
 
 export const ENROLLMENT_KEY = 'clave-ficticia-de-inscripcion-1234';
-const PAGE_SIZE = 2;
+const MAX_PAGE_BYTES = 2_000_000;
 
 interface StoredClient {
   published: VersionedSnapshot | null;
@@ -47,6 +47,7 @@ export class FakePlatformServer {
   readonly uploads: { clientId: string; body: string }[] = [];
   faultOf: (step: string) => Fault | null = () => null;
   onStep: (step: string) => void = () => undefined;
+  pageSize = 2;
   #lastSequence = 0;
 
   get workspace(): Workspace {
@@ -109,10 +110,8 @@ export class FakePlatformServer {
       case 'GET events': {
         const after = Number(url.searchParams.get('after'));
         const pending = workspace.events.filter(({ sequence }) => sequence > after);
-        return {
-          status: 200,
-          body: { events: pending.slice(0, PAGE_SIZE), hasMore: pending.length > PAGE_SIZE },
-        };
+        const events = this.#firstPage(pending);
+        return { status: 200, body: { events, hasMore: pending.length > events.length } };
       }
       case 'POST events/ack': {
         const last = workspace.events.at(-1)?.sequence ?? 0;
@@ -155,6 +154,14 @@ export class FakePlatformServer {
       default:
         return failure(404, 'not-found');
     }
+  }
+
+  #firstPage(pending: StoredEvent[]): StoredEvent[] {
+    let bytes = 0;
+    return pending.slice(0, this.pageSize).filter((event, index) => {
+      bytes += Buffer.byteLength(JSON.stringify(event));
+      return index === 0 || bytes <= MAX_PAGE_BYTES;
+    });
   }
 
   #client(workspace: Workspace, clientId: string): StoredClient {

@@ -2,6 +2,7 @@ import type { IncomingMessage, OutgoingHttpHeaders } from 'node:http';
 import type { ClientStore } from './client-store';
 import type { CoachStore } from './coach-store';
 import type { DiskCleaner } from './disk-cleaner';
+import type { OriginPolicy } from './session-cookie';
 
 export type AttemptKind = 'enroll' | 'redeem';
 
@@ -10,7 +11,7 @@ export interface Services {
   client: ClientStore;
   cleaner: DiskCleaner;
   enrollmentKey: string;
-  allowsPlainHttp: boolean;
+  originPolicy: OriginPolicy;
 }
 
 export interface RouteInput {
@@ -23,6 +24,7 @@ export interface RouteInput {
 
 export interface Reply {
   body: unknown;
+  text?: AsyncIterable<string>;
   headers?: OutgoingHttpHeaders;
   settled?: Promise<void>;
 }

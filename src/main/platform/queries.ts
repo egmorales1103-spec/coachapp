@@ -9,7 +9,12 @@ import { fail, ok, type Result } from '../../shared/result';
 import { localToday } from '../clock';
 import { findContactById } from '../contacts/repository';
 import { readToday } from '../handler-input';
-import { type AccessRow, findAccess, findLatestInvitation } from './access-repository';
+import {
+  type AccessRow,
+  findAccess,
+  findLatestInvitation,
+  hasPendingRevocation,
+} from './access-repository';
 import {
   accessDisabled,
   contactNotFound,
@@ -59,12 +64,15 @@ export function readClientSpace(
   return ok({
     contactId,
     access: accessStatusOf(access, invitation !== undefined),
+    hasPendingRevocation: hasPendingRevocation(db, contactId),
     invitationExpiresAt: invitation?.expires_at ?? null,
+    isInvitationUploaded: (invitation?.uploaded_at ?? null) !== null,
     sharesBilling: access?.shares_billing === 1,
     publishedAt: access?.published_at ?? null,
     isUploaded: isUploaded(access),
     hasUnpublishedChanges: hasUnpublishedChanges(context, contact.name, assigned, published),
     asksDeletion: (access?.deletion_requested_at ?? null) !== null,
+    deletionRequestedAt: access?.deletion_requested_at ?? null,
     routines: assigned.filter(({ kind }) => kind === 'routine'),
     diet: assigned.find(({ kind }) => kind === 'diet') ?? null,
     workouts: listWorkouts(db, CLIENT_WORKOUTS_LIMIT, contactId),

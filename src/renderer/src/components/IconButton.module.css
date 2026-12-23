@@ -1,0 +1,39 @@
+.iconButton {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-m);
+  background: none;
+  color: var(--color-texto-2);
+  cursor: pointer;
+}
+
+.iconButton:hover:enabled {
+  background: var(--color-superficie-3);
+  color: var(--color-texto);
+}
+
+.iconButton:disabled {
+  color: var(--color-texto-desactivado);
+  cursor: not-allowed;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinning {
+    animation: none;
+  }
+}

@@ -1,0 +1,56 @@
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--esp-2) var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-2);
+  color: var(--color-texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--color-superficie-3);
+}
+
+.option[aria-busy="true"] {
+  color: var(--color-texto-2);
+  cursor: progress;
+}
+
+.initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-4);
+  font-weight: 600;
+}
+
+.optionName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.optionDetail {
+  display: block;
+  font-size: var(--texto-xs);
+  font-weight: 400;
+  color: var(--color-texto-2);
+}

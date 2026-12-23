@@ -1,8 +1,13 @@
 import type { CoachStatusClient } from '../../shared/platform/api';
-import type { BlockedServerChange, SyncOutcome } from '../../shared/platform/coach-ipc';
+import {
+  type BlockedServerChange,
+  COACH_NAME_MISSING_MESSAGE,
+  type SyncOutcome,
+} from '../../shared/platform/coach-ipc';
 import type { VersionedSnapshot } from '../../shared/platform/snapshot';
 import { logError } from '../error-log/error-log';
 import {
+  countAccessesOnServer,
   countPendingRevocations,
   listPendingInvitations,
   listPendingRevocations,
@@ -40,20 +45,20 @@ const GONE = 410;
 
 const MESSAGES = {
   offline:
-    'No hay conexión con el servidor de clientes. Tus cambios quedaron guardados y se envían solos cuando vuelva.',
+    'No hay conexión con el espacio en línea. Tus cambios quedaron guardados y se envían solos cuando vuelva.',
   rejected:
-    'El servidor de clientes no aceptó una parte de los cambios. Se vuelve a intentar solo; si sigue pasando, avisá al soporte.',
+    'El espacio en línea no aceptó una parte de los cambios. Se vuelve a intentar solo; si sigue pasando, avisá al soporte.',
   serverFailure:
-    'El servidor de clientes tuvo un problema con una parte de los cambios. Quedaron guardados y se vuelve a intentar solo.',
+    'El espacio en línea tuvo un problema con una parte de los cambios. Quedaron guardados y se vuelve a intentar solo.',
+  coachName: COACH_NAME_MISSING_MESSAGE,
   clock:
-    'El servidor no aceptó una invitación por la fecha. Revisá la fecha y la hora de esta computadora.',
+    'No se pudo subir una invitación por la fecha. Revisá la fecha y la hora de esta computadora.',
   enrollment:
-    'El servidor de clientes no reconoce esta computadora. Revisá la clave de inscripción o avisá al soporte.',
+    'El espacio en línea no reconoce esta computadora. Revisá la clave de inscripción o avisá al soporte.',
   enrollmentKeyMissing:
-    'Falta la clave de inscripción para conectar con el servidor de clientes. Avisá al soporte.',
-  serverUrl: 'La dirección del servidor de clientes no es válida. Avisá al soporte.',
-  local:
-    'No se pudieron guardar los datos que envió el servidor. Revisá que haya espacio en el disco.',
+    'Falta la clave de inscripción para conectar con el espacio en línea. Avisá al soporte.',
+  serverUrl: 'La dirección del espacio en línea no es válida. Avisá al soporte.',
+  local: 'No se pudieron guardar los datos que llegaron. Revisá que haya espacio en el disco.',
   revokedElsewhere:
     'Una persona ya no tenía acceso y no se volvió a publicar su información. Invitala de nuevo si querés que entre.',
 } as const;
@@ -63,8 +68,8 @@ export interface SyncReport {
   message: string | null;
 }
 
-const serverChangeMessage = ({ pendingRemovals }: BlockedServerChange): string =>
-  `Cambió la dirección del servidor de clientes y ${pendingRemovals === 1 ? 'falta retirar 1 acceso' : `faltan retirar ${pendingRemovals} accesos`} en el anterior. Volvé a la dirección anterior y sincronizá para retirarlos, o confirmá el cambio si ese servidor ya no existe.`;
+const serverChangeMessage = ({ pendingRemovals, currentAccesses }: BlockedServerChange): string =>
+  `Cambió la conexión con el espacio en línea. En la anterior quedan accesos vigentes: ${currentAccesses}, y retiros sin enviar: ${pendingRemovals}. Volvé a la conexión anterior y sincronizá para retirarlos, o confirmá el cambio si querés seguir con la nueva.`;
 
 export interface SynchronizerOptions {
   context: PlatformContext;
@@ -105,7 +110,10 @@ export function findBlockedServerChange({
   const previousUrl = readSettings(db).server_url;
   if (serverUrl === null || previousUrl === null || previousUrl === serverUrl) return null;
   const pendingRemovals = countPendingRevocations(db);
-  return pendingRemovals === 0 ? null : { previousUrl, pendingRemovals };
+  const currentAccesses = countAccessesOnServer(db);
+  return pendingRemovals + currentAccesses === 0
+    ? null
+    : { previousUrl, pendingRemovals, currentAccesses };
 }
 
 const countChanges = ({ db }: PlatformContext): number =>
@@ -169,13 +177,17 @@ export function createSynchronizer({
     }
   }
 
+  function notifyRejection(message: string): void {
+    if (notice !== MESSAGES.coachName) notice = message;
+    hasRejections = true;
+  }
+
   function noteRejection(problem: string, error: unknown): void {
     const isFailure = error instanceof ServerFailureError;
     if (!isFailure && !(error instanceof ServerRejectionError)) throw error;
     logError('platform:sync', problem, error);
-    if (isFailure) notice = MESSAGES.serverFailure;
-    else notice = error.reason === 'expiry-too-late' ? MESSAGES.clock : MESSAGES.rejected;
-    hasRejections = true;
+    if (isFailure) notifyRejection(MESSAGES.serverFailure);
+    else notifyRejection(error.reason === 'expiry-too-late' ? MESSAGES.clock : MESSAGES.rejected);
   }
 
   async function acknowledge(server: ServerClient, cursor: number): Promise<void> {
@@ -318,8 +330,7 @@ export function createSynchronizer({
     serverClients = status.clients;
     for (const problem of reconcileWithServer(context, status)) {
       logError('platform:sync', problem);
-      notice = MESSAGES.rejected;
-      hasRejections = true;
+      notifyRejection(problem === 'coach-name-empty' ? MESSAGES.coachName : MESSAGES.rejected);
     }
   }
 

@@ -1,0 +1,21 @@
+.week {
+  display: flex;
+  gap: var(--esp-1);
+}
+
+.day {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radio-s);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  color: var(--color-texto-3);
+}
+
+.day[data-used] {
+  background: var(--color-superficie-3);
+  color: var(--color-texto);
+  font-weight: 600;
+}

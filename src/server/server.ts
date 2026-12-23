@@ -5,10 +5,12 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { MAX_REQUEST_BYTES } from '../shared/platform/api';
 import { ApiError } from './api-error';
 import { createClientRoutes } from './client-routes';
-import { createClientStore } from './client-store';
+import { CopyInterruptedError, createClientStore } from './client-store';
 import { createCoachRoutes } from './coach-routes';
 import { createCoachStore } from './coach-store';
 import { isBusyError, openServerDatabase } from './database';
@@ -16,7 +18,7 @@ import { createDiskCleaner } from './disk-cleaner';
 import { addressKey, createRateLimiter, type LimitRule } from './rate-limit';
 import { assertJsonRequest, readJsonBody } from './request-body';
 import { type AttemptKind, PATH_PARAMETER, type Route, type RouteInput } from './route';
-import { isSameOrigin } from './session-cookie';
+import { isSameOrigin, type OriginPolicy } from './session-cookie';
 import { loadStaticFiles } from './static-files';
 
 const HEALTH_PATH = '/salud';
@@ -75,6 +77,7 @@ export interface PlatformServerOptions {
   databasePath: string;
   clientFolder: string;
   enrollmentKey: string;
+  publicOrigin?: string | null;
   allowsPlainHttp?: boolean;
   limits?: Partial<PlatformLimits>;
   logger: ServerLogger;
@@ -95,7 +98,7 @@ interface Match {
 interface Outcome {
   status: number;
   headers: OutgoingHttpHeaders;
-  contents: Buffer | null;
+  contents: Buffer | AsyncIterable<string> | null;
 }
 
 function matchTemplate(template: string, path: string): string | null {
@@ -131,6 +134,34 @@ function jsonOutcome(status: number, body: unknown, headers: OutgoingHttpHeaders
   };
 }
 
+const textOutcome = (
+  contents: AsyncIterable<string>,
+  headers: OutgoingHttpHeaders = {},
+): Outcome => ({
+  status: 200,
+  headers: {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...headers,
+  },
+  contents,
+});
+
+const isInterrupted = (error: unknown): boolean =>
+  error instanceof CopyInterruptedError ||
+  (error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE');
+
+async function sendStream(
+  contents: AsyncIterable<string>,
+  response: ServerResponse,
+): Promise<void> {
+  try {
+    await pipeline(Readable.from(contents), response);
+  } catch (error) {
+    if (!isInterrupted(error)) throw error;
+  }
+}
+
 function assertMethod(request: IncomingMessage, allowed: readonly string[]): void {
   if (allowed.includes(request.method ?? '')) return;
   throw new ApiError(405, 'method-not-allowed', 'Esa operación no existe en esta dirección.', {
@@ -152,6 +183,7 @@ export function createPlatformServer({
   databasePath,
   clientFolder,
   enrollmentKey,
+  publicOrigin = null,
   allowsPlainHttp = false,
   limits,
   logger,
@@ -160,13 +192,18 @@ export function createPlatformServer({
   const files = loadStaticFiles(clientFolder);
   const db = openServerDatabase(databasePath);
   const cleaner = createDiskCleaner(db, (error) => logger.failure('limpieza', error));
+  const originPolicy: OriginPolicy = { publicOrigin, allowsPlainHttp };
   const services = {
     coach: createCoachStore(db),
     client: createClientStore(db),
     cleaner,
     enrollmentKey,
-    allowsPlainHttp,
+    originPolicy,
   };
+  services.coach
+    .purgeRemoved()
+    .then(() => cleaner.clean())
+    .catch((error: unknown) => logger.failure('limpieza', error));
   const routes = [...createCoachRoutes(services), ...createClientRoutes(services)];
   const rules = { ...DEFAULT_LIMITS, ...limits };
   const limiters = {
@@ -194,7 +231,7 @@ export function createPlatformServer({
     pathParameter: string,
     query: URLSearchParams,
   ): Promise<Outcome> => {
-    if (route.isClientWrite && !isSameOrigin(request)) {
+    if (route.isClientWrite && !isSameOrigin(request, originPolicy)) {
       throw new ApiError(403, 'origin-rejected', 'La solicitud viene de otro sitio.');
     }
     if (route.attempts) enforceLimit(request, route.attempts);
@@ -208,11 +245,11 @@ export function createPlatformServer({
     route.authorize?.(input(null));
     const maxBytes = route.maxBodyBytes ?? MAX_REQUEST_BYTES;
     if (route.takesBody) assertJsonRequest(request, maxBytes);
-    const { body, headers, settled } = route.handle(
+    const { body, text, headers, settled } = route.handle(
       input(route.takesBody ? await readJsonBody(request, maxBytes) : null),
     );
     await settled;
-    return jsonOutcome(200, body, headers);
+    return text ? textOutcome(text, headers) : jsonOutcome(200, body, headers);
   };
 
   const serveStatic = async (request: IncomingMessage, path: string): Promise<Outcome> => {
@@ -275,7 +312,10 @@ export function createPlatformServer({
       ...outcome.headers,
       ...(hasUnreadBody ? { Connection: 'close' } : {}),
     });
-    response.end(request.method === 'HEAD' ? undefined : (outcome.contents ?? undefined));
+    const { contents } = outcome;
+    if (request.method === 'HEAD' || contents === null) response.end();
+    else if (Buffer.isBuffer(contents)) response.end(contents);
+    else await sendStream(contents, response);
     logger.request({
       method: request.method ?? '',
       route: label,
