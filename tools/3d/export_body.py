@@ -57,7 +57,8 @@ ORIGIN_MARGIN = {'rhomboids': 0.030, 'trapezius-upper': 0.040, 'trapezius-middle
                  'pectoralis-major': 0.035, 'erector-spinae': 0.09}
 
 
-LONG_SPAN = {'latissimus-dorsi': 45, 'teres-major': 30, 'pectoralis-major': 25}
+LONG_SPAN = {'latissimus-dorsi': 45, 'teres-major': 30, 'pectoralis-major': 25, 'serratus-anterior': 20}
+FOLD = {'latissimus-dorsi', 'teres-major'}
 BLADE_RIDERS = {'latissimus-dorsi', 'teres-major', 'infraspinatus', 'rhomboids', 'passive.muscles', 'passive.fascia'}
 BLADE_REACH = (0.006, 0.026)
 
@@ -95,17 +96,38 @@ def anchor_origin(weights, names, points, node, name):
     return weights
 
 
+LIMB_BOUND = {'triceps-brachii', 'biceps-brachii', 'brachialis', 'arm fascia'}
+LIMB_ROOT = (1.315, 1.240)
+
+
+def tuck_blade_tip(points):
+    low = points[:, 1].min()
+    share = 1 - ops.smoothstep(low, low + 0.040, points[:, 1])
+    return points + share[:, None] * [0.004, 0.010, 0.010]
+
+
+def bind_limb(weights, names, points, part):
+    if LIMB_BOUND.isdisjoint((part['node'], part['name'])):
+        return weights
+    free = [names.index(joint) for joint in descendants('upperarm')]
+    held = np.setdiff1d(np.arange(len(names)), free)
+    released = weights[:, held] * ops.smoothstep(*LIMB_ROOT, points[:, 1])[:, None]
+    weights[:, held] -= released
+    weights[:, names.index('upperarm')] += released.sum(axis=1)
+    return weights
+
+
 TRANSITION = {'hip-mid': (0.10, 0.78), 'knee-mid': (0.12, 0.88), 'shoulder-mid': (0.08, 0.85), 'elbow-mid': (0.12, 0.88)}
 
 
 def with_helpers(weights, names, points, node):
     columns = list(names) + list(rig.HELPERS)
     result = np.concatenate([weights, np.zeros((len(weights), len(rig.HELPERS)))], axis=1)
-    for helper in ('hip-mid', 'knee-mid', 'shoulder-mid', 'elbow-mid'):
+    for helper in ('hip-mid', 'knee-mid', 'axilla' if node in FOLD else 'shoulder-mid', 'elbow-mid'):
         distal = [columns.index(name) for name in descendants(rig.HELPERS[helper])]
         others = [index for index in range(len(columns)) if index not in distal]
         amount = result[:, distal].sum(axis=1)
-        low, high = (0.0, 1.0) if helper == 'shoulder-mid' and node in LONG_SPAN else TRANSITION[helper]
+        low, high = (0.0, 1.0) if helper in ('axilla', 'shoulder-mid') and node in LONG_SPAN else TRANSITION[helper]
         sharp = ops.smoothstep(low, high, amount)
         if helper == 'hip-mid':
             sharp = np.maximum(sharp, ops.smoothstep(0.790, 0.695, points[:, 1]) * (amount > 0.02))
@@ -215,6 +237,7 @@ def write_glb(groups, joints, order, arguments, level):
 def assemble(parts, fields, names, order, blade, ground, detail):
     intersector = scene_caster(parts)
     groups = {}
+    back = cKDTree(np.concatenate([part['points'] for part in parts if part['node'] == 'latissimus-dorsi']))
     for part in parts:
         points, triangles = part['points'], part['triangles']
         open_sky = ops.openness(points, part['normals'], intersector, samples=96, reach=0.09, offset=0.0008)
@@ -226,6 +249,8 @@ def assemble(parts, fields, names, order, blade, ground, detail):
             weights = np.zeros((len(points), len(names) + len(rig.HELPERS)))
             columns = names + list(rig.HELPERS)
             weights[:, columns.index(rig.bone_joint(part['name']))] = 1
+            if part['name'] == 'right scapula':
+                points = tuck_blade_tip(points)
         else:
             weights = field_weights(fields, folded)
             if part['name'] == 'trunk fascia':
@@ -233,10 +258,15 @@ def assemble(parts, fields, names, order, blade, ground, detail):
                 kept = (arm[triangles] < 0.22).all(axis=1)
                 part['uvs'] = part['uvs'].reshape(-1, 3, 2)[kept].reshape(-1, 2)
                 triangles = part['triangles'] = triangles[kept]
+                distance, _ = back.query(folded)
+                points = points - part['normals'] * (0.008 * (1 - ops.smoothstep(0.012, 0.030, distance)))[:, None]
             weights = anchor_origin(weights, names, folded, part['node'], part['name'])
-            if part['node'] in BLADE_RIDERS:
+            if part['node'] in BLADE_RIDERS and part['node'] != 'latissimus-dorsi':
                 weights = ride_blade(weights, names, folded, blade)
             weights = ops.smooth_values(weights, triangles, max(1, round(LONG_SPAN.get(part['node'], 4) * detail)))
+            weights = bind_limb(weights, names, folded, part)
+            if part['node'] == 'latissimus-dorsi':
+                weights = ops.smooth_values(ride_blade(weights, names, folded, blade), triangles, max(2, round(10 * detail)))
             weights /= weights.sum(axis=1, keepdims=True)
             weights, columns = with_helpers(weights, names, folded, part['node'])
         picked, amounts = strongest(weights)
