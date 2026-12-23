@@ -272,3 +272,13 @@ export class OrbitRig {
     return !isSettled;
   }
 }
+
+const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
+
+export const spreadDirections = (count: number): Vector[] =>
+  Array.from({ length: count }, (_, index) => {
+    const height = 1 - (2 * index + 1) / count;
+    const radius = Math.sqrt(1 - height * height);
+    const turn = GOLDEN_TURN * index;
+    return [Math.cos(turn) * radius, height, Math.sin(turn) * radius];
+  });

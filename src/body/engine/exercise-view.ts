@@ -2,16 +2,12 @@ import {
   type AnimationAction,
   type AnimationClip,
   AnimationMixer,
-  type Bone,
   Box3,
   Group,
-  Mesh,
-  MeshStandardMaterial,
   type Object3D,
-  PropertyBinding,
-  Vector3,
 } from 'three';
 import type { Exercise } from '../../shared/platform/exercises';
+import { type Angle, anglesFor, type CameraSide } from '../logic/exercise-angles';
 import {
   type Box,
   boxAround,
@@ -19,41 +15,25 @@ import {
   boxCorners,
   frameBox,
   framePoints,
+  isCornerFree,
+  projectPoint,
   trimBox,
 } from '../logic/framing';
 import { type ExerciseRole, exerciseRole, ROLE_HIGHLIGHTS } from '../logic/highlight';
-import type {
-  EquipmentPlacement,
-  ExerciseAsset,
-  ExerciseCamera,
-  ExerciseView as Side,
-} from '../logic/manifest';
-import { clamp, type OrbitLimits, type OrbitPose, type Vector, wrapAngle } from '../logic/orbit';
+import type { ExerciseAsset, ExerciseView as Side } from '../logic/manifest';
+import { clamp, type OrbitLimits, type OrbitPose, type Vector } from '../logic/orbit';
 import { advance, type Speed } from '../logic/playback';
-import { BodyModel, bonePoints, toBox } from './body-model';
+import { BodyModel, toBox } from './body-model';
+import { placeEquipment } from './equipment';
 import { OrbitView } from './orbit-view';
 import type { StageSlot } from './render-stage';
 
-export type CameraSide = Side | 'free';
+export type { CameraSide } from '../logic/exercise-angles';
 
-const DEGREE = Math.PI / 180;
-type Angle = ExerciseCamera;
-const DEFAULT_ANGLES: Readonly<Record<CameraSide, Angle>> = {
-  front: { azimuth: 0, elevation: 5 * DEGREE },
-  side: { azimuth: -90 * DEGREE, elevation: 4 * DEGREE },
-  back: { azimuth: 180 * DEGREE, elevation: 5 * DEGREE },
-  free: { azimuth: -40 * DEGREE, elevation: 7 * DEGREE },
-};
-const SIDE_CLOSENESS = 30 * DEGREE;
-const SIDES_HEIGHT = 74;
-const MARGINS = { right: 0.03, bottom: 0.05, left: 0.03 };
-const FLESH = 0.095;
-const CROWN_HEIGHT = 0.13;
-const CLEAR_SIDES: Readonly<Record<string, Angle>> = {
-  barbell: { azimuth: -76 * DEGREE, elevation: 20 * DEGREE },
-  'pullup-bar': { azimuth: -118 * DEGREE, elevation: 8 * DEGREE },
-};
-const MAT_COLOR = 0.018;
+const COMPACT_WIDTH = 520;
+const SIDES_CORNER = { x: 216, y: 74 };
+const MARGINS = { top: 0.035, right: 0.03, bottom: 0.045, left: 0.03 };
+const SKIN = 0.02;
 const EQUIPMENT_REACH = 0.12;
 const POSE_SAMPLES = 12;
 const MIN_ELEVATION = -0.05;
@@ -80,36 +60,6 @@ interface Options {
   events: ExerciseViewEvents;
 }
 
-function placeEquipment(source: Object3D, placements: readonly EquipmentPlacement[]): Object3D[] {
-  return placements.map(({ node, as, position, quaternion }) => {
-    const original = source.children.find(
-      ({ name, userData }) => userData.name === node || name === node,
-    );
-    if (!original) throw new Error(`Falta el equipo ${node}`);
-    const copy = original.clone();
-    copy.name = PropertyBinding.sanitizeNodeName(as);
-    if (position) copy.position.set(...position);
-    if (quaternion) copy.quaternion.set(...quaternion);
-    copy.traverse((item) => {
-      if (!(item instanceof Mesh)) return;
-      item.castShadow = true;
-      item.receiveShadow = true;
-      if (item.material instanceof MeshStandardMaterial && item.material.name === 'mat') {
-        item.material.color.setScalar(MAT_COLOR);
-        item.material.envMapIntensity = 0.4;
-      }
-    });
-    return copy;
-  });
-}
-
-function crownOf(bones: readonly Bone[]): Vector {
-  const head = bones.find(({ name }) => name === 'head');
-  if (!head) throw new Error('El esqueleto no trae la cabeza');
-  const { x, y, z } = head.localToWorld(new Vector3(0, CROWN_HEIGHT, 0));
-  return [x, y, z];
-}
-
 const limitsFor = (box: Box, farthest: number): OrbitLimits => ({
   minElevation: MIN_ELEVATION,
   maxElevation: MAX_ELEVATION,
@@ -119,23 +69,6 @@ const limitsFor = (box: Box, farthest: number): OrbitLimits => ({
   targetBottom: box.min[1],
   targetTop: box.max[1],
 });
-
-function anglesFrom(
-  cameras: readonly ExerciseCamera[],
-  clearSide: Angle | undefined,
-): Readonly<Record<CameraSide, Angle>> {
-  const [opening, ...rest] = cameras;
-  const near = (side: Side): Angle =>
-    rest.find(
-      ({ azimuth }) => Math.abs(wrapAngle(azimuth - DEFAULT_ANGLES[side].azimuth)) < SIDE_CLOSENESS,
-    ) ?? DEFAULT_ANGLES[side];
-  return {
-    free: opening ?? DEFAULT_ANGLES.free,
-    front: near('front'),
-    side: clearSide ?? near('side'),
-    back: near('back'),
-  };
-}
 
 export class ExerciseView extends OrbitView {
   readonly #model: BodyModel;
@@ -171,14 +104,14 @@ export class ExerciseView extends OrbitView {
     };
     const points = Array.from({ length: POSE_SAMPLES }, (_, index) => {
       showAt((clip.duration * index) / POSE_SAMPLES);
-      const joints = [...bonePoints(model.bones), crownOf(model.bones)];
-      const body = boxAround(joints);
+      const outline = model.outline();
+      const body = boxAround(outline);
       const reachable = equipment.flatMap((item, index) => {
-        const box = toBox(new Box3().setFromObject(item));
+        const box = toBox(new Box3().setFromObject(item, true));
         const isFixed = asset.equipment[index]?.position !== undefined;
         return boxCorners(isFixed ? box : trimBox(box, body, EQUIPMENT_REACH));
       });
-      return [...joints, ...reachable];
+      return [...outline, ...reachable];
     }).flat();
     const bounds = boxAround(points);
     const pose = frameBox(bounds, 0, 0, { fieldOfView: 0.42, aspect: 1 });
@@ -191,10 +124,7 @@ export class ExerciseView extends OrbitView {
     this.#bounds = bounds;
     this.#duration = clip.duration;
     this.#events = options.events;
-    this.#angles = anglesFrom(
-      asset.cameras,
-      asset.equipment.map(({ node }) => CLEAR_SIDES[node]).find(Boolean),
-    );
+    this.#angles = anglesFor(exercise.id, asset);
     this.#points = points;
     this.#side = 'free';
     this.#isPlaying = !options.isCalm;
@@ -274,8 +204,18 @@ export class ExerciseView extends OrbitView {
 
   #poseFor(side: CameraSide): OrbitPose {
     const { azimuth, elevation } = this.#angles[side];
-    const top = Math.min(SIDES_HEIGHT / this.height, 0.3);
-    return framePoints(this.#points, azimuth, elevation, this.lens, { ...MARGINS, top }, FLESH);
+    const { width, height, lens } = this;
+    const frame = (top: number) =>
+      framePoints(this.#points, azimuth, elevation, lens, { ...MARGINS, top }, SKIN);
+    const largest = frame(MARGINS.top);
+    const corner = { x: SIDES_CORNER.x / width, y: SIDES_CORNER.y / height };
+    const isClear =
+      width > COMPACT_WIDTH &&
+      isCornerFree(
+        corner,
+        this.#points.map((point) => projectPoint(point, largest, lens)),
+      );
+    return isClear ? largest : frame(Math.min(corner.y, 0.3));
   }
 
   #setSide(side: CameraSide): void {

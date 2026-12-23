@@ -19,7 +19,7 @@ import { type Box, joinBoxes } from '../logic/framing';
 import { easeHighlight, type Highlight, RESTING } from '../logic/highlight';
 import type { RestPose } from '../logic/manifest';
 import type { BodyHalf } from '../logic/muscle-views';
-import type { Vector } from '../logic/orbit';
+import { spreadDirections, type Vector } from '../logic/orbit';
 import {
   ClearingUniforms,
   createDepthMaterial,
@@ -31,6 +31,10 @@ import { standingGeometries } from './rest-body';
 
 const DEPTH_PASS_ORDER = 1;
 const GHOST_ORDER = 2;
+
+const OUTLINE_SAMPLES = 700;
+const OUTLINE_DIRECTIONS = spreadDirections(48);
+const NOWHERE: Vector = [0, 0, 0];
 
 interface Part {
   id: string;
@@ -121,6 +125,28 @@ export class BodyModel {
 
   get bounds(): Box {
     return toBox(new Box3().setFromObject(this.root));
+  }
+
+  outline(): Vector[] {
+    const point = new Vector3();
+    const outermost = OUTLINE_DIRECTIONS.map(() => ({
+      reach: Number.NEGATIVE_INFINITY,
+      at: NOWHERE,
+    }));
+    for (const mesh of this.meshes) {
+      const { count } = mesh.geometry.getAttribute('position');
+      const stride = Math.max(1, Math.floor(count / OUTLINE_SAMPLES));
+      for (let index = 0; index < count; index += stride) {
+        mesh.getVertexPosition(index, point).applyMatrix4(mesh.matrixWorld);
+        const { x, y, z } = point;
+        for (const [turn, [toX, toY, toZ]] of OUTLINE_DIRECTIONS.entries()) {
+          const farthest = outermost[turn];
+          const reach = x * toX + y * toY + z * toZ;
+          if (farthest && reach > farthest.reach) outermost[turn] = { reach, at: [x, y, z] };
+        }
+      }
+    }
+    return outermost.map(({ at }) => at);
   }
 
   muscleBox(muscle: MuscleId, halves: readonly BodyHalf[]): Box | null {
@@ -268,14 +294,6 @@ export class BodyModel {
       mesh.castShadow = !isGhost;
     }
   }
-}
-
-export function bonePoints(bones: readonly Bone[]): Vector[] {
-  const position = new Vector3();
-  return bones.map((bone) => {
-    const { x, y, z } = bone.getWorldPosition(position);
-    return [x, y, z];
-  });
 }
 
 export { toBox };

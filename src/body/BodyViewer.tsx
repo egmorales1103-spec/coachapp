@@ -137,12 +137,14 @@ function BodyStage3D({
         <div className={styles.controls}>
           <Credits />
           <div className={styles.sides}>
-            <Segmented
-              label="Capa de músculos"
-              options={LAYERS}
-              value={layer}
-              onChange={(next) => viewRef.current?.peel(next)}
-            />
+            <div className={styles.layers}>
+              <Segmented
+                label="Capa de músculos"
+                options={LAYERS}
+                value={layer}
+                onChange={(next) => viewRef.current?.peel(next)}
+              />
+            </div>
             <Segmented label="Lado del cuerpo" options={SIDES} value={side} onChange={face} />
           </div>
           <div className={styles.zoom}>

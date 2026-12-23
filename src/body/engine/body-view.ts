@@ -31,7 +31,8 @@ import type { StageSlot } from './render-stage';
 const OVERVIEW_ELEVATION = 0.035;
 const OVERVIEW_MARGINS = { top: 0.05, right: 0.04, left: 0.04 };
 const COMPACT_WIDTH = 520;
-const CONTROLS_HEIGHT = { wide: 68, compact: 122 };
+const CONTROLS_HEIGHT = 68;
+const COMPACT_BOTTOM = 0.03;
 const FOCUS_MARGINS = { top: 0.16, right: 0.13, bottom: 0.2, left: 0.13 };
 const MIN_FOCUS_DISTANCE = 1.05;
 const MIN_ELEVATION = -0.2;
@@ -246,11 +247,14 @@ export class BodyView extends OrbitView {
   }
 
   #overview(azimuth: number): OrbitPose {
-    const controls = this.width <= COMPACT_WIDTH ? CONTROLS_HEIGHT.compact : CONTROLS_HEIGHT.wide;
-    const bottom = Math.min(controls / this.height, 0.3);
+    const controls = Math.min(CONTROLS_HEIGHT / this.height, 0.3);
+    const margins =
+      this.width <= COMPACT_WIDTH
+        ? { top: controls, bottom: COMPACT_BOTTOM }
+        : { bottom: controls };
     return frameBox(this.#bounds, azimuth, OVERVIEW_ELEVATION, this.lens, {
       ...OVERVIEW_MARGINS,
-      bottom,
+      ...margins,
     });
   }
 
