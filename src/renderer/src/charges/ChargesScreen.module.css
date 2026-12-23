@@ -87,8 +87,7 @@
 
 .reminder {
   display: flex;
-  width: 0;
-  min-width: 100%;
+  flex-basis: 100%;
 }
 
 .reminder button {

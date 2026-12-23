@@ -4,7 +4,9 @@ import {
   dueDateOf,
   generateCharges,
   type IsoDate,
+  MAX_YEAR,
   type Membership,
+  MIN_YEAR,
   type Period,
   parseIsoDate,
   parseMoney,
@@ -181,6 +183,32 @@ describe('datos inválidos o faltantes', () => {
       expect(parseIsoDate(bad).ok).toBe(false);
     }
     expect(parseIsoDate('2028-02-29').ok).toBe(true);
+  });
+
+  it.each<[string, string, boolean, string | null]>([
+    ['un año antes del mínimo', '1999-12-31', false, 'date-out-of-range'],
+    ['el primer día del mínimo', '2000-01-01', true, null],
+    ['el último día del máximo', `${MAX_YEAR}-12-31`, true, null],
+    ['un año después del máximo', '2101-01-01', false, 'date-out-of-range'],
+  ])('borde %s (%s)', (_label, value, accepted, code) => {
+    const result = parseIsoDate(value);
+    expect(result.ok).toBe(accepted);
+    if (!result.ok) expect(result.errors[0]?.code).toBe(code);
+  });
+
+  it('un año fuera de rango da date-out-of-range con el mensaje del rango; una fecha imposible sigue dando date-invalid', () => {
+    const outOfRange = parseIsoDate('0001-01-01');
+    expect(!outOfRange.ok && outOfRange.errors[0]).toEqual({
+      code: 'date-out-of-range',
+      message: `La fecha está fuera del rango que acepta la app: el año tiene que estar entre ${MIN_YEAR} y ${MAX_YEAR}.`,
+    });
+    const impossible = parseIsoDate('2026-02-30');
+    expect(!impossible.ok && impossible.errors[0]).toEqual({
+      code: 'date-invalid',
+      message: 'La fecha no existe en el calendario.',
+    });
+    const badFormat = parseIsoDate('22/12/2026');
+    expect(!badFormat.ok && badFormat.errors[0]?.code).toBe('date-format');
   });
   it('membresía incompleta devuelve todos los problemas juntos (D26)', () => {
     const r = validateMembership({ startDate: '2027-02-30', amountCents: 0, currency: undefined });

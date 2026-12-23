@@ -46,7 +46,7 @@ describe('validatePaidOn', () => {
     ['con espacio atrás', '2026-12-08 ', 'date-format'],
     ['con invisible adelante', '​2026-12-08', 'date-format'],
     ['inexistente', '2026-02-30', 'date-invalid'],
-    ['anterior a 2000', '1999-12-31', 'date-invalid'],
+    ['anterior a 2000', '1999-12-31', 'date-out-of-range'],
   ])('rechaza la fecha %s', (_label, raw, code) => {
     expect(codesOf(validatePaidOn(raw, TODAY))).toEqual([code]);
   });

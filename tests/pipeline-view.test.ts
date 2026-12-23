@@ -2,12 +2,20 @@ import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import {
   buildPipeline,
+  dropOutcome,
+  dropTargetDescription,
+  dropTargetKindFor,
   isCollapsedByDefault,
   toggleStageLabel,
 } from '../src/renderer/src/pipeline/pipeline-view';
 import type { Contact } from '../src/shared/contact';
 import type { PendingFollowUp } from '../src/shared/follow-up';
-import { CONTACT_STAGES, type ContactStage, type IsoDate } from '../src/shared/rules';
+import {
+  allowedNextStages,
+  CONTACT_STAGES,
+  type ContactStage,
+  type IsoDate,
+} from '../src/shared/rules';
 
 const TODAY = '2026-12-05';
 
@@ -123,5 +131,68 @@ describe('columnas plegadas', () => {
   it('el botón nombra la etapa: Mostrar si está plegada y Ocultar si está desplegada', () => {
     expect(toggleStageLabel('perdido', false)).toBe('Mostrar Perdido');
     expect(toggleStageLabel('ex_cliente', true)).toBe('Ocultar Ex cliente');
+  });
+});
+
+describe('dropTargetKindFor', () => {
+  it.each(CONTACT_STAGES)(
+    'desde %s marca como destino solo lo que permite la regla manual',
+    (from) => {
+      const targets = CONTACT_STAGES.filter((to) => dropTargetKindFor(from, to) === 'target');
+      expect(targets).toEqual(allowedNextStages(from, 'manual'));
+    },
+  );
+
+  it('la columna de origen nunca es destino ni inválida', () => {
+    for (const stage of CONTACT_STAGES) {
+      expect(dropTargetKindFor(stage, stage)).toBe('origin');
+    }
+  });
+
+  it('cliente y ex cliente son siempre destino no válido', () => {
+    for (const from of CONTACT_STAGES) {
+      if (from !== 'cliente') expect(dropTargetKindFor(from, 'cliente')).toBe('invalid');
+      if (from !== 'ex_cliente') expect(dropTargetKindFor(from, 'ex_cliente')).toBe('invalid');
+    }
+  });
+});
+
+describe('dropTargetDescription', () => {
+  it('describe el destino válido invitando a soltar', () => {
+    expect(dropTargetDescription('lead', 'contactado')).toBe('Soltar para mover a Contactado');
+  });
+
+  it('describe la columna de origen como la etapa actual', () => {
+    expect(dropTargetDescription('lead', 'lead')).toBe('Lead: etapa actual');
+  });
+
+  it('describe un destino no válido', () => {
+    expect(dropTargetDescription('lead', 'cliente')).toBe('Cliente: destino no válido');
+  });
+});
+
+describe('dropOutcome', () => {
+  it('soltar en la propia columna no hace nada', () => {
+    for (const stage of CONTACT_STAGES) {
+      expect(dropOutcome(stage, stage)).toEqual({ kind: 'noop' });
+    }
+  });
+
+  it('soltar en perdido pide confirmación, nunca mueve directo', () => {
+    for (const from of ['lead', 'contactado', 'negociando'] as const) {
+      expect(dropOutcome(from, 'perdido')).toEqual({ kind: 'confirm-lose' });
+    }
+  });
+
+  it('soltar en un destino manual válido llama al canal', () => {
+    expect(dropOutcome('lead', 'contactado')).toEqual({ kind: 'call' });
+    expect(dropOutcome('negociando', 'lead')).toEqual({ kind: 'call' });
+    expect(dropOutcome('perdido', 'contactado')).toEqual({ kind: 'call' });
+  });
+
+  it('soltar en cliente o ex cliente llama al canal para que explique por qué no se puede', () => {
+    expect(dropOutcome('lead', 'cliente')).toEqual({ kind: 'call' });
+    expect(dropOutcome('lead', 'ex_cliente')).toEqual({ kind: 'call' });
+    expect(dropOutcome('cliente', 'ex_cliente')).toEqual({ kind: 'call' });
   });
 });

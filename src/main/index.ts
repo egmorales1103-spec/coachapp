@@ -117,6 +117,8 @@ function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
+    minWidth: 1000,
+    minHeight: 640,
     title: windowTitle,
     autoHideMenuBar: true,
     webPreferences: {

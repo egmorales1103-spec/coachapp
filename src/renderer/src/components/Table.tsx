@@ -9,7 +9,7 @@ type TableProps = {
 
 export function Table({ label, headers, children }: TableProps) {
   return (
-    <div className={styles.card}>
+    <div className={styles.card} role="region" aria-label={label} tabIndex={0}>
       <table className={styles.table} aria-label={label}>
         <thead>
           <tr>

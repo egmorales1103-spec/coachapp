@@ -1,6 +1,6 @@
 import { readOwnField } from '../own-field';
 import { fail, ok, type Result } from '../result';
-import { CONTACT_STAGES, type ContactStage, trimBorderBlanks } from './contact';
+import { CONTACT_STAGES, type ContactStage, hasVisibleContent, trimBorderBlanks } from './contact';
 import { type IsoDate, isBefore, parseIsoDate } from './date';
 
 export const FOLLOW_UP_NOTE_MAX_LENGTH = 200;
@@ -30,7 +30,7 @@ export function validateFollowUpNote(input: unknown): Result<string> {
     return noteTooLong();
   }
   const trimmed = trimBorderBlanks(input);
-  if (trimmed.length === 0) {
+  if (!hasVisibleContent(trimmed)) {
     return fail('follow-up-note-empty', 'Escribí una nota corta para el seguimiento.');
   }
   if ([...trimmed].length > FOLLOW_UP_NOTE_MAX_LENGTH) {
@@ -51,6 +51,10 @@ export function validateFollowUpDueDate(input: unknown): Result<IsoDate | null> 
   }
   const date = parseIsoDate(input);
   if (!date.ok) {
+    const [firstError] = date.errors;
+    if (firstError?.code === 'date-out-of-range') {
+      return fail('follow-up-date-out-of-range', firstError.message);
+    }
     return fail(
       'follow-up-date-invalid',
       'La fecha del seguimiento no es válida. Usá el formato AAAA-MM-DD con un día que exista.',
