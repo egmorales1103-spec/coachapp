@@ -15,6 +15,7 @@
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "test": "vitest run",
+    "humo": "npm run build && node e2e/humo.mjs",
     "build": "electron-vite build",
     "verificar": "npm run typecheck && npm run lint && npm test && npm run build",
     "instalador": "npm run build && electron-builder --config electron-builder.config.ts --win --publish never"
