@@ -7,6 +7,7 @@ const exercise = (overrides: object = {}) => ({
   duration: 4,
   ready: true,
   equipment: [{ node: 'barbell' }],
+  cameras: [{ azimuth: -90, elevation: 0 }],
   ...overrides,
 });
 const manifest = (exercises: object = {}) => ({
@@ -26,6 +27,7 @@ describe('manifiesto de recursos 3D', () => {
       keyPoses: [0, 2],
       view: 'front',
       equipment: [{ node: 'barbell', as: 'barbell', position: null, quaternion: null }],
+      cameras: [{ azimuth: -Math.PI / 2, elevation: 0 }],
     });
   });
 

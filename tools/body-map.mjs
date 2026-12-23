@@ -1,10 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { findMuscle } from '../src/shared/platform/muscles.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const SOURCE = join(ROOT, 'src', 'body-assets', 'body-high.glb');
+const MANIFEST = join(ROOT, 'src', 'body-assets', 'manifest.json');
 const TARGET = join(ROOT, 'src', 'body', 'body-map-data.ts');
 const RASTER_HEIGHT = 1100;
 const MAP_HEIGHT = 440;
@@ -66,40 +68,59 @@ function openModel(path) {
   return { document, read };
 }
 
-function restTransform({ document, read }) {
+const cleanName = (name) => name.replaceAll('.', '');
+
+function standingJoints({ document, read }, restPose) {
   const [skin] = document.skins;
   const parents = new Map();
   document.nodes.forEach((node, index) => {
     for (const child of node.children ?? []) parents.set(child, index);
   });
-  const origin = [0, 0, 0];
-  for (let index = skin.joints[0]; index !== undefined; index = parents.get(index)) {
-    (document.nodes[index].translation ?? [0, 0, 0]).forEach((value, axis) => {
-      origin[axis] += value;
-    });
-  }
-  const inverse = read(skin.inverseBindMatrices).subarray(0, 16);
-  return (x, y, z) =>
-    [0, 1, 2].map(
-      (axis) =>
-        inverse[axis] * x +
-        inverse[4 + axis] * y +
-        inverse[8 + axis] * z +
-        inverse[12 + axis] +
-        origin[axis],
+  const rotations = new Map(
+    Object.entries(restPose).map(([joint, rotation]) => [cleanName(joint), rotation]),
+  );
+  const worldOf = (index) => {
+    const {
+      name = '',
+      translation = [0, 0, 0],
+      rotation,
+      scale = [1, 1, 1],
+    } = document.nodes[index];
+    const turn = rotations.get(cleanName(name)) ?? rotation ?? [0, 0, 0, 1];
+    const local = new Matrix4().compose(
+      new Vector3(...translation),
+      new Quaternion(...turn),
+      new Vector3(...scale),
     );
+    const parent = parents.get(index);
+    return parent === undefined ? local : worldOf(parent).multiply(local);
+  };
+  const inverses = read(skin.inverseBindMatrices);
+  return skin.joints.map((joint, index) =>
+    worldOf(joint).multiply(new Matrix4().fromArray(inverses, index * 16)),
+  );
 }
 
-function readTriangles(model) {
-  const place = restTransform(model);
+function readTriangles(model, restPose) {
+  const joints = standingJoints(model, restPose);
   return model.document.nodes
     .filter(({ mesh }) => mesh !== undefined)
     .map((node) => {
       const [primitive] = model.document.meshes[node.mesh].primitives;
       const points = model.read(primitive.attributes.POSITION);
+      const slots = model.read(primitive.attributes.JOINTS_0);
+      const weights = model.read(primitive.attributes.WEIGHTS_0);
       const placed = [];
-      for (let index = 0; index < points.length; index += 3) {
-        placed.push(place(points[index], points[index + 1], points[index + 2]));
+      for (let vertex = 0; vertex < points.length / 3; vertex += 1) {
+        const place = new Vector3();
+        for (let slot = vertex * 4; slot < vertex * 4 + 4; slot += 1) {
+          if (weights[slot] === 0) continue;
+          const moved = new Vector3()
+            .fromArray(points, vertex * 3)
+            .applyMatrix4(joints[slots[slot]]);
+          place.addScaledVector(moved, weights[slot]);
+        }
+        placed.push(place.toArray());
       }
       return {
         id: node.extras?.muscle ?? node.name,
@@ -289,7 +310,8 @@ function describeSide(parts, facing) {
   return { width: Math.round(raster.width * scale), height: MAP_HEIGHT, shapes: visible, deep };
 }
 
-const parts = readTriangles(openModel(SOURCE));
+const { restPose } = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+const parts = readTriangles(openModel(SOURCE), restPose);
 const map = { front: describeSide(parts, 1), back: describeSide(parts, -1) };
 const printShapes = (shapes) =>
   shapes

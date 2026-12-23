@@ -52,6 +52,7 @@ export async function mountBody(
       shadowSize: stage.quality.shadowSize,
       isPhysical: stage.quality.hasPhysicalSkin,
       source,
+      restPose: bodyManifest?.restPose ?? new Map(),
       events,
     });
     await slot.setView(view);

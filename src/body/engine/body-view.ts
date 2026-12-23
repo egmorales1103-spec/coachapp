@@ -2,6 +2,7 @@ import { type Intersection, type Mesh, type Object3D, Vector3 } from 'three';
 import type { MuscleId } from '../../shared/platform/muscles';
 import { type Box, boxCenter, frameBox, projectPoint } from '../logic/framing';
 import { bodyHighlight } from '../logic/highlight';
+import type { RestPose } from '../logic/manifest';
 import {
   type BodyHalf,
   FACING_AZIMUTH,
@@ -51,6 +52,7 @@ interface Options {
   shadowSize: number;
   isPhysical: boolean;
   source: Object3D;
+  restPose: RestPose;
   events: BodyViewEvents;
 }
 
@@ -80,6 +82,7 @@ export class BodyView extends OrbitView {
   constructor(options: Options) {
     const model = new BodyModel(options.source, {
       isPhysical: options.isPhysical,
+      restPose: options.restPose,
     });
     const { bounds } = model;
     const pose = frameBox(bounds, 0, OVERVIEW_ELEVATION, { fieldOfView: 0.42, aspect: 1 });

@@ -4,7 +4,6 @@ import {
   type BufferGeometry,
   Group,
   type Material,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
@@ -17,9 +16,12 @@ import type { MuscleId } from '../../shared/platform/muscles';
 import { findMuscle } from '../../shared/platform/muscles';
 import { type Box, joinBoxes } from '../logic/framing';
 import { easeHighlight, type Highlight, RESTING } from '../logic/highlight';
+import type { RestPose } from '../logic/manifest';
 import type { BodyHalf } from '../logic/muscle-views';
+import type { Vector } from '../logic/orbit';
 import { createDepthMaterial, createPartMaterial, type PartMaterial } from './materials';
 import { mergeSkinned } from './merge-skinned';
+import { standingGeometries } from './rest-body';
 
 const DEPTH_PASS_ORDER = 1;
 const GHOST_ORDER = 2;
@@ -61,6 +63,7 @@ const toBox = ({ min, max }: Box3): Box => ({
 export interface BodyModelOptions {
   isPhysical: boolean;
   groupOf?: (part: string) => string;
+  restPose?: RestPose;
 }
 
 export class BodyModel {
@@ -91,10 +94,10 @@ export class BodyModel {
       this.#addPosable(skinned, this.#skeleton, options.groupOf, options.isPhysical);
     } else {
       this.#skeleton = null;
-      const rest = this.#restMatrix(first);
+      const geometries = standingGeometries(source, options.restPose ?? new Map());
       for (const mesh of skinned) {
         this.#addToPart(
-          this.#freeze(mesh, rest),
+          this.#freeze(mesh, geometries.get(mesh.name)),
           identify(mesh),
           mesh.material,
           options.isPhysical,
@@ -158,13 +161,6 @@ export class BodyModel {
     this.root.clear();
   }
 
-  #restMatrix({ skeleton }: SkinnedMesh): Matrix4 {
-    const [bone] = skeleton.bones;
-    const [inverse] = skeleton.boneInverses;
-    if (!bone || !inverse) throw new Error('El cuerpo 3D no trae esqueleto');
-    return new Matrix4().multiplyMatrices(bone.matrixWorld, inverse);
-  }
-
   #addPosable(
     pieces: readonly SkinnedMesh[],
     skeleton: Skeleton,
@@ -198,11 +194,10 @@ export class BodyModel {
     }
   }
 
-  #freeze(mesh: SkinnedMesh, rest: Matrix4): Mesh {
-    const still = new Mesh(mesh.geometry, mesh.material);
+  #freeze(mesh: SkinnedMesh, geometry: BufferGeometry | undefined): Mesh {
+    if (!geometry) throw new Error(`Falta la pieza ${mesh.name} en la pose de pie`);
+    const still = new Mesh(geometry, mesh.material);
     still.name = mesh.name;
-    still.matrixAutoUpdate = false;
-    still.matrix.copy(rest);
     this.root.add(still);
     return still;
   }
@@ -261,11 +256,12 @@ export class BodyModel {
   }
 }
 
-export function boneBox(bones: readonly Bone[], padding: number): Box {
-  const box = new Box3();
+export function bonePoints(bones: readonly Bone[]): Vector[] {
   const position = new Vector3();
-  for (const bone of bones) box.expandByPoint(bone.getWorldPosition(position));
-  return toBox(box.expandByScalar(padding));
+  return bones.map((bone) => {
+    const { x, y, z } = bone.getWorldPosition(position);
+    return [x, y, z];
+  });
 }
 
 export { toBox };

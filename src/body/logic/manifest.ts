@@ -19,6 +19,13 @@ export interface EquipmentPlacement {
   quaternion: readonly [number, number, number, number] | null;
 }
 
+export interface ExerciseCamera {
+  azimuth: number;
+  elevation: number;
+}
+
+export type RestPose = ReadonlyMap<string, readonly [number, number, number, number]>;
+
 export interface ExerciseAsset {
   file: string;
   duration: number;
@@ -26,10 +33,12 @@ export interface ExerciseAsset {
   keyPoses: readonly number[];
   view: ExerciseView;
   equipment: readonly EquipmentPlacement[];
+  cameras: readonly ExerciseCamera[];
 }
 
 export interface BodyManifest {
   body: Readonly<Record<DetailLevel, BodyFile>>;
+  restPose: RestPose;
   exercises: ReadonlyMap<string, ExerciseAsset>;
 }
 
@@ -93,6 +102,30 @@ function readPlacement(value: unknown, name: string): EquipmentPlacement {
   };
 }
 
+const readAngle = (value: unknown, name: string): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`El manifiesto 3D tiene un ángulo inválido en «${name}»`);
+  }
+  return (value * Math.PI) / 180;
+};
+
+function readCamera(value: unknown, name: string): ExerciseCamera {
+  const fields = readFields(value, name);
+  return {
+    azimuth: readAngle(fields.azimuth, `${name}.azimuth`),
+    elevation: readAngle(fields.elevation, `${name}.elevation`),
+  };
+}
+
+function readRestPose(value: unknown): RestPose {
+  return new Map(
+    Object.entries(readFields(value ?? {}, 'restPose')).map(([joint, rotation]) => [
+      joint,
+      readVector(rotation, 4, `restPose.${joint}`) as [number, number, number, number],
+    ]),
+  );
+}
+
 const isView = (value: unknown): value is ExerciseView =>
   EXERCISE_VIEWS.some((view) => view === value);
 
@@ -101,6 +134,7 @@ function readExercise(value: unknown, name: string): ExerciseAsset {
   const duration = readPositive(fields.duration, `${name}.duration`);
   const keyPoses = isNumberList(fields.keyPoses) ? fields.keyPoses : [0, duration / 2];
   const equipment = Array.isArray(fields.equipment) ? fields.equipment : [];
+  const cameras = Array.isArray(fields.cameras) ? fields.cameras : [];
   return {
     file: readText(fields.file, `${name}.file`),
     duration,
@@ -108,6 +142,7 @@ function readExercise(value: unknown, name: string): ExerciseAsset {
     keyPoses: keyPoses.filter((time) => time >= 0 && time <= duration),
     view: isView(fields.view) ? fields.view : 'front',
     equipment: equipment.map((item, index) => readPlacement(item, `${name}.equipment.${index}`)),
+    cameras: cameras.map((item, index) => readCamera(item, `${name}.cameras.${index}`)),
   };
 }
 
@@ -124,6 +159,7 @@ export function parseManifest(value: unknown): BodyManifest {
       medium: readBodyFile(body.medium, 'body.medium'),
       low: readBodyFile(body.low, 'body.low'),
     },
+    restPose: readRestPose(fields.restPose),
     exercises: new Map(
       Object.entries(exercises).map(([id, asset]) => [id, readExercise(asset, `exercises.${id}`)]),
     ),

@@ -38,6 +38,9 @@ export const joinBoxes = (first: Box, second: Box): Box => ({
   ],
 });
 
+export const boxAround = (points: readonly Vector[]): Box =>
+  points.map((point): Box => ({ min: point, max: point })).reduce(joinBoxes);
+
 export function trimBox({ min, max }: Box, around: Box, reach: number): Box {
   const [lowX, lowY, lowZ] = around.min;
   const [highX, highY, highZ] = around.max;
@@ -49,7 +52,7 @@ export function trimBox({ min, max }: Box, around: Box, reach: number): Box {
   return { min: trim(min), max: trim(max) };
 }
 
-const boxCorners = ({ min, max }: Box): Vector[] =>
+export const boxCorners = ({ min, max }: Box): Vector[] =>
   [min[0], max[0]].flatMap((x) =>
     [min[1], max[1]].flatMap((y) => [min[2], max[2]].map((z): Vector => [x, y, z])),
   );
@@ -75,44 +78,61 @@ export function cameraAxes(azimuth: number, elevation: number): CameraAxes {
   };
 }
 
-const usable = (first: number, second: number): number => clamp(1 - first - second, 0.2, 1);
-
-export function frameBox(
-  box: Box,
+export function framePoints(
+  points: readonly Vector[],
   azimuth: number,
   elevation: number,
   { fieldOfView, aspect }: Lens,
   margins: Margins = NO_MARGINS,
+  padding = 0,
 ): OrbitPose {
-  const center = boxCenter(box);
   const { right, up, back } = cameraAxes(azimuth, elevation);
   const tanY = Math.tan(fieldOfView / 2);
   const tanX = tanY * aspect;
-  const heightShare = usable(margins.top, margins.bottom);
-  const widthShare = usable(margins.left, margins.right);
-  let distance = 0;
-  for (const corner of boxCorners(box)) {
-    const offset: Vector = [corner[0] - center[0], corner[1] - center[1], corner[2] - center[2]];
-    const depth = dot(offset, back);
-    distance = Math.max(
-      distance,
-      depth + Math.abs(dot(offset, right)) / (tanX * widthShare),
-      depth + Math.abs(dot(offset, up)) / (tanY * heightShare),
-    );
-  }
-  const shiftUp = (margins.top - margins.bottom) * tanY * distance;
-  const shiftRight = (margins.right - margins.left) * tanX * distance;
+  const reachFor = (axis: Vector, tangent: number, nearShare: number, farShare: number) => {
+    const low = tangent * (1 - 2 * nearShare);
+    const high = tangent * (1 - 2 * farShare);
+    const lowPadding = padding * Math.hypot(1, low);
+    const highPadding = padding * Math.hypot(1, high);
+    let lowest = Number.NEGATIVE_INFINITY;
+    let highest = Number.NEGATIVE_INFINITY;
+    for (const point of points) {
+      const offset = dot(point, axis);
+      const depth = dot(point, back);
+      lowest = Math.max(lowest, depth * low - offset + lowPadding);
+      highest = Math.max(highest, depth * high + offset + highPadding);
+    }
+    return {
+      eye: (lowest + highest) / (low + high),
+      centerAt: (eye: number) => (highest - eye * high + eye * low - lowest) / 2,
+    };
+  };
+  const horizontal = reachFor(right, tanX, margins.left, margins.right);
+  const vertical = reachFor(up, tanY, margins.bottom, margins.top);
+  const eye = Math.max(horizontal.eye, vertical.eye);
+  const depths = points.map((point) => dot(point, back));
+  const middle = (Math.min(...depths) + Math.max(...depths)) / 2;
+  const across = horizontal.centerAt(eye);
+  const above = vertical.centerAt(eye);
   return {
     azimuth,
     elevation,
-    distance,
+    distance: eye - middle,
     target: [
-      center[0] + right[0] * shiftRight + up[0] * shiftUp,
-      center[1] + right[1] * shiftRight + up[1] * shiftUp,
-      center[2] + right[2] * shiftRight + up[2] * shiftUp,
+      right[0] * across + up[0] * above + back[0] * middle,
+      right[1] * across + up[1] * above + back[1] * middle,
+      right[2] * across + up[2] * above + back[2] * middle,
     ],
   };
 }
+
+export const frameBox = (
+  box: Box,
+  azimuth: number,
+  elevation: number,
+  lens: Lens,
+  margins: Margins = NO_MARGINS,
+): OrbitPose => framePoints(boxCorners(box), azimuth, elevation, lens, margins);
 
 export function projectPoint(
   point: Vector,

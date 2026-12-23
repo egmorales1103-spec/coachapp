@@ -9,31 +9,42 @@ import {
   PropertyBinding,
 } from 'three';
 import type { Exercise } from '../../shared/platform/exercises';
-import { type Box, boxCenter, frameBox, joinBoxes, trimBox } from '../logic/framing';
+import {
+  type Box,
+  boxAround,
+  boxCenter,
+  boxCorners,
+  frameBox,
+  framePoints,
+  trimBox,
+} from '../logic/framing';
 import { type ExerciseRole, exerciseRole, ROLE_HIGHLIGHTS } from '../logic/highlight';
-import type { EquipmentPlacement, ExerciseAsset, ExerciseView as Side } from '../logic/manifest';
-import { clamp, type OrbitLimits, type OrbitPose } from '../logic/orbit';
+import type {
+  EquipmentPlacement,
+  ExerciseAsset,
+  ExerciseCamera,
+  ExerciseView as Side,
+} from '../logic/manifest';
+import { clamp, type OrbitLimits, type OrbitPose, type Vector, wrapAngle } from '../logic/orbit';
 import { advance, type Speed } from '../logic/playback';
-import { BodyModel, boneBox, toBox } from './body-model';
+import { BodyModel, bonePoints, toBox } from './body-model';
 import { OrbitView } from './orbit-view';
 import type { StageSlot } from './render-stage';
 
 export type CameraSide = Side | 'free';
 
 const DEGREE = Math.PI / 180;
-const SIDE_POSES: Readonly<Record<Side, { azimuth: number; elevation: number }>> = {
+type Angle = ExerciseCamera;
+const DEFAULT_ANGLES: Readonly<Record<CameraSide, Angle>> = {
   front: { azimuth: 0, elevation: 5 * DEGREE },
-  side: { azimuth: 90 * DEGREE, elevation: 4 * DEGREE },
+  side: { azimuth: -90 * DEGREE, elevation: 4 * DEGREE },
   back: { azimuth: 180 * DEGREE, elevation: 5 * DEGREE },
+  free: { azimuth: -40 * DEGREE, elevation: 7 * DEGREE },
 };
-const OPENING_TURN: Readonly<Record<Side, number>> = {
-  front: 32 * DEGREE,
-  side: -24 * DEGREE,
-  back: -32 * DEGREE,
-};
-const MARGINS = { top: 0.1, right: 0.03, bottom: 0.03, left: 0.03 };
-const FLESH = 0.1;
-const EQUIPMENT_REACH = 0.1;
+const SIDE_CLOSENESS = 30 * DEGREE;
+const MARGINS = { top: 0.07, right: 0.03, bottom: 0.05, left: 0.03 };
+const FLESH = 0.095;
+const EQUIPMENT_REACH = 0.12;
 const POSE_SAMPLES = 12;
 const MIN_ELEVATION = -0.05;
 const MAX_ELEVATION = 1.1;
@@ -88,6 +99,20 @@ const limitsFor = (box: Box, farthest: number): OrbitLimits => ({
   targetTop: box.max[1],
 });
 
+function anglesFrom(cameras: readonly ExerciseCamera[]): Readonly<Record<CameraSide, Angle>> {
+  const [opening, ...rest] = cameras;
+  const near = (side: Side): Angle =>
+    rest.find(
+      ({ azimuth }) => Math.abs(wrapAngle(azimuth - DEFAULT_ANGLES[side].azimuth)) < SIDE_CLOSENESS,
+    ) ?? DEFAULT_ANGLES[side];
+  return {
+    free: opening ?? DEFAULT_ANGLES.free,
+    front: near('front'),
+    side: near('side'),
+    back: near('back'),
+  };
+}
+
 export class ExerciseView extends OrbitView {
   readonly #model: BodyModel;
   readonly #mixer: AnimationMixer;
@@ -95,13 +120,14 @@ export class ExerciseView extends OrbitView {
   readonly #root: Group;
   readonly #equipment: readonly Object3D[];
   readonly #bounds: Box;
+  readonly #points: readonly Vector[];
+  readonly #angles: Readonly<Record<CameraSide, Angle>>;
   readonly #duration: number;
   readonly #events: ExerciseViewEvents;
   #time = 0;
   #speed: Speed = 1;
   #isPlaying: boolean;
   #side: CameraSide;
-  #home: Side;
 
   constructor(options: Options) {
     const { asset, exercise, clip } = options;
@@ -119,13 +145,16 @@ export class ExerciseView extends OrbitView {
       mixer.update(0);
       root.updateMatrixWorld(true);
     };
-    const bounds = Array.from({ length: POSE_SAMPLES }, (_, index) => {
+    const points = Array.from({ length: POSE_SAMPLES }, (_, index) => {
       showAt((clip.duration * index) / POSE_SAMPLES);
-      const body = boneBox(model.bones, FLESH);
-      return equipment
-        .map((item) => trimBox(toBox(new Box3().setFromObject(item)), body, EQUIPMENT_REACH))
-        .reduce(joinBoxes, body);
-    }).reduce(joinBoxes);
+      const joints = bonePoints(model.bones);
+      const body = boxAround(joints);
+      const reachable = equipment.flatMap((item) =>
+        boxCorners(trimBox(toBox(new Box3().setFromObject(item)), body, EQUIPMENT_REACH)),
+      );
+      return [...joints, ...reachable];
+    }).flat();
+    const bounds = boxAround(points);
     const pose = frameBox(bounds, 0, 0, { fieldOfView: 0.42, aspect: 1 });
     super({ ...options, pose, limits: limitsFor(bounds, pose.distance) });
     this.#model = model;
@@ -136,7 +165,8 @@ export class ExerciseView extends OrbitView {
     this.#bounds = bounds;
     this.#duration = clip.duration;
     this.#events = options.events;
-    this.#home = asset.view;
+    this.#angles = anglesFrom(asset.cameras);
+    this.#points = points;
     this.#side = 'free';
     this.#isPlaying = !options.isCalm;
     this.scene.add(root);
@@ -170,7 +200,6 @@ export class ExerciseView extends OrbitView {
   }
 
   look(side: Side): void {
-    this.#home = side;
     this.#setSide(side);
     this.rig.travelTo(this.#poseFor(side), this.isCalm ? 0 : undefined);
     this.slot.invalidate();
@@ -197,7 +226,7 @@ export class ExerciseView extends OrbitView {
     this.rig.setLimits(
       limitsFor(this.#bounds, Math.max(farthest, this.#poseFor('front').distance)),
     );
-    this.rig.place(this.#side === 'free' ? this.#openingPose() : this.#poseFor(this.#side));
+    this.rig.place(this.#poseFor(this.#side));
   }
 
   protected limitElevation(elevation: number): number {
@@ -214,20 +243,9 @@ export class ExerciseView extends OrbitView {
     this.refreshShadows();
   }
 
-  #poseFor(side: Side): OrbitPose {
-    const { azimuth, elevation } = SIDE_POSES[side];
-    return frameBox(this.#bounds, azimuth, elevation, this.lens, MARGINS);
-  }
-
-  #openingPose(): OrbitPose {
-    const { azimuth, elevation } = SIDE_POSES[this.#home];
-    return frameBox(
-      this.#bounds,
-      azimuth + OPENING_TURN[this.#home],
-      elevation + 3 * DEGREE,
-      this.lens,
-      MARGINS,
-    );
+  #poseFor(side: CameraSide): OrbitPose {
+    const { azimuth, elevation } = this.#angles[side];
+    return framePoints(this.#points, azimuth, elevation, this.lens, MARGINS, FLESH);
   }
 
   #setSide(side: CameraSide): void {

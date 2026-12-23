@@ -9,10 +9,12 @@ import {
 } from 'three';
 import type { Highlight } from '../logic/highlight';
 
-const ACCENT = new Color('#c3d686');
-const RICHNESS = 0.86;
-const MUSCLE_DEPTH = 0.62;
-const PASSIVE_DEPTH = 0.72;
+const ACCENT = new Color('#92ad68');
+const RICHNESS = 1.12;
+const MUSCLE_DEPTH = 1.3;
+const PASSIVE_DEPTH = 1.12;
+const MUSCLE_FIBER = 0.06;
+const PASSIVE_FIBER = 0.2;
 const SHEEN = new Color('#ff9a80');
 
 export interface PartMaterial {
@@ -29,6 +31,8 @@ uniform float uGhost;
 uniform vec3 uAccent;
 uniform float uRichness;
 uniform float uDepth;
+uniform float uFiber;
+float partGrain;
 varying vec3 vPartPosition;
 float partLuma;
 float partStripe;
@@ -46,15 +50,17 @@ partStripe = mix( 1.0, smoothstep( 0.27 - stripeWidth, 0.27 + stripeWidth, strip
 float partGlow = uGlow;
 vec3 quiet = mix( diffuseColor.rgb, vec3( partLuma ), 0.55 ) * 0.42;
 diffuseColor.rgb = mix( diffuseColor.rgb, quiet, uDim );
-float partGrain = clamp( ( partLuma - 0.045 ) * 6.5, 0.0, 1.0 );
-vec3 lit = uAccent * mix( 0.2, 0.86, partGrain ) * mix( 0.5, 1.0, partOcclusion ) * mix( 0.24, 1.0, partStripe );
-diffuseColor.rgb = mix( diffuseColor.rgb, lit, partGlow * 0.92 );
+partGrain = clamp( partLuma / uFiber, 0.0, 1.12 );
+vec3 fiber = uAccent * 0.36 * pow( partGrain, 1.7 ) * mix( 0.3, 1.0, partOcclusion );
+vec3 warmth = diffuseColor.rgb * vec3( 0.34, 0.42, 0.42 );
+vec3 lit = ( fiber + warmth ) * mix( 0.2, 1.0, partStripe );
+diffuseColor.rgb = mix( diffuseColor.rgb, lit, partGlow );
 diffuseColor.rgb *= 1.0 + uHover * 0.55;
 `;
 
 const EMIT = `
 float partRim = pow( 1.0 - saturate( dot( normalize( vViewPosition ), normal ) ), 2.4 );
-totalEmissiveRadiance += uAccent * partGlow * partStripe * ( 0.02 + partLuma * 0.22 + partRim * 0.2 );
+totalEmissiveRadiance += uAccent * partGlow * partStripe * ( 0.012 + partGrain * 0.022 + partRim * 0.12 ) * partOcclusion;
 totalEmissiveRadiance += vec3( 0.95, 0.9, 0.82 ) * uHover * ( 0.012 + partRim * 0.2 );
 `;
 
@@ -122,6 +128,7 @@ export function createPartMaterial(
     uGhost: { value: 0 },
     uAccent: { value: ACCENT },
     uRichness: { value: RICHNESS },
+    uFiber: { value: source.name === 'muscle' ? MUSCLE_FIBER : PASSIVE_FIBER },
     uDepth: { value: source.name === 'muscle' ? MUSCLE_DEPTH : PASSIVE_DEPTH },
   };
   material.onBeforeCompile = (shader) => patch(shader, uniforms);
