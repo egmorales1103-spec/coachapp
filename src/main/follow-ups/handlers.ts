@@ -2,7 +2,7 @@ import type { ContactFollowUps, PendingFollowUps } from '../../shared/follow-up'
 import { readOwnField } from '../../shared/own-field';
 import { fail, ok, type Result } from '../../shared/result';
 import type { ContactStage } from '../../shared/rules/contact';
-import { type IsoDate, parseIsoDate } from '../../shared/rules/date';
+import type { IsoDate } from '../../shared/rules/date';
 import {
   type FollowUpInput,
   isFollowUpOverdue,
@@ -11,6 +11,7 @@ import {
 import { localToday } from '../clock';
 import type { AppDatabase } from '../db/open';
 import { logFailure } from '../error-log/error-log';
+import { readToday } from '../handler-input';
 import {
   findContactStage,
   findPendingFollowUp,
@@ -45,13 +46,6 @@ function validateContactId(input: unknown): Result<number> {
 function validateNextFollowUp(input: unknown): Result<FollowUpInput | null> {
   const next = readOwnField(input, 'next');
   return next === undefined || next === null ? ok(null) : validateFollowUpInput(next);
-}
-
-function readToday(today: () => string): Result<IsoDate> {
-  const date = parseIsoDate(today());
-  return date.ok
-    ? date
-    : fail('clock-invalid', 'La fecha de la computadora no es válida. Revisá la fecha de Windows.');
 }
 
 function loadContactFollowUps(

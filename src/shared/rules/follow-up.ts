@@ -51,6 +51,10 @@ export function validateFollowUpDueDate(input: unknown): Result<IsoDate | null> 
   }
   const date = parseIsoDate(input);
   if (!date.ok) {
+    const [firstError] = date.errors;
+    if (firstError?.code === 'date-out-of-range') {
+      return fail('follow-up-date-out-of-range', firstError.message);
+    }
     return fail(
       'follow-up-date-invalid',
       'La fecha del seguimiento no es válida. Usá el formato AAAA-MM-DD con un día que exista.',
