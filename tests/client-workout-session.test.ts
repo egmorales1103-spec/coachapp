@@ -66,7 +66,18 @@ describe('entrenamiento: valores sugeridos', () => {
   test.each([
     ['Empezá con 40 kg', 40_000],
     ['22,5 kilos', 22_500],
+    ['  40 KG. ', 40_000],
+    ['Comenzá con 12.5 kg', 12_500],
     ['RPE 8', null],
+    ['30 a 35 kg', null],
+    ['30-35 kg', null],
+    ['Agregá 5 kg', null],
+    ['5 kg más que la vez pasada', null],
+    ['Empezá con 40 kg y subí', null],
+    ['Máximo 40 kg', null],
+    ['10 kg por lado', null],
+    ['1.250 kg', null],
+    ['0 kg', null],
     ['', null],
   ])('lee el peso de «%s»', (hint, grams) => {
     expect(loadFromHint(hint)).toBe(grams);

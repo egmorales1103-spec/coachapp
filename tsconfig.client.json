@@ -12,7 +12,7 @@
     "tests/body-*.test.ts",
     "tests/client-*.test.ts",
     "e2e/client",
-    "e2e/platform"
+    "e2e/client-platform"
   ],
   "exclude": ["src/client/service-worker.ts"]
 }

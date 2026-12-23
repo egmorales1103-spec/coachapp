@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { enterWithLink, expect, openSection, test, waitForOfflineReady } from './client-test';
+import { enterWithLink, expect, openSection, test, waitForWorker } from './client-test';
 
 const ASSETS = join(import.meta.dirname, '..', '..', 'dist-plataforma', 'client', 'assets');
 const hasModels = readdirSync(ASSETS).some((file) => /^body-.*\.glb$/.test(file));
@@ -12,7 +12,7 @@ test('el cuerpo en 3D se descarga al abrirlo y después funciona sin internet', 
   context,
 }) => {
   await enterWithLink(page);
-  await waitForOfflineReady(page);
+  await waitForWorker(page);
   await page.reload();
   const savedModels = () =>
     page.evaluate(async () => {

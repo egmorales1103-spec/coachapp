@@ -55,4 +55,4 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
-export const WIDE_QUERY = '(min-width: 900px)';
+export const WIDE_QUERY = '(min-width: 56.25em)';

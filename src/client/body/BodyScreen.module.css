@@ -24,7 +24,7 @@
 }
 
 .muscle > h2 {
-  font-size: 28px;
+  font-size: 1.75rem;
 }
 
 .muscle > p {
@@ -32,7 +32,7 @@
   color: var(--color-texto-2);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .filters {
     grid-template-columns: auto auto;
     justify-content: start;

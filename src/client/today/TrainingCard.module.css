@@ -13,12 +13,12 @@
 .kicker {
   margin-bottom: var(--esp-1);
   color: var(--color-texto-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .name {
   margin-bottom: var(--esp-2);
-  font-size: 30px;
+  font-size: 1.875rem;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -66,13 +66,13 @@
   background: var(--color-texto);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .card {
     padding: var(--esp-6);
   }
 
   .name {
-    font-size: 36px;
+    font-size: 2.25rem;
   }
 }
 

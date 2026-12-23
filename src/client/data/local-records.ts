@@ -27,12 +27,23 @@ export interface LocalData {
   sessionId: string | null;
   isSignOutPending: boolean;
   saved: SavedSpace | null;
+  deletionRequest: ClientEvent | null;
   workout: WorkoutSession | null;
-  held: HeldRecords | null;
+  held: HeldRecords[];
   queue: QueuedRecord[];
 }
 
-export type HeldOutcome = 'none' | 'waiting' | 'restored' | 'discarded';
+export const EMPTY_DATA: LocalData = {
+  sessionId: null,
+  isSignOutPending: false,
+  saved: null,
+  deletionRequest: null,
+  workout: null,
+  held: [],
+  queue: [],
+};
+
+export type HeldMatch = 'same-client' | 'unknown' | 'unmatched';
 
 export function programIdsOf(space: ClientSpace | null | undefined): string[] {
   const snapshot = space?.published?.snapshot;
@@ -40,15 +51,23 @@ export function programIdsOf(space: ClientSpace | null | undefined): string[] {
   return [...snapshot.routines.map(({ id }) => id), ...(snapshot.diet ? [snapshot.diet.id] : [])];
 }
 
-export function heldOutcome(held: HeldRecords | null, space: ClientSpace): HeldOutcome {
-  if (!held) return 'none';
+export function matchHeld(held: HeldRecords, space: ClientSpace): HeldMatch {
   const current = new Set(programIdsOf(space));
-  if (held.programIds.some((id) => current.has(id))) return 'restored';
-  return current.size === 0 ? 'waiting' : 'discarded';
+  if (held.programIds.some((id) => current.has(id))) return 'same-client';
+  return current.size === 0 ? 'unknown' : 'unmatched';
 }
 
-export const heldCount = (held: HeldRecords | null): number =>
-  held ? held.events.length + (held.workout ? 1 : 0) : 0;
+export const heldCount = (held: readonly HeldRecords[]): number =>
+  held.reduce((total, { events, workout }) => total + events.length + (workout ? 1 : 0), 0);
+
+export const unmatchedHeld = ({ held, saved }: LocalData): HeldRecords[] =>
+  saved ? held.filter((records) => matchHeld(records, saved.space) === 'unmatched') : [];
+
+export const knownEventsOf = ({ saved, deletionRequest }: LocalData): ClientEvent[] => {
+  const events = saved?.space.events ?? [];
+  const isMissing = deletionRequest && !events.some(({ id }) => id === deletionRequest.id);
+  return isMissing ? [...events, deletionRequest] : events;
+};
 
 export const asksDeletion = (events: readonly ClientEvent[]): boolean =>
   events.some(({ type }) => type === 'deletion-request');

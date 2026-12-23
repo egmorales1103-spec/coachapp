@@ -4,7 +4,8 @@ import { expect, test } from 'vitest';
 
 const CLIENT_ROOT = join(import.meta.dirname, '..', 'src', 'client');
 const HARDCODED_COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/gi;
-const SMALL_TEXT = /font-size:\s*(?:[0-9]|1[0-2])(?:\.\d+)?px/g;
+const SMALL_TEXT = /font-size:\s*(?:0?\.(?:[0-7]\d*|80\d*|810\d*)|0)rem/g;
+const FIXED_TEXT = /(?:font-size|--texto-[a-z]+):\s*[\d.]+px/g;
 
 const styles = readdirSync(CLIENT_ROOT, { recursive: true, encoding: 'utf8' })
   .filter((path) => path.endsWith('.css') || path.endsWith('.tsx'))
@@ -22,4 +23,8 @@ test('la app del cliente usa solo los colores de tokens.css', () => {
 
 test('ningún texto baja de 13 px', () => {
   expect(offendersOf(SMALL_TEXT)).toEqual([]);
+});
+
+test('el texto se mide en rem para respetar la letra del navegador', () => {
+  expect(offendersOf(FIXED_TEXT)).toEqual([]);
 });

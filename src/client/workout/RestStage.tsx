@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import { formatCountdown } from '../format';
 import { Button } from '../ui/Button';
 import styles from './RestStage.module.css';
@@ -10,12 +10,13 @@ const RADIUS = 130;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 interface RestStageProps {
+  skipRef: Ref<HTMLButtonElement>;
   rest: Rest;
   onExtend: (seconds: number) => void;
   onFinish: (overdueMs: number | null) => void;
 }
 
-export function RestStage({ rest, onExtend, onFinish }: RestStageProps) {
+export function RestStage({ skipRef, rest, onExtend, onFinish }: RestStageProps) {
   const [now, setNow] = useState(() => Date.now());
   const finishRef = useRef(onFinish);
   const { endsAt, totalMs } = rest;
@@ -72,7 +73,7 @@ export function RestStage({ rest, onExtend, onFinish }: RestStageProps) {
         <Button onClick={() => onExtend(-REST_STEP_SECONDS)}>−{REST_STEP_SECONDS} s</Button>
         <Button onClick={() => onExtend(REST_STEP_SECONDS)}>+{REST_STEP_SECONDS} s</Button>
       </div>
-      <Button isBlock isLarge icon="skip-forward" onClick={() => onFinish(null)}>
+      <Button ref={skipRef} isBlock isLarge icon="skip-forward" onClick={() => onFinish(null)}>
         Saltar descanso
       </Button>
     </section>

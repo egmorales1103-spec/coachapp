@@ -55,23 +55,27 @@ export function ExportSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function DeletionSheet({
-  onClose,
-  onRequested,
-}: {
-  onClose: () => void;
-  onRequested?: () => void;
-}) {
+export function DeletionSheet({ onClose }: { onClose: () => void }) {
   const { store } = useServices();
+  const [isRequesting, setIsRequesting] = useState(false);
+  const [isAtRisk, setIsAtRisk] = useState(false);
   const request = async () => {
-    await store.record({
-      type: 'deletion-request',
-      id: crypto.randomUUID(),
-      requestedAt: new Date().toISOString(),
-    });
-    store.announce('Tu pedido quedó registrado.');
-    onRequested?.();
-    onClose();
+    setIsRequesting(true);
+    setIsAtRisk(false);
+    try {
+      const isSafe = await store.requestDeletion();
+      if (isSafe) {
+        store.announce('Tu pedido quedó registrado.');
+        onClose();
+        return;
+      }
+      setIsAtRisk(true);
+    } catch (error) {
+      setIsAtRisk(true);
+      throw error;
+    } finally {
+      setIsRequesting(false);
+    }
   };
   return (
     <Sheet
@@ -79,8 +83,13 @@ export function DeletionSheet({
       onClose={onClose}
       footer={
         <>
-          <Button variant="danger" isBlock onClick={() => void request()}>
-            Pedir el borrado
+          <Button
+            variant="danger"
+            isBlock
+            busyLabel={isRequesting ? 'Guardando…' : null}
+            onClick={() => void request()}
+          >
+            {isAtRisk ? 'Probar de nuevo' : 'Pedir el borrado'}
           </Button>
           <Button isBlock onClick={onClose}>
             Cancelar
@@ -94,6 +103,13 @@ export function DeletionSheet({
           el servidor tiene de vos.
         </p>
         <p>Si querés una copia, descargala antes. Los cobros quedan en el registro de tu coach.</p>
+        {isAtRisk && (
+          <Message
+            tone="error"
+            title="Tu pedido todavía no quedó guardado"
+            detail="Este dispositivo no lo pudo guardar y tampoco llegó al servidor. No cerrés la app: revisá tu internet o liberá espacio y probá de nuevo."
+          />
+        )}
       </div>
     </Sheet>
   );

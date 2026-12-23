@@ -13,6 +13,7 @@ import { Announcements } from './shell/Announcements';
 import { useClientState } from './shell/client-context';
 import { Navigation } from './shell/Navigation';
 import { type Route, replaceRoute, useRoute } from './shell/route';
+import { SpaceNotices } from './shell/SpaceNotices';
 import { TodayScreen } from './today/TodayScreen';
 import { WorkoutScreen } from './workout/WorkoutScreen';
 
@@ -63,6 +64,7 @@ function Inside() {
     <div className={styles.shell}>
       <Navigation current={route.section} />
       <main className={styles.main}>
+        <SpaceNotices />
         <CurrentSection route={route} />
       </main>
     </div>

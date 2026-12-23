@@ -1,12 +1,12 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { _electron, type ElectronApplication, type Page } from '@playwright/test';
 import type { AppApi } from '../../src/shared/ipc';
 import { type ClientEvent, parseClientEvent } from '../../src/shared/platform/client-events';
+import { createTemporaryFolder, removeTemporaryFolder } from '../support/temporary-folder';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const START_TIMEOUT_MS = 20_000;
@@ -68,7 +68,7 @@ export class PlatformStack {
 
   static async start(site: string): Promise<PlatformStack> {
     await cp(join(ROOT, 'dist-plataforma'), site, { recursive: true });
-    const stack = new PlatformStack(site, await mkdtemp(join(tmpdir(), 'coachdesk-recorrido-')));
+    const stack = new PlatformStack(site, createTemporaryFolder());
     try {
       await stack.#startServer('0');
       await stack.#startDesktop();
@@ -186,6 +186,6 @@ export class PlatformStack {
   async stop(): Promise<void> {
     await this.#desktop?.close();
     if (this.#server) await stopServer(this.#server);
-    await rm(this.#data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    removeTemporaryFolder(this.#data);
   }
 }

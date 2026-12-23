@@ -12,8 +12,33 @@ import {
 } from '../workout/workout-session';
 import type { ApiFailureOutcome, ClientApi } from './client-api';
 import { type LocalDatabase, SessionChangedError } from './local-database';
-import { heldCount, type LocalData, mergeEvents, type QueuedRecord } from './local-records';
-import { MAX_AUTOMATIC_ATTEMPTS, retryDelay, sendQueue } from './queue-sender';
+import {
+  everythingErased,
+  heldDiscarded,
+  type LocalOperation,
+  recordDiscarded,
+  recordQueued,
+  recordRejected,
+  recordRetried,
+  recordsAcknowledged,
+  StaleWorkoutError,
+  sessionClosed,
+  sessionExpired,
+  sessionStarted,
+  signOutConfirmed,
+  spaceReceived,
+  workoutFinished,
+} from './local-operations';
+import {
+  EMPTY_DATA,
+  heldCount,
+  knownEventsOf,
+  type LocalData,
+  mergeEvents,
+  type QueuedRecord,
+  unmatchedHeld,
+} from './local-records';
+import { MAX_AUTOMATIC_ATTEMPTS, retryDelay, type SendResult, sendQueue } from './queue-sender';
 
 export type Phase = 'starting' | 'entry' | 'consent' | 'ready' | 'unreachable' | 'broken';
 export type EntryReason = 'first-visit' | 'session-ended' | 'signed-out';
@@ -27,6 +52,11 @@ export interface ClientState {
   queue: QueuedRecord[];
   workout: WorkoutSession | null;
   heldRecords: number;
+  unmatchedRecords: number;
+  isSignOutPending: boolean;
+  isSpaceFull: boolean;
+  isUnsaved: boolean;
+  storageProblem: string | null;
   isOffline: boolean;
   isSyncing: boolean;
   problem: string | null;
@@ -46,17 +76,21 @@ interface StoreOptions {
   isNetworkUp?: () => boolean;
 }
 
-const EMPTY_DATA: LocalData = {
-  sessionId: null,
-  isSignOutPending: false,
-  saved: null,
-  workout: null,
-  held: null,
-  queue: [],
-};
+export type ChangeResult = 'saved' | 'unsaved' | 'replaced';
 
-const STORAGE_MESSAGE =
-  'No se pudo guardar en este celular. Liberá espacio y volvé a intentar: el último cambio no quedó guardado.';
+interface UnsavedMemory {
+  sessionId: string | null;
+  workoutId: string | null;
+}
+
+const UNSAVED_MESSAGE =
+  'Este dispositivo no está guardando los cambios, quizá por falta de espacio. Podés seguir, pero si cerrás la app se pierde lo nuevo que no se haya enviado.';
+const NOT_ERASED_MESSAGE =
+  'No se pudieron borrar los datos de este dispositivo. Borralos desde los ajustes del navegador, en los datos de este sitio.';
+const SAVED_AGAIN_MESSAGE = 'Listo: todo quedó guardado en este dispositivo.';
+const OTHER_WINDOW_MESSAGE =
+  'Este entrenamiento siguió en otra ventana. Te mostramos lo último que se guardó.';
+const UNEXPECTED_MESSAGE = 'Algo falló al actualizar tus datos. Probá de nuevo.';
 const BROKEN_MESSAGE =
   'La app no pudo abrir su almacenamiento en este navegador. Si estás en modo incógnito, abrí el enlace en una ventana normal.';
 const NO_CONNECTION_MESSAGE = 'Sin conexión. Revisá tu internet y probá de nuevo.';
@@ -82,7 +116,11 @@ export class ClientStore {
   readonly #options: StoreOptions;
   readonly #listeners = new Set<() => void>();
   #database: LocalDatabase | null = null;
+  readonly #writer = crypto.randomUUID();
   #data: LocalData = EMPTY_DATA;
+  #unsaved: UnsavedMemory | null = null;
+  #flushing: Promise<boolean> | null = null;
+  #isEntering = false;
   #syncing: Promise<void> | null = null;
   #needsAnotherSync = false;
   #workoutChanges = 0;
@@ -97,6 +135,11 @@ export class ClientStore {
     queue: [],
     workout: null,
     heldRecords: 0,
+    unmatchedRecords: 0,
+    isSignOutPending: false,
+    isSpaceFull: false,
+    isUnsaved: false,
+    storageProblem: null,
     isOffline: false,
     isSyncing: false,
     problem: null,
@@ -126,14 +169,15 @@ export class ClientStore {
 
   #adopt(data: LocalData, changes: Partial<ClientState> = {}): void {
     this.#data = data;
-    const space = data.saved?.space ?? null;
     this.#update({
-      space,
+      space: data.saved?.space ?? null,
       receivedAt: data.saved?.receivedAt ?? null,
-      events: mergeEvents(space?.events ?? [], data.queue),
+      events: mergeEvents(knownEventsOf(data), data.queue),
       queue: data.queue,
       workout: data.workout,
       heldRecords: heldCount(data.held),
+      unmatchedRecords: heldCount(unmatchedHeld(data)),
+      isSignOutPending: data.isSignOutPending,
       ...changes,
     });
   }
@@ -143,10 +187,8 @@ export class ClientStore {
     return this.#database;
   }
 
-  async #readData(): Promise<LocalData> {
-    const changesBeforeReading = this.#workoutChanges;
-    const data = await this.#requireDatabase().read();
-    const isOutdated = this.#workoutChanges !== changesBeforeReading;
+  #withLatestWorkout(data: LocalData, changesBefore: number): LocalData {
+    const isOutdated = this.#workoutChanges !== changesBefore;
     return isOutdated && data.sessionId === this.#data.sessionId
       ? { ...data, workout: this.#data.workout }
       : data;
@@ -164,25 +206,44 @@ export class ClientStore {
     this.#update({ problem: null });
   }
 
+  dismissStorageProblem(): void {
+    this.#update({ storageProblem: null });
+  }
+
   async start(): Promise<void> {
+    let data: LocalData;
     try {
       this.#database = await this.#options.openDatabase();
-      await this.#resume();
+      data = await this.#database.read();
     } catch (error) {
       this.#update({ phase: 'broken', problem: BROKEN_MESSAGE });
       throw error;
     }
+    try {
+      await this.#resume(data);
+    } catch (error) {
+      this.#update({ problem: UNEXPECTED_MESSAGE });
+      throw error;
+    } finally {
+      this.#leaveStarting();
+    }
   }
 
-  async #resume(): Promise<void> {
-    const data = await this.#readData();
+  #leaveStarting(): void {
+    if (this.#state.phase !== 'starting') return;
+    const { sessionId, saved } = this.#data;
+    const phase = sessionId ? 'unreachable' : 'entry';
+    this.#update({ phase: saved?.space.consentVersion === CONSENT_VERSION ? 'ready' : phase });
+  }
+
+  async #resume(data: LocalData): Promise<void> {
     if (data.isSignOutPending) {
       this.#adopt(data, { phase: 'entry', entryReason: 'signed-out' });
-      await this.#finishSignOut();
+      await this.sync();
       return;
     }
     if (!data.sessionId) {
-      this.#adopt(data, { phase: 'starting' });
+      this.#adopt(data);
       await this.#findServerSession();
       return;
     }
@@ -195,8 +256,7 @@ export class ClientStore {
   async #findServerSession(): Promise<void> {
     const outcome = await this.#options.api.loadSpace();
     if (outcome.kind === 'ok' || outcome.kind === 'consent-required') {
-      await this.#requireDatabase().startSession();
-      await this.#reload();
+      await this.#beginSession();
       await this.sync();
       return;
     }
@@ -205,14 +265,19 @@ export class ClientStore {
 
   async #finishSignOut(): Promise<void> {
     const outcome = await this.#options.api.logout();
-    if (outcome.kind === 'unavailable') return;
-    await this.#requireDatabase().confirmSignOut();
+    if (!this.#data.isSignOutPending) return;
+    if (outcome.kind !== 'ok') {
+      this.#scheduleRetry();
+      return;
+    }
+    this.#failedAttempts = 0;
+    await this.#change(signOutConfirmed);
   }
 
   async #closeForgottenWorkout(): Promise<void> {
     const { workout } = this.#data;
     if (!workout || stageOf(workout) !== 'summary' || workout.sets.length === 0) return;
-    await this.record(toWorkoutEvent(workout, this.#now()));
+    await this.finishWorkout();
   }
 
   async #followOtherWindow(): Promise<void> {
@@ -224,7 +289,18 @@ export class ClientStore {
 
   async #reload(): Promise<void> {
     const previous = this.#data.sessionId;
-    const data = await this.#readData();
+    const changesBefore = this.#workoutChanges;
+    let disk: LocalData;
+    try {
+      disk = await this.#requireDatabase().read();
+    } catch {
+      this.#keepInMemory(this.#data.workout?.id ?? null);
+      this.#warnUnsaved(UNSAVED_MESSAGE);
+      return;
+    }
+    if (this.#unsaved?.sessionId === disk.sessionId) return;
+    if (this.#unsaved) this.#forgetUnsaved();
+    const data = this.#withLatestWorkout(disk, changesBefore);
     if (data.sessionId === null && previous !== null) {
       this.#adopt(data, {
         phase: 'entry',
@@ -240,33 +316,147 @@ export class ClientStore {
     this.#adopt(data);
   }
 
-  async #write<T>(
-    work: (database: LocalDatabase, sessionId: string) => Promise<T>,
-  ): Promise<T | null> {
-    const { sessionId } = this.#data;
-    if (!sessionId) return null;
-    try {
-      const result = await work(this.#requireDatabase(), sessionId);
-      this.#options.channel.notify();
-      return result;
-    } catch (error) {
-      if (error instanceof SessionChangedError) {
-        await this.#reload();
-        return null;
-      }
-      this.#update({ problem: STORAGE_MESSAGE });
-      throw error;
+  #keepInMemory(workoutId: string | null, sessionId = this.#data.sessionId): void {
+    this.#unsaved ??= { sessionId, workoutId };
+  }
+
+  #forgetUnsaved(): void {
+    this.#unsaved = null;
+    this.#update({ isUnsaved: false, storageProblem: null });
+  }
+
+  #warnUnsaved(message: string): void {
+    if (this.#unsaved && !this.#state.isUnsaved) {
+      this.#update({ isUnsaved: true, storageProblem: message });
     }
   }
 
+  async #followDisk(error: unknown): Promise<boolean> {
+    if (error instanceof StaleWorkoutError) {
+      await this.#reload();
+      this.announce(OTHER_WINDOW_MESSAGE);
+      return true;
+    }
+    if (error instanceof SessionChangedError) {
+      await this.#reload();
+      return true;
+    }
+    return false;
+  }
+
+  async #change(
+    operation: LocalOperation,
+    changes: Partial<ClientState> = {},
+  ): Promise<ChangeResult> {
+    if (!this.#unsaved) {
+      const { sessionId, workout } = this.#data;
+      const changesBefore = this.#workoutChanges;
+      try {
+        const saved = await this.#requireDatabase().applyInSession(sessionId, operation);
+        if (!this.#unsaved) {
+          this.#adopt(this.#withLatestWorkout(saved, changesBefore), changes);
+          this.#options.channel.notify();
+          return 'saved';
+        }
+      } catch (error) {
+        if (await this.#followDisk(error)) return 'replaced';
+        this.#keepInMemory(workout?.id ?? null);
+      }
+    }
+    this.#adopt(operation(this.#data), changes);
+    return (await this.#saveMemory()) ? 'saved' : 'unsaved';
+  }
+
+  async #replaceSession(
+    operation: LocalOperation,
+    changes: Partial<ClientState>,
+    isNewCookie = false,
+  ): Promise<void> {
+    this.#cancelRetry();
+    const database = this.#requireDatabase();
+    const previous = this.#unsaved ? this.#unsaved.sessionId : this.#data.sessionId;
+    const apply = (work: LocalOperation) =>
+      isNewCookie ? database.apply(work) : database.applyInSession(previous, work);
+    if (!this.#unsaved) {
+      try {
+        this.#adopt(await apply(operation), changes);
+        this.#options.channel.notify();
+        return;
+      } catch (error) {
+        if (await this.#followDisk(error)) return;
+      }
+    }
+    this.#adopt(operation(this.#data), changes);
+    try {
+      await apply(everythingErased);
+      this.#unsaved = { sessionId: null, workoutId: null };
+      this.#options.channel.notify();
+    } catch (error) {
+      if (error instanceof SessionChangedError) {
+        await this.#followDisk(error);
+        return;
+      }
+      this.#unsaved = { sessionId: previous, workoutId: null };
+      this.#update({ isUnsaved: true, storageProblem: NOT_ERASED_MESSAGE });
+    }
+    await this.#saveMemory();
+  }
+
+  #saveMemory(): Promise<boolean> {
+    this.#flushing ??= this.#writeMemory().finally(() => {
+      this.#flushing = null;
+    });
+    return this.#flushing;
+  }
+
+  async #writeMemory(): Promise<boolean> {
+    while (this.#unsaved) {
+      const memory = this.#data;
+      let saved: LocalData;
+      try {
+        saved = await this.#requireDatabase().replace(memory, this.#unsaved);
+      } catch (error) {
+        if (error instanceof SessionChangedError) await this.#reload();
+        else this.#warnUnsaved(UNSAVED_MESSAGE);
+        return false;
+      }
+      if (this.#data !== memory) {
+        this.#unsaved = { sessionId: saved.sessionId, workoutId: saved.workout?.id ?? null };
+        continue;
+      }
+      const wasWarned = this.#state.isUnsaved;
+      this.#forgetUnsaved();
+      this.#adopt(saved);
+      this.#options.channel.notify();
+      if (wasWarned) this.announce(SAVED_AGAIN_MESSAGE);
+    }
+    return true;
+  }
+
+  async retrySaving(): Promise<void> {
+    if (this.#unsaved) await this.#saveMemory();
+  }
+
+  #beginSession(): Promise<void> {
+    return this.#replaceSession(
+      sessionStarted(crypto.randomUUID()),
+      { phase: 'starting', isSpaceFull: false },
+      true,
+    );
+  }
+
   async enter(code: string): Promise<Result<null>> {
-    const outcome = await this.#options.api.redeem(code);
-    if (outcome.kind !== 'ok') return fail('redeem-failed', failureMessage(outcome));
-    await this.#requireDatabase().startSession();
-    this.#options.channel.notify();
-    this.#adopt(await this.#readData(), { phase: 'starting' });
-    await this.sync();
-    return ok(null);
+    this.#isEntering = true;
+    try {
+      await this.#syncing;
+      const outcome = await this.#options.api.redeem(code);
+      if (outcome.kind !== 'ok') return fail('redeem-failed', failureMessage(outcome));
+      await this.#beginSession();
+      return ok(null);
+    } finally {
+      this.#isEntering = false;
+      await this.sync();
+    }
   }
 
   async acceptConsent(): Promise<Result<null>> {
@@ -282,18 +472,16 @@ export class ClientStore {
   }
 
   async signOut(): Promise<void> {
-    this.#cancelRetry();
-    await this.#write((database, sessionId) => database.signOut(sessionId));
-    this.#adopt(await this.#readData(), {
+    await this.#replaceSession(sessionClosed, {
       phase: 'entry',
       entryReason: 'signed-out',
+      isSpaceFull: false,
     });
-    await this.#finishSignOut();
+    await this.sync();
   }
 
   async discardHeld(): Promise<void> {
-    await this.#requireDatabase().discardHeld();
-    await this.#reload();
+    await this.#change(heldDiscarded);
   }
 
   async exportData(): Promise<Result<Blob>> {
@@ -303,44 +491,81 @@ export class ClientStore {
     return fail('export-failed', failureMessage(outcome));
   }
 
-  async record(event: ClientEvent): Promise<void> {
-    await this.#write((database, sessionId) => database.enqueue(sessionId, event));
-    await this.#reload();
+  async record(event: ClientEvent): Promise<ChangeResult> {
+    if (!this.#data.sessionId) return 'replaced';
+    const result = await this.#change(recordQueued(event, this.#now().toISOString()));
     void this.sync();
+    return result;
   }
 
-  async startWorkout(session: WorkoutSession): Promise<void> {
+  async requestDeletion(): Promise<boolean> {
+    const isAsked = () => this.#data.queue.some(({ event }) => event.type === 'deletion-request');
+    if (!isAsked()) {
+      await this.record({
+        type: 'deletion-request',
+        id: crypto.randomUUID(),
+        requestedAt: this.#now().toISOString(),
+      });
+    }
+    if (this.#unsaved) await this.resumeSync();
+    return !this.#unsaved || !isAsked();
+  }
+
+  async #changeWorkout(next: WorkoutSession | null, isCheckpoint: boolean): Promise<void> {
+    const { sessionId, workout: previous } = this.#data;
+    if (!sessionId) return;
+    const workout = next && {
+      ...next,
+      revision: { version: (previous?.revision.version ?? 0) + 1, writer: this.#writer },
+    };
     this.#workoutChanges += 1;
-    this.#data = { ...this.#data, workout: session };
-    this.#update({ workout: session });
-    await this.#write((database, sessionId) => database.saveWorkout(sessionId, session));
+    this.#data = { ...this.#data, workout };
+    this.#update({ workout });
+    if (!this.#unsaved) {
+      try {
+        await this.#requireDatabase().saveWorkout(sessionId, workout, previous?.revision ?? null);
+        this.#options.channel.notify();
+        return;
+      } catch (error) {
+        if (!this.#unsaved && (await this.#followDisk(error))) return;
+        this.#keepInMemory(previous?.id ?? null);
+        this.#warnUnsaved(UNSAVED_MESSAGE);
+      }
+    }
+    if (isCheckpoint) await this.#saveMemory();
+  }
+
+  startWorkout(session: WorkoutSession): Promise<void> {
+    return this.#changeWorkout(session, true);
   }
 
   async applyToWorkout(action: WorkoutAction): Promise<void> {
-    const { workout } = this.#state;
+    const { workout } = this.#data;
     if (!workout) return;
-    await this.startWorkout(applyWorkoutAction(workout, action));
+    await this.#changeWorkout(applyWorkoutAction(workout, action), action.type === 'log-set');
   }
 
-  async finishWorkout(): Promise<void> {
-    const { workout } = this.#state;
-    if (workout) await this.record(toWorkoutEvent(workout, this.#now()));
+  async finishWorkout(): Promise<ChangeResult> {
+    const { workout } = this.#data;
+    if (!workout) return 'replaced';
+    const now = this.#now();
+    const event = toWorkoutEvent(workout, now);
+    const result = await this.#change(workoutFinished(event, now.toISOString(), workout.revision));
+    void this.sync();
+    return result;
   }
 
-  async discardWorkout(): Promise<void> {
-    await this.#write((database, sessionId) => database.saveWorkout(sessionId, null));
-    await this.#reload();
+  discardWorkout(): Promise<void> {
+    return this.#changeWorkout(null, true);
   }
 
   async retryRecord(id: string): Promise<void> {
-    await this.#write((database, sessionId) => database.retry(sessionId, id));
-    await this.#reload();
+    await this.#change(recordRetried(id));
     await this.sync();
   }
 
   async discardRecord(id: string): Promise<void> {
-    await this.#write((database, sessionId) => database.discard(sessionId, id));
-    await this.#reload();
+    await this.#change(recordDiscarded(id));
   }
 
   sync(): Promise<void> {
@@ -351,6 +576,7 @@ export class ClientStore {
     this.#syncing = this.#syncUntilQuiet().finally(() => {
       this.#syncing = null;
       this.#update({ isSyncing: false });
+      this.#leaveStarting();
     });
     return this.#syncing;
   }
@@ -363,15 +589,21 @@ export class ClientStore {
   }
 
   async #syncOnce(): Promise<void> {
-    const { sessionId } = this.#data;
-    if (!sessionId) return;
+    const { sessionId, isSignOutPending } = this.#data;
+    if (this.#isEntering || (!sessionId && !isSignOutPending)) return;
     this.#cancelRetry();
+    await this.retrySaving();
     if (this.#options.isNetworkUp?.() === false) {
       this.#reportUnreachable();
       return;
     }
+    if (!sessionId) {
+      await this.#finishSignOut();
+      return;
+    }
     this.#update({ isSyncing: true });
     const sent = await this.#sendPending(sessionId);
+    if (this.#data.sessionId !== sessionId) return;
     if (sent === 'unauthorized') {
       await this.#expire();
       return;
@@ -385,35 +617,35 @@ export class ClientStore {
       this.#scheduleRetry();
       return;
     }
+    if (sent !== 'incomplete') this.#update({ isSpaceFull: sent === 'storage-full' });
     await this.#refreshSpace(sessionId);
-    if (sent === 'incomplete') this.#scheduleRetry();
+    if (sent !== 'sent') this.#scheduleRetry();
     else if (!this.#state.isOffline) this.#failedAttempts = 0;
   }
 
-  async #sendPending(sessionId: string): Promise<Awaited<ReturnType<typeof sendQueue>>> {
-    const database = this.#requireDatabase();
-    const { queue } = await database.read();
-    const pending = queue.filter(({ status }) => status === 'pending').map(({ event }) => event);
+  async #sendPending(sessionId: string): Promise<SendResult> {
+    await this.#reload();
+    if (this.#data.sessionId !== sessionId) return 'incomplete';
+    const pending = this.#data.queue
+      .filter(({ status }) => status === 'pending')
+      .map(({ event }) => event);
     if (pending.length === 0) return 'sent';
-    const result = await sendQueue({
+    const changeIfCurrent = async (operation: LocalOperation) => {
+      if (this.#data.sessionId === sessionId) await this.#change(operation);
+    };
+    return sendQueue({
       events: pending,
       api: this.#options.api,
-      acknowledge: async (ids) => {
-        await this.#write(() => database.acknowledge(sessionId, ids));
-      },
-      reject: async (id, reason) => {
-        await this.#write(() => database.reject(sessionId, id, reason));
-      },
+      acknowledge: (ids) => changeIfCurrent(recordsAcknowledged(ids)),
+      reject: (id, reason) => changeIfCurrent(recordRejected(id, reason)),
     });
-    await this.#reload();
-    return result;
   }
 
   async #refreshSpace(sessionId: string): Promise<void> {
     const outcome = await this.#options.api.loadSpace();
     if (this.#data.sessionId !== sessionId) return;
     if (outcome.kind === 'ok') {
-      await this.#receiveSpace(sessionId, outcome.value);
+      await this.#receiveSpace(outcome.value);
       return;
     }
     if (outcome.kind === 'unauthorized') {
@@ -433,18 +665,16 @@ export class ClientStore {
     this.#update({ phase: hasSpace ? 'ready' : 'unreachable', problem: outcome.message });
   }
 
-  async #receiveSpace(sessionId: string, space: ClientSpace): Promise<void> {
-    const outcome = await this.#write((database) => database.saveSpace(sessionId, space));
-    if (outcome === null) return;
+  async #receiveSpace(space: ClientSpace): Promise<void> {
+    const heldBefore = this.#state.heldRecords;
     const hasConsent = space.consentVersion === CONSENT_VERSION;
-    this.#adopt(await this.#readData(), {
+    const result = await this.#change(spaceReceived(space, this.#now().toISOString()), {
       phase: hasConsent ? 'ready' : 'consent',
       isOffline: false,
     });
-    if (outcome === 'restored') {
-      this.announce('Recuperamos los registros que faltaban por enviar.');
-      this.#needsAnotherSync = true;
-    }
+    if (result === 'replaced' || this.#state.heldRecords >= heldBefore) return;
+    this.announce('Recuperamos los registros que faltaban por enviar.');
+    this.#needsAnotherSync = true;
   }
 
   #reportUnreachable(): void {
@@ -455,13 +685,12 @@ export class ClientStore {
     });
   }
 
-  async #expire(): Promise<void> {
-    this.#cancelRetry();
-    await this.#write((database, sessionId) => database.expireSession(sessionId));
-    this.#adopt(await this.#readData(), {
+  #expire(): Promise<void> {
+    return this.#replaceSession(sessionExpired, {
       phase: 'entry',
       entryReason: 'session-ended',
       isOffline: false,
+      isSpaceFull: false,
     });
   }
 

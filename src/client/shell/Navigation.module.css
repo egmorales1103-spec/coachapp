@@ -14,7 +14,7 @@
 
 .items {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   max-width: 560px;
   margin: 0 auto;
 }
@@ -27,7 +27,7 @@
   height: var(--alto-pestanas);
   border-radius: var(--radio-m);
   color: var(--color-texto-2);
-  font-size: var(--texto-xs);
+  font-size: min(var(--texto-xs), 4.6vw);
   font-weight: 500;
   line-height: 1.2;
   transition: color var(--rapido) ease-out;
@@ -45,7 +45,7 @@
   color: var(--color-acento);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .navigation {
     position: sticky;
     top: 0;
@@ -71,9 +71,10 @@
     display: flex;
     align-items: center;
     gap: var(--esp-3);
-    height: var(--toque);
+    min-height: var(--toque);
+    height: auto;
     padding: 0 var(--esp-3);
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
 
   .item[aria-current] {

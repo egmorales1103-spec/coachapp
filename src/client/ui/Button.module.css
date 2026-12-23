@@ -28,18 +28,20 @@
 
 .block {
   width: 100%;
+  padding-inline: var(--esp-4);
+  overflow-wrap: anywhere;
 }
 
 .compact {
   min-height: var(--toque);
   padding-inline: 14px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .large {
   min-height: 58px;
   border-radius: var(--radio-tarjeta);
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .primary {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import { findExercise } from '../../shared/platform/exercises';
 import { ExerciseSheet } from '../exercises/ExerciseSheet';
 import { formatCountdown, formatLoad, formatReps } from '../format';
@@ -70,21 +70,16 @@ function SetStrip({ session }: { session: WorkoutSession }) {
 
 function ExerciseHeader({
   session,
+  titleRef,
   isResting,
   onOpen,
 }: {
   session: WorkoutSession;
+  titleRef: Ref<HTMLHeadingElement>;
   isResting: boolean;
   onOpen: () => void;
 }) {
   const entry = currentEntry(session);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const entryId = entry.id;
-
-  useEffect(() => {
-    if (entryId) titleRef.current?.focus({ preventScroll: true });
-  }, [entryId]);
-
   return (
     <header className={styles.exercise}>
       <p className={styles.kicker}>
@@ -111,6 +106,19 @@ function ExerciseHeader({
   );
 }
 
+const isFocusLost = (): boolean => {
+  const { activeElement } = document;
+  return (
+    activeElement === null || activeElement === document.body || activeElement.matches(':disabled')
+  );
+};
+
+function setMessage(session: WorkoutSession): string {
+  const entry = currentEntry(session);
+  const number = setsOf(session, entry.id).length + 1;
+  return `Sigue ${findExercise(entry.exerciseId)?.name}, serie ${number} de ${entry.sets}.`;
+}
+
 export function WorkoutScreen({ session }: { session: WorkoutSession }) {
   const { store } = useServices();
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null);
@@ -118,17 +126,36 @@ export function WorkoutScreen({ session }: { session: WorkoutSession }) {
   const stage = stageOf(session);
   const total = plannedSets(session.entries);
   const done = session.sets.length;
+  const position = `${stage}/${done}/${session.currentEntryId}`;
+  const [spoken, setSpoken] = useState('');
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const controlRef = useRef<HTMLButtonElement>(null);
+  const focusedPosition = useRef('');
+  const isMovingToExercise = useRef(true);
   useWakeLock();
+
+  useEffect(() => {
+    if (focusedPosition.current === position) return;
+    focusedPosition.current = position;
+    if (isMovingToExercise.current) titleRef.current?.focus({ preventScroll: true });
+    else if (isFocusLost()) controlRef.current?.focus({ preventScroll: true });
+    isMovingToExercise.current = false;
+  }, [position]);
 
   const apply = (action: WorkoutAction) => void store.applyToWorkout(action);
   const closeSheet = () => setOpenSheet(null);
   const logSet = () => {
     unlockRestSound();
     setRestMessage(null);
+    const number = setsOf(session, session.currentEntryId).length + 1;
+    const { restSeconds } = currentEntry(session);
+    const next = restSeconds > 0 ? ` Descanso de ${formatCountdown(restSeconds * 1000)}.` : '';
+    setSpoken(`Serie ${number} registrada.${next}`);
     apply({ type: 'log-set', now: Date.now() });
   };
   const finishRest = (overdueMs: number | null) => {
     setRestMessage(restEndMessage(overdueMs));
+    setSpoken(setMessage(session));
     apply({ type: 'finish-rest' });
   };
 
@@ -158,14 +185,19 @@ export function WorkoutScreen({ session }: { session: WorkoutSession }) {
         <p role="status" className={styles.restMessage}>
           {stage === 'set' ? restMessage : null}
         </p>
+        <p role="status" className="visually-hidden">
+          {spoken}
+        </p>
         <ExerciseHeader
           session={session}
+          titleRef={titleRef}
           isResting={stage === 'rest'}
           onOpen={() => setOpenSheet('exercise')}
         />
         <div className={styles.controls}>
           {stage === 'rest' && session.rest ? (
             <RestStage
+              skipRef={controlRef}
               rest={session.rest}
               onExtend={(seconds) => apply({ type: 'extend-rest', seconds, now: Date.now() })}
               onFinish={finishRest}
@@ -174,6 +206,7 @@ export function WorkoutScreen({ session }: { session: WorkoutSession }) {
             <SetStage
               key={`${session.currentEntryId}/${done}`}
               session={session}
+              logRef={controlRef}
               onChange={(draft) => apply({ type: 'change-draft', draft })}
               onLog={logSet}
             />
@@ -195,6 +228,7 @@ export function WorkoutScreen({ session }: { session: WorkoutSession }) {
               icon="skip-forward"
               onClick={() => {
                 setRestMessage(null);
+                isMovingToExercise.current = true;
                 apply({ type: 'skip-exercise' });
               }}
             >
@@ -217,6 +251,7 @@ export function WorkoutScreen({ session }: { session: WorkoutSession }) {
           onGoTo={(entryId) => {
             closeSheet();
             setRestMessage(null);
+            isMovingToExercise.current = entryId !== session.currentEntryId;
             apply({ type: 'go-to', entryId });
           }}
           onEnd={() => setOpenSheet('end')}

@@ -36,7 +36,11 @@ export function splitInBatches(events: readonly ClientEvent[]): ClientEvent[][] 
   return batch.length > 0 ? [...batches, batch] : batches;
 }
 
-export type SendResult = 'sent' | 'incomplete' | Exclude<ApiFailureOutcome['kind'], 'rejected'>;
+export type SendResult =
+  | 'sent'
+  | 'incomplete'
+  | 'storage-full'
+  | Exclude<ApiFailureOutcome['kind'], 'rejected'>;
 
 export interface QueueSender {
   events: readonly ClientEvent[];
@@ -54,12 +58,12 @@ export async function sendQueue(sender: QueueSender): Promise<SendResult> {
       const accepted = new Set(outcome.value.accepted);
       const confirmed = batch.filter(({ id }) => accepted.has(id)).map(({ id }) => id);
       if (confirmed.length > 0) await sender.acknowledge(confirmed);
-      if (confirmed.length < batch.length) result = 'incomplete';
+      if (confirmed.length < batch.length && result === 'sent') result = 'incomplete';
       continue;
     }
     if (outcome.kind !== 'rejected') return outcome.kind;
     if (outcome.status === STORAGE_FULL_STATUS) {
-      result = 'incomplete';
+      result = 'storage-full';
       continue;
     }
     if (!PERMANENT_STATUSES.includes(outcome.status)) return 'unavailable';

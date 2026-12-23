@@ -17,13 +17,13 @@
 
 .terms h2 {
   margin-bottom: var(--esp-1);
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.3;
 }
 
 .terms p {
   color: var(--color-texto-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-wrap: pretty;
 }
 
@@ -43,5 +43,5 @@
 }
 
 .leaving h2 {
-  font-size: 17px;
+  font-size: 1.0625rem;
 }

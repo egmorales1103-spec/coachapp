@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { EVENT_LIMITS } from '../../shared/platform/client-events';
 import { formatKilos, formatLoad, parseKilos } from '../format';
 import { Button } from '../ui/Button';
@@ -20,11 +21,12 @@ const nextLoad = (grams: number | null, direction: 1 | -1): number | null => {
 
 interface SetStageProps {
   session: WorkoutSession;
+  logRef: Ref<HTMLButtonElement>;
   onChange: (draft: Partial<SetDraft>) => void;
   onLog: () => void;
 }
 
-export function SetStage({ session, onChange, onLog }: SetStageProps) {
+export function SetStage({ session, logRef, onChange, onLog }: SetStageProps) {
   const entry = currentEntry(session);
   const setNumber = setsOf(session, entry.id).length + 1;
   const reference = referenceSet(session, entry, setNumber);
@@ -63,7 +65,7 @@ export function SetStage({ session, onChange, onLog }: SetStageProps) {
         onStep={(direction) => onChange({ loadGrams: nextLoad(loadGrams, direction) })}
         onType={typeLoad}
       />
-      <Button variant="primary" isBlock isLarge icon="check" onClick={onLog}>
+      <Button ref={logRef} variant="primary" isBlock isLarge icon="check" onClick={onLog}>
         Registrar serie {setNumber}
       </Button>
     </section>

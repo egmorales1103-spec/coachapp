@@ -22,7 +22,7 @@
     "test": "vitest run",
     "e2e:cliente": "npm run build:cliente && playwright test --config e2e/client/playwright.config.ts",
     "e2e:visor": "playwright test --config e2e/viewer/playwright.config.ts",
-    "e2e:plataforma": "npm run build && playwright test --config e2e/platform/playwright.config.ts",
+    "e2e:plataforma": "npm run build && playwright test --config e2e/client-platform/playwright.config.ts",
     "humo": "npm run build && node e2e/humo.mjs",
     "humo:plataforma": "npm run build && playwright test --config e2e/platform/playwright.config.ts",
     "plataforma": "node scripts/plataforma.mjs",

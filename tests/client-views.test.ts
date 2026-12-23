@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { deletionRequestedOn, planOffers, statusOf } from '../src/client/account/account-view';
 import { exercisesFor, muscleGroups, NO_FILTER } from '../src/client/body/muscle-view';
 import type { QueuedRecord } from '../src/client/data/local-records';
-import { doneMealsOn, mealsOn, weekOf } from '../src/client/diet/diet-view';
+import { doneMealsOn, mealsOn, nextChangeAt, weekOf } from '../src/client/diet/diet-view';
 import { invitationFromHash } from '../src/client/entry/invitation-address';
 import {
   formatCountdown,
@@ -30,6 +30,17 @@ const planRequest = (requestedAt: Date): ClientEvent => ({
   planId: 2,
   planName: 'Pareja',
   requestedAt: requestedAt.toISOString(),
+});
+
+const mealCheck = (id: number, isDone: boolean, minute: number): ClientEvent => ({
+  type: 'meal-check',
+  id: fakeId(id),
+  dietId: fakeId(3),
+  mealId: fakeId(31),
+  mealName: 'Desayuno',
+  checkedOn: TODAY,
+  isDone,
+  changedAt: new Date(2026, 11, 23, 7, minute).toISOString(),
 });
 
 describe('Hoy', () => {
@@ -152,19 +163,24 @@ describe('Dieta', () => {
   });
 
   test('manda la última marca aunque llegue desordenada', () => {
-    const check = (id: number, isDone: boolean, minute: number): ClientEvent => ({
-      type: 'meal-check',
-      id: fakeId(id),
-      dietId: fakeId(3),
-      mealId: fakeId(31),
-      mealName: 'Desayuno',
-      checkedOn: TODAY,
-      isDone,
-      changedAt: new Date(2026, 11, 23, 7, minute).toISOString(),
-    });
-    expect(doneMealsOn([check(2, false, 5), check(1, true, 1)], TODAY).size).toBe(0);
-    expect(doneMealsOn([check(2, true, 5), check(1, false, 1)], TODAY).size).toBe(1);
-    expect(doneMealsOn([check(1, true, 1)], addDays(TODAY, 1)).size).toBe(0);
+    expect(doneMealsOn([mealCheck(2, false, 5), mealCheck(1, true, 1)], TODAY).size).toBe(0);
+    expect(doneMealsOn([mealCheck(2, true, 5), mealCheck(1, false, 1)], TODAY).size).toBe(1);
+    expect(doneMealsOn([mealCheck(1, true, 1)], addDays(TODAY, 1)).size).toBe(0);
+  });
+
+  test('con el reloj atrasado el último toque sigue siendo el que vale', () => {
+    const first = mealCheck(1, true, 5);
+    if (first.type !== 'meal-check') throw new Error('Falta la marca ficticia');
+    const { mealId, checkedOn: date, changedAt } = first;
+    const late = new Date(Date.parse(changedAt) - 3_600_000);
+    const next = nextChangeAt([first], { mealId, date, now: late });
+    expect(Date.parse(next)).toBe(Date.parse(changedAt) + 1);
+    expect(
+      doneMealsOn([{ ...first, id: fakeId(2), isDone: false, changedAt: next }, first], date).size,
+    ).toBe(0);
+    expect(nextChangeAt([first], { mealId: fakeId(99), date, now: late })).toBe(late.toISOString());
+    const ahead = new Date(Date.parse(changedAt) + 60_000);
+    expect(nextChangeAt([first], { mealId, date, now: ahead })).toBe(ahead.toISOString());
   });
 
   test('la semana empieza el lunes', () => {

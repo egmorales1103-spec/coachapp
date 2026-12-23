@@ -53,7 +53,7 @@
 
 .detail {
   color: var(--color-texto-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .actions {

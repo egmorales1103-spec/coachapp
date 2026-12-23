@@ -1,8 +1,9 @@
 .row,
 .action {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--esp-3);
+  gap: var(--esp-2) var(--esp-3);
   width: 100%;
   min-height: 64px;
   padding: var(--esp-3) var(--relleno);
@@ -39,7 +40,7 @@
 
 .text {
   display: grid;
-  flex: 1;
+  flex: 1 1 4.8rem;
   gap: 2px;
   min-width: 0;
 }

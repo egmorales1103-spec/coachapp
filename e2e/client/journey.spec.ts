@@ -4,7 +4,7 @@ import {
   fakeInvitationPath,
   OTHER_FAKE_CODE,
 } from '../../tests/support/fake-client-platform';
-import { enterWithLink, expect, openSection, test, waitForOfflineReady } from './client-test';
+import { enterWithLink, expect, openSection, test, waitForWorker } from './client-test';
 
 const eventsOf = (platform: { clients: Map<string, { events: { type: string }[] }> }) =>
   platform.clients.get(FAKE_CODE)?.events ?? [];
@@ -68,7 +68,7 @@ test('entrena completo con recarga a la mitad y un corte de internet', async ({
   platform,
 }) => {
   await enterWithLink(page);
-  await waitForOfflineReady(page);
+  await waitForWorker(page);
   await page.getByRole('button', { name: 'Empezar' }).click();
   await page.getByRole('button', { name: 'Una repetición más' }).click();
   await page.getByRole('button', { name: 'Registrar serie 1' }).click();
@@ -185,7 +185,7 @@ test('al retirar el acceso borra los datos y no los mezcla con otro cliente', as
 
 test('nunca guarda respuestas de la API en la caché', async ({ page }) => {
   await enterWithLink(page);
-  await waitForOfflineReady(page);
+  await waitForWorker(page);
   await page.reload();
   const cached = await page.evaluate(async () => {
     const names = await caches.keys();
@@ -209,18 +209,18 @@ test('nada se sale a lo ancho y todo lo tocable mide 44 px', async ({ page }) =>
   await enterWithLink(page);
   for (const name of ['Hoy', 'Rutinas', 'Dieta', 'Cuerpo', 'Cuenta']) {
     await openSection(page, name);
-    const report = await page.evaluate(() => {
+    const report = await page.evaluate((screenWidth) => {
       const isSmall = (element: Element) => {
         const { width, height } = element.getBoundingClientRect();
         return width > 1 && height > 1 && (width < 43.5 || height < 43.5);
       };
       return {
-        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        overflow: document.documentElement.scrollWidth - screenWidth,
         small: [...document.querySelectorAll('button, a[href], label:has(input)')]
           .filter(isSmall)
           .map((element) => element.textContent),
       };
-    });
+    }, page.viewportSize()?.width ?? 0);
     expect(report, name).toEqual({ overflow: 0, small: [] });
   }
 });

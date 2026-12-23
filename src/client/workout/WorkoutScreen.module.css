@@ -83,13 +83,13 @@
 
 .kicker {
   color: var(--color-texto-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
 }
 
 .name {
   margin: 2px 0 6px;
-  font-size: 30px;
+  font-size: 1.875rem;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
@@ -106,7 +106,7 @@
 .note {
   margin-top: var(--esp-2);
   color: var(--color-texto);
-  font-size: 15px;
+  font-size: 0.9375rem;
   white-space: pre-wrap;
 }
 
@@ -120,8 +120,8 @@
 .chip {
   display: grid;
   place-items: center;
-  min-width: 32px;
-  height: 32px;
+  min-width: 2rem;
+  min-height: 2rem;
   padding: 0 10px;
   border-radius: var(--radio-pildora);
   background: var(--color-superficie-1);
@@ -152,11 +152,12 @@
 
 .secondary {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   margin: 0 calc(var(--esp-2) * -1);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .main {
     display: grid;
     flex: 1;
@@ -182,10 +183,10 @@
   }
 
   .name {
-    font-size: 44px;
+    font-size: 2.75rem;
   }
 
   .goal {
-    font-size: 18px;
+    font-size: 1.125rem;
   }
 }

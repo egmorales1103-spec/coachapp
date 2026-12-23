@@ -20,6 +20,6 @@
   flex-wrap: wrap;
   gap: 2px var(--esp-4);
   color: var(--color-texto-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
 }

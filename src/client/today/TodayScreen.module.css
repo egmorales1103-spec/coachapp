@@ -45,7 +45,7 @@
 .mealSummary {
   overflow: hidden;
   color: var(--color-texto-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -54,7 +54,7 @@
   color: var(--color-texto-2);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .layout {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     gap: var(--esp-6);

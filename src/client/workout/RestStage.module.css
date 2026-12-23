@@ -42,7 +42,7 @@
 
 .time {
   color: var(--color-texto);
-  font-size: clamp(56px, 11dvh, var(--texto-reloj));
+  font-size: clamp(56px, 11dvh, min(var(--texto-reloj), 25vw));
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.04em;
