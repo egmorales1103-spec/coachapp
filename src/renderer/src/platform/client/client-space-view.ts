@@ -346,6 +346,11 @@ export const workoutShare = ({ sets, plannedSets }: WorkoutProgress): number =>
 export const newestFirst = (workouts: readonly WorkoutResult[]): WorkoutResult[] =>
   [...workouts].sort((first, second) => second.startedAt.localeCompare(first.startedAt));
 
+export const planRequestKey = ({
+  contactId,
+  uid,
+}: Pick<PlanRequest, 'contactId' | 'uid'>): string => `${contactId}/${uid}`;
+
 export const pendingFirst = (requests: readonly PlanRequest[]): PlanRequest[] =>
   [...requests].sort((first, second) => {
     const isFirstPending = first.resolvedAt === null;

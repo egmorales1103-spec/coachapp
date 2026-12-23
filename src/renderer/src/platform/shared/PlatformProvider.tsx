@@ -21,6 +21,8 @@ type PlatformController = {
   isClientAccessEnabled: boolean;
   sync: () => Promise<void>;
   renameCoach: (name: string) => Promise<Outcome<PlatformStatus>>;
+  removeUnknownAccess: (uid: string) => Promise<Outcome<PlatformStatus>>;
+  changeServer: () => Promise<Outcome<PlatformStatus>>;
 };
 
 const PlatformContext = createContext<PlatformController | null>(null);
@@ -43,12 +45,12 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       if (isCurrent) applyOutcome(outcome);
     };
     void applyResult(() => platformApi.getPlatformStatus());
-    const unsubscribe = platformApi.onPlatformStatus?.((result) => {
+    const unsubscribe = platformApi.onPlatformStatus((result) => {
       void applyResult(() => Promise.resolve(result));
     });
     return () => {
       isCurrent = false;
-      unsubscribe?.();
+      unsubscribe();
     };
   }, [applyOutcome]);
 
@@ -61,14 +63,41 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     setIsSyncing(false);
   }, [applyOutcome]);
 
-  const renameCoach = useCallback(async (name: string) => {
-    const outcome = await request(
-      () => platformApi.renameCoach({ name }),
-      'No se pudo guardar tu nombre. Intentá de nuevo.',
-    );
-    if (outcome.ok) setStatus(outcome.value);
-    return outcome;
-  }, []);
+  const changeStatus = useCallback(
+    async (call: () => Promise<Result<PlatformStatus>>, fallback: string) => {
+      const outcome = await request(call, fallback);
+      if (outcome.ok) setStatus(outcome.value);
+      return outcome;
+    },
+    [],
+  );
+
+  const renameCoach = useCallback(
+    (name: string) =>
+      changeStatus(
+        () => platformApi.renameCoach({ name }),
+        'No se pudo guardar tu nombre. Intentá de nuevo.',
+      ),
+    [changeStatus],
+  );
+
+  const removeUnknownAccess = useCallback(
+    (uid: string) =>
+      changeStatus(
+        () => platformApi.removeUnknownAccess({ uid }),
+        'No se pudo retirar el acceso. Intentá de nuevo.',
+      ),
+    [changeStatus],
+  );
+
+  const changeServer = useCallback(
+    () =>
+      changeStatus(
+        () => platformApi.changeServer({ abandonsPendingRemovals: true }),
+        'No se pudo cambiar de servidor. Intentá de nuevo.',
+      ),
+    [changeStatus],
+  );
 
   const controller = useMemo(
     () => ({
@@ -78,8 +107,10 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       isClientAccessEnabled: status?.isEnabled === true,
       sync,
       renameCoach,
+      removeUnknownAccess,
+      changeServer,
     }),
-    [status, failure, isSyncing, sync, renameCoach],
+    [status, failure, isSyncing, sync, renameCoach, removeUnknownAccess, changeServer],
   );
 
   return <PlatformContext.Provider value={controller}>{children}</PlatformContext.Provider>;

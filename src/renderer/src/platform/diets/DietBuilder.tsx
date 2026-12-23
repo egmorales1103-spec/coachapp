@@ -7,7 +7,7 @@ import { TextAreaField } from '../../components/TextAreaField';
 import { TextField } from '../../components/TextField';
 import { fieldKey, HEALTH_REMINDER, NAME_ERROR_KEY } from '../shared/form-view';
 import { ProgramEditorFrame } from '../shared/ProgramEditorFrame';
-import { localDate } from '../shared/time-view';
+import { localDate, readClock } from '../shared/time-view';
 import { UndoBar } from '../shared/UndoBar';
 import { useFieldFocus } from '../shared/use-field-focus';
 import { type ProgramOwner, useProgramEditor } from '../shared/use-program-editor';
@@ -191,7 +191,7 @@ function DayPreview({ meals }: { meals: readonly MealForm[] }) {
           {visibleMeals.map((meal) => (
             <li key={meal.id}>
               <span className={styles.previewTime}>
-                {meal.time || <Icon name="clock-3" size={14} label="Sin hora" />}
+                {readClock(meal.time) ?? <Icon name="clock-3" size={14} label="Sin hora" />}
               </span>
               <span className={styles.previewText}>
                 <strong>{meal.name || 'Sin nombre'}</strong>

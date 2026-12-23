@@ -15,6 +15,7 @@ import {
   NAME_ERROR_KEY,
   newId,
 } from '../shared/form-view';
+import { readClock } from '../shared/time-view';
 
 export type MealForm = {
   id: string;
@@ -104,6 +105,9 @@ export function checkDiet(form: DietForm): DietCheck {
     if (meal.name.trim() === '') {
       errors[fieldKey(meal.id, 'name')] = 'Escribí un nombre para la comida.';
     }
+    if (meal.time.trim() !== '' && readClock(meal.time) === null) {
+      errors[fieldKey(meal.id, 'time')] = 'Usá una hora de 00:00 a 23:59.';
+    }
     if (meal.description.trim() === '') {
       errors[fieldKey(meal.id, 'description')] = 'Escribí las indicaciones de esta comida.';
     }
@@ -114,7 +118,7 @@ export function checkDiet(form: DietForm): DietCheck {
     name: form.name,
     body: {
       guidance: form.guidance,
-      meals: form.meals.map((meal) => ({ ...meal, time: meal.time === '' ? null : meal.time })),
+      meals: form.meals.map((meal) => ({ ...meal, time: readClock(meal.time) })),
     },
   });
   return parsed.ok
@@ -125,12 +129,12 @@ export function checkDiet(form: DietForm): DietCheck {
       };
 }
 
-const timeOrder = (time: string): string => (time === '' ? '99:99' : time);
+const timeOrder = ({ time }: MealForm): string => readClock(time) ?? '99:99';
 
 export function mealsOnWeekday(meals: readonly MealForm[], weekday: number): MealForm[] {
   return meals
     .filter(({ weekdays }) => weekdays.length === 0 || weekdays.includes(weekday))
-    .sort((first, second) => timeOrder(first.time).localeCompare(timeOrder(second.time)));
+    .sort((first, second) => timeOrder(first).localeCompare(timeOrder(second)));
 }
 
 export const mealCountLabel = (count: number): string =>

@@ -10,6 +10,7 @@ import {
   removeMeal,
   restoreMeal,
 } from '../src/renderer/src/platform/diets/diet-view';
+import { readClock } from '../src/renderer/src/platform/shared/time-view';
 import {
   programLines,
   programSummary,
@@ -65,6 +66,21 @@ describe('armar una dieta', () => {
       `${DINNER_ID}.name`,
       `${DINNER_ID}.description`,
     ]);
+  });
+
+  test('entiende la hora escrita de varias formas y rechaza la que no existe', () => {
+    expect(['7', '730', '7:30', '19.15', '0000'].map(readClock)).toEqual([
+      '07:00',
+      '07:30',
+      '07:30',
+      '19:15',
+      '00:00',
+    ]);
+    expect(['24:00', '12:60', '7:3', 'tarde', ''].map(readClock)).toEqual(Array(5).fill(null));
+    const [dinner] = form.meals;
+    if (!dinner) throw new Error('Faltan comidas de prueba');
+    const checked = checkDiet({ ...form, meals: [{ ...dinner, time: '25:00' }] });
+    expect(checked.ok ? [] : Object.keys(checked.errors)).toEqual([`${DINNER_ID}.time`]);
   });
 
   test('muestra las comidas de un día en orden de hora', () => {

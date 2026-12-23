@@ -12,6 +12,10 @@ import {
   workoutSetsLabel,
   workoutShare,
 } from '../src/renderer/src/platform/client/client-space-view';
+import {
+  serverChangeView,
+  unknownAccessView,
+} from '../src/renderer/src/platform/status/platform-alerts-view';
 import { syncView } from '../src/renderer/src/platform/status/sync-view';
 import type {
   PlanRequest,
@@ -198,6 +202,8 @@ describe('estado de sincronización', () => {
     lastSyncedAt: hoursFromNow(-1),
     outcome: 'synced',
     message: null,
+    unknownAccesses: [],
+    blockedServerChange: null,
   };
 
   test('sin internet no se presenta como error', () => {
@@ -222,5 +228,30 @@ describe('estado de sincronización', () => {
     expect(
       syncView({ ...status, outcome: 'rejected', message: 'Clave vencida.' }, null, NOW),
     ).toMatchObject({ tone: 'problem', detail: 'Clave vencida.' });
+    expect(
+      syncView({ ...status, message: 'Una persona ya no tenía acceso.' }, null, NOW),
+    ).toMatchObject({ tone: 'problem', detail: 'Una persona ya no tenía acceso.' });
+  });
+
+  test('un cambio de servidor en pausa va antes que cualquier otro estado', () => {
+    const blockedServerChange = { previousUrl: 'http://127.0.0.1:4000', pendingRemovals: 1 };
+    expect(syncView({ ...status, outcome: 'rejected', blockedServerChange }, null, NOW).title).toBe(
+      'Sincronización en pausa',
+    );
+    const view = serverChangeView(blockedServerChange);
+    expect(view.detail).toContain(
+      'queda 1 acceso por retirar en el anterior (http://127.0.0.1:4000)',
+    );
+    expect(view.effects[0]).toContain('esa persona puede');
+  });
+
+  test('describe un acceso sin dueño con o sin nombre e ingreso', () => {
+    expect(
+      unknownAccessView({ uid: 'a', name: 'Rosa Inventada', joinedAt: hoursFromNow(-2) }, NOW),
+    ).toMatchObject({ title: 'Rosa Inventada', detail: 'Ingresó hace 2 h' });
+    expect(unknownAccessView({ uid: 'b', name: null, joinedAt: null }, NOW)).toMatchObject({
+      title: 'Sin nombre publicado',
+      detail: 'Todavía no ingresó',
+    });
   });
 });

@@ -20,6 +20,14 @@ export const localDate = (instant: Date): IsoDate =>
 export const clockLabel = (instant: Date): string =>
   `${pad(instant.getHours())}:${pad(instant.getMinutes())}`;
 
+const TYPED_CLOCK = /^(\d{1,2})[:.]?(\d{2})?$/;
+
+export function readClock(text: string): string | null {
+  const [, hours, minutes = '00'] = TYPED_CLOCK.exec(text.trim()) ?? [];
+  if (hours === undefined || Number(hours) > 23 || Number(minutes) > 59) return null;
+  return `${hours.padStart(2, '0')}:${minutes}`;
+}
+
 export function dayLabel(date: string, today: IsoDate): string {
   if (date === today) return 'Hoy';
   if (date === addDays(today, -1)) return 'Ayer';

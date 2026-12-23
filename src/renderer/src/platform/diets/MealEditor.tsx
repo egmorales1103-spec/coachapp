@@ -5,6 +5,7 @@ import { IconButton } from '../../components/IconButton';
 import { TextAreaField } from '../../components/TextAreaField';
 import { TextField } from '../../components/TextField';
 import { type FieldErrors, fieldKey } from '../shared/form-view';
+import { readClock } from '../shared/time-view';
 import { WeekdayPicker } from '../shared/WeekdayPicker';
 import { EVERY_DAY_LABEL, weekdaysLabel } from '../shared/weekdays-view';
 import type { MealForm } from './diet-view';
@@ -59,8 +60,17 @@ export function MealEditor({
           <div className={styles.time}>
             <TextField
               label="Hora (opcional)"
-              type="time"
+              placeholder="Ej.: 19:30"
+              data-field={fieldKey(meal.id, 'time')}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={5}
               value={meal.time}
+              error={errors[fieldKey(meal.id, 'time')]}
+              onBlur={() => {
+                const time = readClock(meal.time);
+                if (time !== null && time !== meal.time) onChange({ time });
+              }}
               onChange={(event) => onChange({ time: event.target.value })}
             />
           </div>

@@ -15,6 +15,8 @@ const SCENARIOS: readonly Scenario[] = [
   'vacio',
   'sin-nombre',
   'pide-borrado',
+  'sin-dueno',
+  'cambio-servidor',
 ];
 
 const requested = new URLSearchParams(window.location.search).get('escenario');

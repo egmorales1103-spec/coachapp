@@ -21,7 +21,9 @@ export type Scenario =
   | 'apagado'
   | 'vacio'
   | 'sin-nombre'
-  | 'pide-borrado';
+  | 'pide-borrado'
+  | 'sin-dueno'
+  | 'cambio-servidor';
 
 const SERVER_URL = 'http://127.0.0.1:4310';
 const HOUR_MS = 3_600_000;
@@ -168,7 +170,24 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
     lastSyncedAt: isEmpty ? null : new Date(Date.now() - 4 * 60_000).toISOString(),
     outcome: 'synced',
     message: null,
+    unknownAccesses:
+      scenario === 'sin-dueno'
+        ? [
+            { uid: crypto.randomUUID(), name: 'Rosa Inventada Mora', joinedAt: daysAgo(12, 8) },
+            { uid: crypto.randomUUID(), name: null, joinedAt: null },
+          ]
+        : [],
+    blockedServerChange: null,
   };
+  if (scenario === 'cambio-servidor') {
+    status = {
+      ...status,
+      outcome: 'rejected',
+      pendingUploads: 2,
+      message: 'Cambió la dirección del servidor de clientes.',
+      blockedServerChange: { previousUrl: 'http://192.168.0.20:4310', pendingRemovals: 2 },
+    };
+  }
   if (isOffline) status = { ...status, outcome: 'offline' };
   if (scenario === 'error') {
     status = {
@@ -332,12 +351,28 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
       changeSpace(contactId, { sharesBilling: isShared });
       return wait(ok(readSpace(contactId)));
     },
-    resolvePlanRequest: ({ uid }) => {
-      const contactId = requests.find((request) => request.uid === uid)?.contactId ?? 0;
+    resolvePlanRequest: ({ uid, contactId = 0 }) => {
       requests = requests.map((request) =>
-        request.uid === uid ? { ...request, resolvedAt: new Date().toISOString() } : request,
+        request.uid === uid && request.contactId === contactId
+          ? { ...request, resolvedAt: new Date().toISOString() }
+          : request,
       );
       return wait(ok(readSpace(contactId)));
+    },
+    removeUnknownAccess: ({ uid }) => {
+      changeStatus({
+        unknownAccesses: status.unknownAccesses.filter((known) => known.uid !== uid),
+      });
+      return wait(ok(status));
+    },
+    changeServer: () => {
+      changeStatus({
+        blockedServerChange: null,
+        outcome: 'synced',
+        message: null,
+        pendingUploads: 0,
+      });
+      return wait(ok(status), 300);
     },
     onPlatformStatus: (listener) => {
       listeners.add(listener);

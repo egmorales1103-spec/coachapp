@@ -9,6 +9,7 @@ import { Switch } from '../../components/Switch';
 import { Tag } from '../../components/Tag';
 import { CoachNameDialog } from '../shared/CoachNameDialog';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
+import { EffectList } from '../shared/EffectList';
 import { usePlatform } from '../shared/PlatformProvider';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
@@ -25,6 +26,7 @@ import {
   CLIENT_SPACE_UNEXPECTED_MESSAGE,
   COACH_NAME_EMPTY_CODE,
   newestFirst,
+  planRequestKey,
   publishBlocker,
   publishView,
   REVOKE_EFFECTS,
@@ -316,9 +318,13 @@ export function ClientSpaceSection({
               <PlanRequests
                 requests={space.planRequests}
                 showsClient={false}
-                busyUid={busy}
-                onResolve={({ uid }) =>
-                  void changeSpace(uid, () => platformApi.resolvePlanRequest({ uid }), null)
+                busyKey={busy}
+                onResolve={(planRequest) =>
+                  void changeSpace(
+                    planRequestKey(planRequest),
+                    () => platformApi.resolvePlanRequest({ uid: planRequest.uid, contactId }),
+                    null,
+                  )
                 }
               />
             </div>
@@ -426,11 +432,7 @@ export function ClientSpaceSection({
             )
           }
         >
-          <ul className={styles.effects}>
-            {REVOKE_EFFECTS.map((effect) => (
-              <li key={effect}>{effect}</li>
-            ))}
-          </ul>
+          <EffectList effects={REVOKE_EFFECTS} />
         </ConfirmDialog>
       )}
     </section>

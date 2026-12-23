@@ -19,6 +19,7 @@ import { ActivityScreen } from './platform/activity/ActivityScreen';
 import { BodyScreen } from './platform/body/BodyScreen';
 import { LeaveGuardProvider, useRequestLeave } from './platform/shared/LeaveGuard';
 import { PlatformProvider, usePlatform } from './platform/shared/PlatformProvider';
+import { PlatformAlerts } from './platform/status/PlatformAlerts';
 import { SyncIndicator } from './platform/status/SyncIndicator';
 import { TemplatesScreen } from './platform/templates/TemplatesScreen';
 
@@ -140,6 +141,10 @@ function AppShell() {
       </aside>
       <main className={styles.main} data-wide={WIDE_SECTIONS.includes(section) || undefined}>
         <BackupNotice controller={backup} showActionMessage={section !== 'backup'} />
+        <PlatformAlerts
+          showsUnknownAccesses={section === 'dashboard'}
+          onReview={() => goTo('activity')}
+        />
         <GenerationNotice />
         {section === 'dashboard' && (
           <DashboardScreen key={navigationCount} onGoToContacts={() => goTo('contacts')} />

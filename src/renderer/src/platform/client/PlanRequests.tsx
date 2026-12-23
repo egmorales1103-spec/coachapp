@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import type { PlanRequest } from '../../../../shared/platform/coach-ipc';
 import { Button } from '../../components/Button';
 import { elapsedLabel } from '../shared/time-view';
-import { pendingFirst } from './client-space-view';
+import { pendingFirst, planRequestKey } from './client-space-view';
 import styles from './PlanRequests.module.css';
 
 type PlanRequestsProps = {
   requests: readonly PlanRequest[];
   showsClient: boolean;
-  busyUid: string | null;
+  busyKey: string | null;
   onResolve: (request: PlanRequest) => void;
   secondaryAction?: (request: PlanRequest) => ReactNode;
 };
@@ -16,7 +16,7 @@ type PlanRequestsProps = {
 export function PlanRequests({
   requests,
   showsClient,
-  busyUid,
+  busyKey,
   onResolve,
   secondaryAction,
 }: PlanRequestsProps) {
@@ -25,7 +25,7 @@ export function PlanRequests({
   return (
     <ul className={styles.requests}>
       {pendingFirst(requests).map((request) => (
-        <li key={request.uid}>
+        <li key={planRequestKey(request)}>
           <div className={styles.text}>
             <span className={styles.name}>
               {showsClient ? request.contactName : `Pidió el plan ${request.planName}`}
@@ -41,7 +41,7 @@ export function PlanRequests({
               {secondaryAction?.(request)}
               <Button
                 icon="check"
-                isLoading={busyUid === request.uid}
+                isLoading={busyKey === planRequestKey(request)}
                 onClick={() => onResolve(request)}
                 aria-label={`Marcar como atendido el pedido de ${request.planName} de ${request.contactName}`}
               >

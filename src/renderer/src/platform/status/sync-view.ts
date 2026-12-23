@@ -18,7 +18,15 @@ const pendingLabel = (count: number): string =>
   countLabel(count, 'cambio pendiente', 'cambios pendientes');
 
 export function syncView(status: PlatformStatus, failure: string | null, now: Date): SyncView {
-  const { outcome, pendingUploads, lastSyncedAt, message } = status;
+  const { outcome, pendingUploads, lastSyncedAt, message, blockedServerChange } = status;
+  if (blockedServerChange !== null) {
+    return {
+      icon: 'cloud-alert',
+      tone: 'problem',
+      title: 'Sincronización en pausa',
+      detail: 'Cambió el servidor',
+    };
+  }
   if (failure !== null || outcome === 'rejected') {
     return {
       icon: 'cloud-alert',
@@ -46,6 +54,14 @@ export function syncView(status: PlatformStatus, failure: string | null, now: Da
   }
   if (outcome === 'never' || lastSyncedAt === null) {
     return { icon: 'cloud-upload', tone: 'waiting', title: 'Sin sincronizar aún', detail: null };
+  }
+  if (message !== null) {
+    return {
+      icon: 'cloud-alert',
+      tone: 'problem',
+      title: 'Sincronizado con avisos',
+      detail: message,
+    };
   }
   return {
     icon: 'cloud-check',

@@ -3,7 +3,7 @@ import type { PlanRequest, PlatformActivity } from '../../../../shared/platform/
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Notice } from '../../components/Notice';
-import { CLIENT_ACTION_UNEXPECTED_MESSAGE } from '../client/client-space-view';
+import { CLIENT_ACTION_UNEXPECTED_MESSAGE, planRequestKey } from '../client/client-space-view';
 import { PlanRequests } from '../client/PlanRequests';
 import { WorkoutItem } from '../client/WorkoutItem';
 import { CoachNameDialog } from '../shared/CoachNameDialog';
@@ -18,13 +18,14 @@ import {
   ACTIVITY_UNEXPECTED_MESSAGE,
   workoutsByDate,
 } from './activity-view';
+import { UnknownAccesses } from './UnknownAccesses';
 
 type ActivityScreenProps = { onOpenContact: (contactId: number) => void };
 
 export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
   const { status } = usePlatform();
   const [load, setLoad] = useState<Load<PlatformActivity>>({ status: 'loading' });
-  const [busyUid, setBusyUid] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
   const latestLoad = useRef(0);
@@ -44,15 +45,16 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
     if (lastSyncedAt !== undefined) void reload();
   }, [reload, lastSyncedAt]);
 
-  async function resolve({ uid }: PlanRequest) {
-    if (busyUid !== null) return;
-    setBusyUid(uid);
+  async function resolve(planRequest: PlanRequest) {
+    if (busyKey !== null) return;
+    setBusyKey(planRequestKey(planRequest));
     setError(null);
+    const { uid, contactId } = planRequest;
     const outcome = await request(
-      () => platformApi.resolvePlanRequest({ uid }),
+      () => platformApi.resolvePlanRequest({ uid, contactId }),
       CLIENT_ACTION_UNEXPECTED_MESSAGE,
     );
-    setBusyUid(null);
+    setBusyKey(null);
     if (!outcome.ok) setError(outcome.message);
     await reload();
   }
@@ -60,7 +62,12 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
   const activity = load.status === 'loaded' ? load.value : null;
   const pending = activity?.planRequests.filter(({ resolvedAt }) => resolvedAt === null) ?? [];
   const groups = workoutsByDate(activity?.workouts ?? [], localDate(new Date()));
-  const isEmpty = activity !== null && pending.length === 0 && groups.length === 0;
+  const unknownAccesses = status?.unknownAccesses ?? [];
+  const isEmpty =
+    unknownAccesses.length === 0 &&
+    activity !== null &&
+    pending.length === 0 &&
+    groups.length === 0;
   const coachName = status?.coachName.trim() ?? '';
 
   return (
@@ -100,13 +107,14 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
           description="Acá aparecen los entrenamientos que terminan tus clientes y los planes que te piden."
         />
       )}
+      <UnknownAccesses accesses={unknownAccesses} />
       {pending.length > 0 && (
         <section className={styles.card} aria-labelledby="activity-requests">
           <h2 id="activity-requests">Pedidos de plan</h2>
           <PlanRequests
             requests={pending}
             showsClient
-            busyUid={busyUid}
+            busyKey={busyKey}
             onResolve={(planRequest) => void resolve(planRequest)}
             secondaryAction={({ contactId, contactName }) => (
               <Button
@@ -127,7 +135,7 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
               <h3>{label}</h3>
               <ul>
                 {workouts.map((workout) => (
-                  <li key={workout.uid}>
+                  <li key={`${workout.contactId}/${workout.uid}`}>
                     <WorkoutItem
                       workout={workout}
                       title={workout.contactName}

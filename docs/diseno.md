@@ -193,6 +193,10 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 **Estado de sincronización**
 - Al pie de la barra lateral: ícono, una frase y «Sincronizar ahora». Sin internet es un estado normal, en gris; solo un rechazo del servidor usa color.
 
+**Avisos del servidor**
+- «Accesos sin dueño»: aviso en Inicio con «Revisar» y lista en Actividad, con el nombre publicado y desde cuándo ingresó. Retirar abre un diálogo.
+- Cambio de servidor en pausa: aviso en todas las secciones, porque nada se sincroniza hasta resolverlo.
+
 **Diálogo**
 - `<dialog>` nativo, `superficie-1`, con el radio más grande. Escape cierra y el foco vuelve a donde estaba.
 - Lo destructivo dice qué se borra y qué se conserva, con un botón que nombra la acción.
@@ -210,13 +214,16 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 - Se arrastran desde el asa; los botones de subir y bajar hacen lo mismo con el teclado.
 - Quitar no pide confirmación: abajo aparece la barra «Deshacer».
 
+**Hora**
+- Campo de texto en formato de 24 horas, igual en todos lados. Acepta «7», «730» o «7:30» y al salir escribe «07:30».
+
 **Tira de 14 días**
 - Una columna por día, en grises, y hoy en blanco. Cada día tiene su texto para lectores de pantalla («Ayer: 4 de 5 comidas marcadas»).
 
 **Serie registrada**
 - Una cápsula por serie. Menos repeticiones que las planeadas: color de aviso y flecha hacia abajo. Sin hacer: solo contorno y el texto «Sin hacer».
 
-Para ver estas pantallas con datos ficticios: `npx vite --config e2e/coach/vite.config.ts` y abrir `http://127.0.0.1:5199`. Con `?escenario=` se elige `normal`, `sin-internet`, `error`, `apagado`, `vacio`, `sin-nombre` o `pide-borrado`. El recorrido automático es `npx playwright test -c e2e/coach/playwright.config.ts` y usa el Chrome instalado.
+Para ver estas pantallas con datos ficticios: `npx vite --config e2e/coach/vite.config.ts` y abrir `http://127.0.0.1:5199`. Con `?escenario=` se elige `normal`, `sin-internet`, `error`, `apagado`, `vacio`, `sin-nombre`, `pide-borrado`, `sin-dueno` o `cambio-servidor`. El recorrido automático es `npx playwright test -c e2e/coach/playwright.config.ts` y usa el Chrome instalado.
 
 ## 7. Íconos
 
