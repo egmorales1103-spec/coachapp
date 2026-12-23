@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from 'electron';
-import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
+import { APP_ID, APP_NAME } from '../shared/app-config';
 import { IPC, IPC_EVENTS, type SystemStatus } from '../shared/ipc';
 import { backUpThenGenerateCharges } from './backup/daily';
 import {
@@ -30,6 +30,7 @@ import {
   updateContactHandler,
 } from './contacts/handlers';
 import { getDashboardHandler } from './dashboard/handler';
+import { resolveDataFolder } from './data-folder';
 import type { DatabaseKey } from './db/database-key';
 import { type AppDatabase, getSqliteVersion } from './db/open';
 import { describeStartupError } from './db/startup-error';
@@ -85,7 +86,11 @@ const windowTitle = usesFictitiousData ? `${APP_NAME} (datos ficticios)` : APP_N
 const UNEXPECTED_FAILURE_MESSAGE =
   'Ocurrió un error inesperado y la app se va a cerrar. Lo que ya habías guardado se conserva. Volvé a abrirla; si sigue pasando, avisá al soporte.';
 
-const dataPath = join(app.getPath('appData'), isDevelopment ? `${DATA_FOLDER}-dev` : DATA_FOLDER);
+const dataPath = resolveDataFolder({
+  appDataPath: app.getPath('appData'),
+  isPackaged: app.isPackaged,
+  env: process.env,
+});
 mkdirSync(dataPath, { recursive: true });
 app.setPath('userData', dataPath);
 app.setName(APP_NAME);
