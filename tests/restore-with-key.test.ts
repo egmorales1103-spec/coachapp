@@ -830,7 +830,7 @@ describe('restaurar una copia sin cifrar de una versión anterior', () => {
 
     const migrated = openInstallation(current);
 
-    expect(migrated.pragma('user_version', { simple: true })).toBe(4);
+    expect(migrated.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length);
     expect(version3DataOf(migrated)).toMatchObject(expected);
     const preMigrationCopies = readdirSync(dataFolder).filter(
       (name) => name.startsWith('datos.db.desde-v3-') && name.endsWith('.bak'),
