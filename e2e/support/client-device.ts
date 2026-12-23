@@ -104,6 +104,12 @@ export const mealCheckOf = ({ id, body }: PublishedDiet, daysAgo = 0): ClientEve
   };
 };
 
+export const deletionRequest = (): ClientEvent => ({
+  type: 'deletion-request',
+  id: randomUUID(),
+  requestedAt: minutesAgo(1),
+});
+
 export const planRequestOf = ({ plans }: ClientSnapshot): ClientEvent => {
   const [plan] = plans;
   if (!plan) throw new Error('Lo publicado no tiene planes');

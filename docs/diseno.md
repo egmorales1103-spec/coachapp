@@ -196,7 +196,16 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 **Avisos del servidor**
 - «Accesos sin dueño»: aviso en Inicio con «Revisar» y lista en Actividad, con el nombre publicado y desde cuándo ingresó. Retirar abre un diálogo.
 - Falta el nombre del coach: aviso con «Escribir tu nombre», que abre el dato ahí mismo.
+- Pedido de borrado de datos: aviso en Inicio, en Actividad y en la ficha, con la fecha en que vence el plazo de cinco días hábiles (lunes a viernes, sin descontar feriados).
 - Cambio de servidor en pausa: aviso en todas las secciones, porque nada se sincroniza hasta resolverlo.
+
+**Lo que ve el cliente**
+- La pantalla afirma algo del lado del cliente solo cuando se confirmó. Mientras tanto dice «Retiro pendiente», «Pendiente de subir» o «El código todavía no sirve», con la causa real: solo menciona la falta de internet cuando esa es la causa.
+- Un ex cliente con acceso abierto conserva «Espacio del cliente» con «Revocar acceso»; no se retira solo.
+- En los textos del coach no se dice «servidor»: se dice «internet» o «conexión».
+
+**Campos de texto**
+- Los tabuladores se cambian por espacios al escribir o pegar. El máximo cuenta igual que la validación: un emoji es un carácter.
 
 **Diálogo**
 - `<dialog>` nativo, `superficie-1`, con el radio más grande. Escape cierra y el foco vuelve a donde estaba.
@@ -224,7 +233,7 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 **Serie registrada**
 - Una cápsula por serie. Menos repeticiones que las planeadas: color de aviso y flecha hacia abajo. Sin hacer: solo contorno y el texto «Sin hacer».
 
-Para ver estas pantallas con datos ficticios: `npx vite --config e2e/coach/vite.config.ts` y abrir `http://127.0.0.1:5199`. Con `?escenario=` se elige `normal`, `sin-internet`, `error`, `apagado`, `vacio`, `sin-nombre`, `pide-borrado`, `sin-dueno` o `cambio-servidor`. El recorrido automático es `npx playwright test -c e2e/coach/playwright.config.ts` y usa el Chrome instalado.
+Para ver estas pantallas con datos ficticios: `npx vite --config e2e/coach/vite.config.ts` y abrir `http://127.0.0.1:5199`. Con `?escenario=` se elige `normal`, `sin-internet`, `error`, `apagado`, `vacio`, `sin-nombre`, `pide-borrado`, `sin-dueno`, `ex-cliente` o `cambio-servidor`. El recorrido automático es `npx playwright test -c e2e/coach/playwright.config.ts` y usa el Chrome instalado.
 
 El recorrido con la app y el servidor reales, en carpetas temporales, es `npm run humo:plataforma`. Las piezas para armar otros recorridos están en `e2e/support/`.
 

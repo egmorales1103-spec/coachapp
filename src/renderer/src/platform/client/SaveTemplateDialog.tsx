@@ -9,14 +9,14 @@ import { PROGRAM_SAVE_UNEXPECTED_MESSAGE } from '../templates/programs-view';
 
 type SaveTemplateDialogProps = {
   program: Program;
-  maxLength: number;
+  maxCharacters: number;
   onClose: () => void;
   onSaved: (name: string) => void;
 };
 
 export function SaveTemplateDialog({
   program,
-  maxLength,
+  maxCharacters,
   onClose,
   onSaved,
 }: SaveTemplateDialogProps) {
@@ -68,7 +68,7 @@ export function SaveTemplateDialog({
         <TextField
           label="Nombre de la plantilla"
           autoComplete="off"
-          maxCharacters={maxLength}
+          maxCharacters={maxCharacters}
           value={name}
           error={error}
           onChange={(event) => {

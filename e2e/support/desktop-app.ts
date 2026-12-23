@@ -144,6 +144,13 @@ export class DesktopApp {
     await expect(this.page.getByRole('heading', { level: 1, name })).toBeVisible();
   }
 
+  async reloadWindow(): Promise<void> {
+    if (this.#app === null) throw new Error('La app no está abierta');
+    await this.#app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.reload();
+    });
+  }
+
   async synchronize(): Promise<void> {
     await this.page.getByRole('button', { name: /^(Sincronizar ahora|Reintentar sinc)/ }).click();
   }

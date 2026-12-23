@@ -1,7 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { ClientDevice, mealCheckOf, planRequestOf, workoutOf } from '../support/client-device';
+import {
+  ClientDevice,
+  deletionRequest,
+  mealCheckOf,
+  planRequestOf,
+  workoutOf,
+} from '../support/client-device';
 import { DesktopApp } from '../support/desktop-app';
 import { PlatformServerProcess } from '../support/platform-server';
 import { createTemporaryFolder, removeTemporaryFolder } from '../support/temporary-folder';
@@ -104,7 +110,7 @@ async function publishNaming(page: Page): Promise<void> {
 async function invite(page: Page): Promise<string> {
   await button(page, /^(Invitar|Generar otro código|Volver a invitar)/).click();
   const code = await page.getByLabel(/^Código/).inputValue();
-  await expect(page.getByText('La invitación todavía no subió')).toBeHidden();
+  await expect(page.getByText('El código ya sirve')).toBeVisible();
   await button(page, 'Listo, ya lo copié').click();
   return code;
 }
@@ -165,7 +171,7 @@ it('el coach publica, el cliente entrena y el coach ve el resultado', async ({
 
   await app.openContact(CLIENT);
   await button(page, 'Revocar acceso').click();
-  await button(page, 'Revocar y borrar del servidor').click();
+  await button(page, 'Revocar y borrar lo publicado').click();
   await expect(page.getByText('Acceso revocado', { exact: true })).toBeVisible();
   await expect.poll(() => device.statusOfMySpace()).toBe(401);
   await expect(page.getByText('2 de 3 series')).toBeVisible();
@@ -227,7 +233,7 @@ it('un acceso que no está en esta computadora se avisa y se retira', async ({
   await expect(page.getByText(/^Ingresó hace/)).toBeVisible();
   expect(await device.statusOfMySpace()).toBe(200);
   await button(page, `Retirar el acceso de ${CLIENT}`).click();
-  await button(page, 'Retirar y borrar del servidor').click();
+  await button(page, 'Retirar y borrar lo publicado').click();
   await expect(page.getByRole('heading', { name: 'Accesos sin dueño' })).toBeHidden();
   await expect.poll(() => device.statusOfMySpace()).toBe(401);
 });
@@ -274,18 +280,163 @@ it('un retiro pendiente frena el cambio de servidor hasta confirmarlo', async ({
   await prepareClient(app, server);
   await server.stop();
   await button(app.page, 'Revocar acceso').click();
-  await button(app.page, 'Revocar y borrar del servidor').click();
-  await expect(app.page.getByText('Acceso revocado', { exact: true })).toBeVisible();
+  await button(app.page, 'Revocar y borrar lo publicado').click();
+  await expect(app.page.getByText('Retiro pendiente', { exact: true })).toBeVisible();
   await app.close();
 
   await app.open(await startServer());
   await app.unlock();
   const { page } = app;
   await expect(page.getByText('La sincronización está en pausa')).toBeVisible();
-  await button(page, 'Usar el servidor nuevo').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Usar el servidor nuevo' }).click();
+  await button(page, 'Usar la conexión nueva').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Usar la conexión nueva' }).click();
   await expect(page.getByText('La sincronización está en pausa')).toBeHidden();
   await expect(page.getByText('Al día', { exact: true })).toBeVisible();
+});
+
+it('sin conexión, lo que se le quita al cliente queda pendiente hasta confirmarse', async ({
+  startServer,
+  installApp,
+}) => {
+  const server = await startServer();
+  const app = installApp();
+  await openNewInstallation(app, server);
+  const device = await prepareClient(app, server);
+  await app.page.getByRole('switch').click();
+  await expect(app.page.getByText(/^Puede ver su plan/)).toBeVisible();
+  expect((await device.readSnapshot()).memberships).toHaveLength(1);
+
+  await server.stop();
+  await app.page.getByRole('switch').click();
+  await expect(
+    app.page.getByText(/^Pendiente\. .*mientras tanto los sigue viendo\.$/),
+  ).toBeVisible();
+  await expect(app.page.getByText('No ve su plan ni sus cobros.')).toBeHidden();
+  await app.close();
+  await server.start();
+  expect((await device.readSnapshot()).memberships).toHaveLength(1);
+  await app.open(server);
+  await app.unlock();
+  await app.openContact(CLIENT);
+  await expect(app.page.getByText('No ve su plan ni sus cobros.')).toBeVisible();
+  expect((await device.readSnapshot()).memberships).toHaveLength(0);
+
+  await server.stop();
+  await button(app.page, 'Revocar acceso').click();
+  await button(app.page, 'Revocar y borrar lo publicado').click();
+  await expect(app.page.getByText('Retiro pendiente', { exact: true })).toBeVisible();
+  await expect(
+    app.page.getByText('Se retira cuando haya internet. Mientras tanto todavía puede entrar.'),
+  ).toBeVisible();
+  await expect(app.page.getByText('Acceso revocado')).toBeHidden();
+  await app.close();
+  await server.start();
+  expect(await device.statusOfMySpace()).toBe(200);
+  await app.open(server);
+  await app.unlock();
+  await app.openContact(CLIENT);
+  await expect(app.page.getByText('Acceso revocado', { exact: true })).toBeVisible();
+  expect(await device.statusOfMySpace()).toBe(401);
+});
+
+it('publica el retiro de la última rutina y la última dieta', async ({
+  startServer,
+  installApp,
+}) => {
+  const server = await startServer();
+  const app = installApp();
+  await openNewInstallation(app, server);
+  const device = await prepareClient(app, server);
+  const { page } = app;
+  for (const name of ['Fuerza inicial', 'Semana tranquila']) {
+    await button(page, `Quitar ${name}`).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Quitar', exact: true }).click();
+    await expect(button(page, `Quitar ${name}`)).toBeHidden();
+  }
+  await button(page, 'Publicar cambios').click();
+  await expect(page.getByText('Tu cliente ya puede ver la última versión.')).toBeVisible();
+  expect(await device.readSnapshot()).toMatchObject({ routines: [], diet: null });
+});
+
+it('publicar antes de invitar avisa que falta la invitación', async ({
+  startServer,
+  installApp,
+}) => {
+  const app = installApp();
+  await openNewInstallation(app, await startServer());
+  await createRoutine(app, 'Fuerza inicial');
+  await app.createClient(CLIENT);
+  await assignTemplate(app, 'Rutinas', CLIENT);
+  await app.openContact(CLIENT);
+  await publishNaming(app.page);
+  await expect(
+    app.page.getByText('Quedó listo. Falta invitar a tu cliente para que lo vea.'),
+  ).toBeVisible();
+  await expect(app.page.getByText(/ya puede ver la última versión/)).toBeHidden();
+});
+
+it('a un ex cliente se le ofrece revocar y no se le retira solo', async ({
+  startServer,
+  installApp,
+}) => {
+  const server = await startServer();
+  const app = installApp();
+  await openNewInstallation(app, server);
+  const device = await prepareClient(app, server);
+  const { page } = app;
+  await button(page, /^Cerrar membresía/).click();
+  await button(page, 'Ver efecto').click();
+  await page.getByLabel('Pasar a ex cliente').check();
+  await button(page, 'Confirmar').click();
+  await expect(
+    page.getByText(`${CLIENT} ya no es cliente, pero todavía puede entrar`),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espacio del cliente' })).toBeFocused();
+  await expect(button(page, /^Publicar/)).toBeHidden();
+  await app.synchronize();
+  expect(await device.statusOfMySpace()).toBe(200);
+
+  await device.send([deletionRequest()]);
+  await app.synchronize();
+  await expect(page.getByText(`${CLIENT} pidió que borrés sus datos`)).toBeVisible();
+  for (const section of ['Inicio', 'Actividad']) {
+    await app.goTo(section);
+    await expect(page.getByText(/El plazo de 5 días hábiles vence/)).toBeVisible();
+  }
+  await button(page, `Ver ficha de ${CLIENT}`).first().click();
+  await button(page, 'Revocar acceso').first().click();
+  await button(page, 'Revocar y borrar lo publicado').click();
+  await expect(page.getByText('Acceso revocado', { exact: true })).toBeVisible();
+  await expect(page.getByText(/pidió que borrés sus datos/)).toBeHidden();
+  expect(await device.statusOfMySpace()).toBe(401);
+});
+
+it('pega tabuladores, marca lo no permitido y recarga sin cerrar la app', async ({
+  installApp,
+}) => {
+  const app = installApp();
+  await openNewInstallation(app, null);
+  await createRoutine(app, 'Fuerza inicial');
+  const { page } = app;
+  const load = page.getByLabel(/^Carga de /);
+  await load.fill('40\u0007kg');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Carga: tiene caracteres que no se permiten.')).toBeVisible();
+  await expect(load).toBeFocused();
+  await load.fill('40\tkg');
+  await expect(load).toHaveValue('40 kg');
+  await saveProgram(page);
+
+  await page.getByLabel('Nombre de la rutina').fill('Fuerza sin guardar');
+  await app.reloadWindow();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Seguir editando' }).click();
+  await expect(page.getByLabel('Nombre de la rutina')).toHaveValue('Fuerza sin guardar');
+  await app.reloadWindow();
+  await dialog.getByRole('button', { name: 'Salir sin guardar' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await app.goTo('Rutinas');
+  await expect(button(page, 'Fuerza inicial')).toBeVisible();
 });
 
 it('con el acceso apagado quedan el cuerpo y las plantillas, sin nada de clientes', async ({
