@@ -38,19 +38,20 @@ export const chooseQuality = (traits: DeviceTraits): Quality => QUALITIES[choose
 
 const WINDOW = 24;
 const SLOW_FRAME_MS = 21;
-const FAST_FRAME_MS = 17.4;
+const FAST_FRAME_MS = 18.5;
 const MIN_SCALE = 0.5;
 const STEP_DOWN = 0.84;
 const STEP_UP = 1.12;
-const CALM_WINDOWS = 6;
+const CALM_WINDOWS = 3;
+const MOST_CALM_WINDOWS = 48;
 const LONGEST_FRAME_MS = 250;
 
 export class ResolutionGovernor {
   #scale = 1;
-  #total = 0;
-  #count = 0;
+  #frames: number[] = [];
   #calm = 0;
-  #ceiling = 1;
+  #patience = CALM_WINDOWS;
+  #hasJustRisen = false;
 
   get scale(): number {
     return this.#scale;
@@ -58,28 +59,32 @@ export class ResolutionGovernor {
 
   record(frameMs: number): number {
     if (frameMs > LONGEST_FRAME_MS) return this.#scale;
-    this.#total += frameMs;
-    this.#count += 1;
-    if (this.#count < WINDOW) return this.#scale;
-    const average = this.#total / this.#count;
+    this.#frames.push(frameMs);
+    if (this.#frames.length < WINDOW) return this.#scale;
+    const typical = this.#frames.sort((first, second) => first - second)[WINDOW / 2] ?? frameMs;
     this.pause();
-    if (average > SLOW_FRAME_MS) {
-      this.#calm = 0;
-      this.#ceiling = Math.max(MIN_SCALE, this.#scale * STEP_DOWN);
-      this.#scale = this.#ceiling;
-    } else if (average < FAST_FRAME_MS && this.#scale < 1) {
-      this.#calm += 1;
-      if (this.#calm >= CALM_WINDOWS) {
-        this.#calm = 0;
-        this.#scale = Math.min(1, this.#ceiling * STEP_UP);
-        this.#ceiling = this.#scale;
-      }
-    }
+    if (typical > SLOW_FRAME_MS) this.#lower();
+    else if (typical < FAST_FRAME_MS) this.#rise();
     return this.#scale;
   }
 
   pause(): void {
-    this.#total = 0;
-    this.#count = 0;
+    this.#frames = [];
+  }
+
+  #lower(): void {
+    if (this.#hasJustRisen) this.#patience = Math.min(MOST_CALM_WINDOWS, this.#patience * 2);
+    this.#hasJustRisen = false;
+    this.#calm = 0;
+    this.#scale = Math.max(MIN_SCALE, this.#scale * STEP_DOWN);
+  }
+
+  #rise(): void {
+    if (this.#scale >= 1) return;
+    this.#calm += 1;
+    if (this.#calm < this.#patience) return;
+    this.#calm = 0;
+    this.#hasJustRisen = true;
+    this.#scale = Math.min(1, this.#scale * STEP_UP);
   }
 }

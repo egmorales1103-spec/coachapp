@@ -124,15 +124,41 @@ describe('calidad', () => {
     expect(chooseDetail({ ...desktop, savesData: true })).toBe('low');
   });
 
-  it('baja la resolución si los cuadros tardan y la recupera con calma', () => {
+  const feed = (governor: ResolutionGovernor, frameMs: number, windows = 1) => {
+    for (let frame = 0; frame < 24 * windows; frame += 1) governor.record(frameMs);
+  };
+
+  it('baja la resolución si los cuadros tardan, con un mínimo', () => {
     const governor = new ResolutionGovernor();
-    for (let frame = 0; frame < 24; frame += 1) governor.record(33);
+    feed(governor, 33);
+    expect(governor.scale).toBeLessThan(1);
+    feed(governor, 60, 40);
+    expect(governor.scale).toBe(0.5);
+  });
+
+  it('vuelve a la resolución completa en una pantalla que entrega 17,5 ms', () => {
+    const governor = new ResolutionGovernor();
+    feed(governor, 33);
+    feed(governor, 17.5, 12);
+    expect(governor.scale).toBe(1);
+  });
+
+  it('unos pocos tirones de la carga no bajan la resolución', () => {
+    const governor = new ResolutionGovernor();
+    for (let frame = 0; frame < 24; frame += 1) governor.record(frame < 6 ? 120 : 17);
+    expect(governor.scale).toBe(1);
+  });
+
+  it('espera más cada vez que subir la resolución sale mal', () => {
+    const governor = new ResolutionGovernor();
+    feed(governor, 33);
+    feed(governor, 17, 3);
+    feed(governor, 33);
     const lowered = governor.scale;
-    expect(lowered).toBeLessThan(1);
-    for (let frame = 0; frame < 24 * 6; frame += 1) governor.record(16.6);
+    feed(governor, 17, 5);
+    expect(governor.scale).toBe(lowered);
+    feed(governor, 17);
     expect(governor.scale).toBeGreaterThan(lowered);
-    for (let frame = 0; frame < 24 * 40; frame += 1) governor.record(60);
-    expect(governor.scale).toBeGreaterThanOrEqual(0.5);
   });
 });
 
