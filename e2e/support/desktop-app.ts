@@ -151,11 +151,43 @@ export class DesktopApp {
     });
   }
 
+  async resize(width: number, height: number): Promise<void> {
+    if (this.#app === null) throw new Error('La app no está abierta');
+    await this.#app.evaluate(
+      ({ BrowserWindow }, size) => {
+        BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height);
+      },
+      { width, height },
+    );
+  }
+
   async closeWindow(): Promise<void> {
     if (this.#app === null) throw new Error('La app no está abierta');
     await this.#app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.close();
     });
+  }
+
+  async answerFilePicker(path: string): Promise<void> {
+    if (this.#app === null) throw new Error('La app no está abierta');
+    await this.#app.evaluate(({ dialog }, chosen) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
+    }, path);
+  }
+
+  async restoreAndReopen(confirm: () => Promise<void>): Promise<void> {
+    const app = this.#app;
+    if (app === null) throw new Error('La app no está abierta');
+    await app.evaluate(({ app: electronApp }) => {
+      electronApp.relaunch = () => undefined;
+    });
+    const closed = app.waitForEvent('close');
+    await confirm();
+    await closed;
+    this.#app = null;
+    this.#page = null;
+    await this.open(null);
+    await this.unlock();
   }
 
   async synchronize(): Promise<void> {

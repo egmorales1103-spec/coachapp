@@ -87,6 +87,20 @@ function Free({ snapshot, today }: { snapshot: ClientSnapshot; today: IsoDate })
       </section>
     );
   }
+  if (!last && next === null) {
+    return (
+      <section className={styles.card} aria-labelledby="training-title">
+        <p className={styles.kicker}>Sin días fijos</p>
+        <h2 id="training-title" className={styles.name}>
+          Entrená cuando querás
+        </h2>
+        <p className={styles.facts}>Tu coach no puso días en tu rutina.</p>
+        <Button variant="primary" isBlock isLarge icon="dumbbell" onClick={() => goTo('rutinas')}>
+          Elegir entrenamiento
+        </Button>
+      </section>
+    );
+  }
   return (
     <section className={styles.card} aria-labelledby="training-title">
       <p className={styles.kicker}>{last ? 'Entrenamiento hecho' : 'No hay entrenamiento'}</p>
@@ -95,7 +109,7 @@ function Free({ snapshot, today }: { snapshot: ClientSnapshot; today: IsoDate })
       </h2>
       <p className={styles.facts}>
         {last ? `${last.sets.length} de ${last.plannedSets} series. ` : ''}
-        {next ?? 'Tu rutina no tiene días fijos: entrenás cuando querás.'}
+        {next ?? 'Tu rutina no tiene días fijos.'}
       </p>
       <Button isBlock onClick={() => goTo('rutinas')}>
         {last ? 'Ver mis rutinas' : 'Entrenar de todos modos'}

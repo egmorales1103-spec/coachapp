@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   ClientDevice,
   deletionRequest,
@@ -8,6 +8,17 @@ import {
   planRequestOf,
   workoutOf,
 } from '../support/client-device';
+import {
+  assignTemplate,
+  button,
+  createDiet,
+  createRoutine,
+  invite,
+  openNewInstallation,
+  publish,
+  publishNaming,
+  saveProgram,
+} from '../support/coach-steps';
 import { DesktopApp } from '../support/desktop-app';
 import { PlatformServerProcess } from '../support/platform-server';
 import { createTemporaryFolder, removeTemporaryFolder } from '../support/temporary-folder';
@@ -50,78 +61,6 @@ const it = test.extend<World & { folder: string }>({
     expect(apps.flatMap(({ problems }) => problems)).toEqual([]);
   },
 });
-
-const button = (page: Page, name: string | RegExp) =>
-  page.getByRole('button', { name, exact: typeof name === 'string' });
-
-async function createRoutine(app: DesktopApp, name: string): Promise<void> {
-  const { page } = app;
-  await app.goTo('Rutinas');
-  await button(page, 'Crear rutina').first().click();
-  await page.getByLabel('Nombre de la rutina').fill(name);
-  await page.getByRole('searchbox').fill('press banca');
-  await button(page, /Press de banca/)
-    .first()
-    .click();
-  await page.getByLabel('Series de Press de banca').fill('3');
-  await page.getByLabel('Repeticiones, mínimo de Press de banca').fill('8');
-  await page.getByLabel('Repeticiones, máximo de Press de banca').fill('10');
-  await page.getByLabel('Descanso en segundos de Press de banca').fill('90');
-  await saveProgram(page);
-}
-
-async function createDiet(app: DesktopApp, name: string): Promise<void> {
-  const { page } = app;
-  await app.goTo('Dietas');
-  await button(page, 'Crear dieta').first().click();
-  await page.getByLabel('Nombre de la dieta').fill(name);
-  await page.getByLabel('Comida', { exact: true }).fill('Desayuno');
-  await page.getByLabel('Hora (opcional)').fill('730');
-  await page.getByLabel('Indicaciones', { exact: true }).fill('Gallo pinto\nFruta');
-  await expect(page.getByLabel('Hora (opcional)')).toHaveValue('07:30');
-  await saveProgram(page);
-}
-
-async function saveProgram(page: Page): Promise<void> {
-  await page.keyboard.press('Control+s');
-  await expect(page.getByRole('status').filter({ hasText: 'Guardado' })).toBeVisible();
-}
-
-async function assignTemplate(app: DesktopApp, section: string, client: string): Promise<void> {
-  await app.goTo(section);
-  await button(app.page, /^Asignar/)
-    .first()
-    .click();
-  const dialog = app.page.getByRole('dialog');
-  await dialog.getByText(client).click();
-  await expect(app.page.getByText(client).first()).toBeVisible();
-}
-
-async function publish(page: Page): Promise<void> {
-  await button(page, /^Publicar/).click();
-}
-
-async function publishNaming(page: Page): Promise<void> {
-  await publish(page);
-  await page.getByRole('dialog').getByRole('textbox').fill('Coach Ficticio');
-  await button(page, 'Guardar y publicar').click();
-}
-
-async function invite(page: Page): Promise<string> {
-  await button(page, /^(Invitar|Generar otro código|Volver a invitar)/).click();
-  const code = await page.getByLabel(/^Código/).inputValue();
-  await expect(page.getByText('El código ya sirve')).toBeVisible();
-  await button(page, 'Listo, ya lo copié').click();
-  return code;
-}
-
-async function openNewInstallation(
-  app: DesktopApp,
-  server: PlatformServerProcess | null,
-): Promise<void> {
-  await app.open(server);
-  await app.createPassword();
-}
 
 async function prepareClient(app: DesktopApp, server: PlatformServerProcess) {
   const { page } = app;

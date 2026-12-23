@@ -7,10 +7,13 @@ Estado: **solo desarrollo, con datos ficticios.** Las decisiones están en el [A
 ```bash
 npm run plataforma                      # cliente, servidor y escritorio ficticio
 npm run plataforma -- --solo-servidor   # sin abrir el escritorio
+npm run plataforma -- --detalle         # muestra además la salida de cada proceso
 npm run build:servidor                  # construye dist-plataforma/server
 ```
 
 `npm run plataforma` crea una clave al azar y usa una carpeta temporal para la base del servidor y los datos del escritorio: no toca los datos de desarrollo. Al cerrar la app, o con Ctrl+C en cualquier momento, termina sus procesos y borra esa carpeta.
+
+Antes de mostrar los enlaces, carga cuatro semanas de entrenamientos y comidas ficticias de Gabriela y Hugo por la misma API que usa el celular (`scripts/plataforma-historial.mjs`). Karla queda sin entrar, para probar la primera vez.
 
 ## Variables
 

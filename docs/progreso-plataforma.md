@@ -59,4 +59,5 @@ La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `
 | `npm run humo:plataforma` | Recorrido del coach con Electron y servidor reales |
 | `npm run e2e:cliente` | Recorrido de la app del cliente con servidor simulado |
 | `npm run e2e:plataforma` | Recorrido del cliente con servidor y escritorio reales |
+| `npm run e2e:completo` | Todo de punta a punta sin nada simulado, en 1366x768 y 390x844: coach, cliente, los 29 músculos, aislamiento, cortes, retiro y funciones previas. Tarda unos 20 minutos; deja capturas y video en `%TEMP%\coachdesk-recorrido` (o en `COACHDESK_CAPTURAS`) |
 | `npm run verificar` | Tipos, lint, pruebas y build |
