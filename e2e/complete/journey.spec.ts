@@ -7,6 +7,7 @@ import {
   assignTemplate,
   button,
   createDiet,
+  createPlan,
   createRoutine,
   inviteWithLink,
   publish,
@@ -44,10 +45,9 @@ async function prepareOther(coach: DesktopApp): Promise<string> {
 }
 
 async function train(page: Page, weights: readonly string[]): Promise<void> {
-  await page
-    .getByRole('button', { name: /^Empezar/ })
-    .first()
-    .click();
+  await openSection(page, 'Rutinas');
+  await page.getByRole('main').getByRole('link').first().click();
+  await page.getByRole('button', { name: 'Empezar', exact: true }).click();
   for (const [index, weight] of weights.entries()) {
     await page.getByLabel('Repeticiones', { exact: true }).fill(String(10 - index));
     await page.getByLabel('Kilos', { exact: true }).fill(weight);
@@ -146,6 +146,8 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
   await coach.resize(1366, 768);
 
   const { otherLink, link } = await test.step('el coach prepara, publica e invita', async () => {
+    await createPlan(coach, 'Mensual', '25000');
+    await createPlan(coach, 'Pareja', '40000');
     const other = await prepareOther(coach);
     await createRoutine(coach, 'Fuerza inicial');
     await coachShot('01-rutina');
@@ -199,7 +201,6 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
     await page.getByRole('button', { name: 'Desayuno: marcar como hecha' }).click();
     await expect(page.getByRole('button', { name: /^Desayuno: hecha/ })).toBeVisible();
     await shot('05-dieta');
-    await openSection(page, 'Hoy');
     await train(page, ['40', '42,5', '45']);
     await shot('06-resumen');
     await saveWorkout(page);
@@ -229,7 +230,7 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
     expect(meals.at(-1)).toMatchObject({ planned: 1, done: 1 });
     await coachShot('05-resultado');
     await coach.goTo('Actividad');
-    await expect(coach.page.getByText(/^Pidió el plan /)).toBeVisible();
+    await expect(coach.page.getByText(/^Pidió el plan Pareja/)).toBeVisible();
     await coachShot('06-actividad');
   });
 
@@ -242,7 +243,6 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
 
   await test.step('sin servidor los dos siguen y todo llega una sola vez', async () => {
     await server.stop();
-    await openSection(page, 'Hoy');
     await train(page, ['47,5', '50', '50']);
     await saveWorkout(page);
     await expect(page.getByText(/1 por enviar/)).toBeVisible();

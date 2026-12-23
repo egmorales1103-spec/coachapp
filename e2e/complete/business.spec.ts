@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { button } from '../support/coach-steps';
+import { button, createPlan } from '../support/coach-steps';
 import type { DesktopApp } from '../support/desktop-app';
 import { capture } from './captures';
 import { test } from './world';
@@ -11,7 +11,7 @@ const LATE_CONTACT = 'Contacto posterior a la copia';
 
 async function addContact({ page }: DesktopApp, name: string, phone: string): Promise<void> {
   await page.getByLabel('Nombre del contacto').fill(name);
-  await page.getByLabel('Teléfono').fill(phone);
+  await page.getByLabel('Teléfono', { exact: true }).fill(phone);
   await button(page, 'Guardar').click();
   await expect(button(page, name)).toBeVisible();
 }
@@ -40,6 +40,7 @@ test('contactos, pipeline, seguimientos, planes, cobros, respaldo y restauració
     await shot('01-seguimientos');
     await button(page, new RegExp(`^${LEAD}`)).click();
     await button(page, 'Marcar como hecho').click();
+    await button(page, 'Hecho, sin próximo').click();
     await expect(page.getByText('Sin seguimiento pendiente')).toBeVisible();
   });
 
@@ -58,11 +59,7 @@ test('contactos, pipeline, seguimientos, planes, cobros, respaldo y restauració
 
   await test.step('planes y conversión a cliente', async () => {
     const { page } = coach;
-    await coach.goTo('Planes');
-    await button(page, 'Crear plan').first().click();
-    await page.getByLabel('Nombre del plan').fill('Mensual');
-    await page.getByLabel('Precio mensual (₡)').fill('25000');
-    await button(page, 'Guardar').click();
+    await createPlan(coach, 'Mensual', '25000');
     await expect(page.getByRole('cell', { name: '₡25 000' })).toBeVisible();
     await shot('03-planes');
     await coach.openContact(LEAD);

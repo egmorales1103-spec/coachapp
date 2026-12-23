@@ -141,7 +141,9 @@ export function BackupScreen({
 
       {isFictitious && <p className={styles.note}>{RESTORE_FICTITIOUS_NOTE}</p>}
 
-      {backup !== null && !isFictitious && <RestorePanel today={backup.today} />}
+      {backup !== null && !isFictitious && (
+        <RestorePanel key={`${backup.folder}|${backup.lastBackupOn}`} today={backup.today} />
+      )}
     </section>
   );
 }

@@ -21,6 +21,16 @@ export async function createRoutine(app: DesktopApp, name: string): Promise<void
   await saveProgram(page);
 }
 
+export async function createPlan(app: DesktopApp, name: string, amount: string): Promise<void> {
+  const { page } = app;
+  await app.goTo('Planes');
+  await button(page, 'Crear plan').first().click();
+  await page.getByLabel('Nombre del plan').fill(name);
+  await page.getByLabel('Precio mensual (₡)').fill(amount);
+  await button(page, 'Guardar').click();
+  await expect(page.getByRole('cell', { name, exact: true })).toBeVisible();
+}
+
 export async function createDiet(app: DesktopApp, name: string): Promise<void> {
   const { page } = app;
   await app.goTo('Dietas');
