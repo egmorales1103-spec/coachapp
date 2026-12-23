@@ -296,6 +296,11 @@ test('el constructor de rutinas muestra cómo se hace un ejercicio', async ({ pa
   await expect(dialog.getByLabel('Avance del movimiento')).toBeVisible();
   await dialog.getByRole('button', { name: 'Cerrar' }).click();
   await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Ver cómo se hace Dominada' }).click();
+  const withoutAnimation = page.getByRole('dialog', { name: 'Dominada' });
+  await expect(withoutAnimation.getByText('Todavía no tiene animación.')).toBeVisible();
+  await expect(withoutAnimation.getByRole('heading', { name: 'Cómo se hace' })).toBeVisible();
+  await expect(withoutAnimation.locator('canvas')).toHaveCount(0);
 });
 
 test('las listas vacías explican el primer paso', async ({ page }) => {

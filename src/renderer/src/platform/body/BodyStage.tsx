@@ -3,7 +3,7 @@ import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
 import styles from './BodyStage.module.css';
 import { VIEWER_FAILED_DETAIL, VIEWER_FAILED_TITLE } from './body-view';
-import { type BodyModuleState, useBodyModule } from './use-body-module';
+import type { BodyModuleState } from './use-body-module';
 
 type BodyStageProps = {
   state: BodyModuleState;
@@ -16,7 +16,7 @@ type BodyStageProps = {
 export const hasAnimation = (state: BodyModuleState, exerciseId: string): boolean =>
   state.status === 'ready' && state.module.animatedExerciseIds.includes(exerciseId);
 
-function StageStatus({ state, onRetry }: { state: BodyModuleState; onRetry: () => void }) {
+export function StageStatus({ state, onRetry }: { state: BodyModuleState; onRetry: () => void }) {
   if (state.status !== 'failed') return <p className={styles.loading}>Preparando el cuerpo…</p>;
   return (
     <div className={styles.failure}>
@@ -48,10 +48,4 @@ export function BodyStage({
   ) : (
     <BodyViewer selectedMuscle={selectedMuscle} onSelectMuscle={onSelectMuscle} />
   );
-}
-
-export function ExerciseStage({ exerciseId }: { exerciseId: string }) {
-  const { state, retry } = useBodyModule();
-  if (state.status !== 'ready') return <StageStatus state={state} onRetry={retry} />;
-  return <state.module.ExerciseViewer exerciseId={exerciseId} />;
 }
