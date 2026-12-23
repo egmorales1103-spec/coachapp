@@ -273,6 +273,93 @@
     }
   ],
   "exercises": {
+    "hip-thrust": {
+      "file": "exercises/hip-thrust.glb",
+      "duration": 3.75,
+      "ready": true,
+      "keyPoses": [0, 1.45],
+      "view": "side",
+      "phases": [
+        {
+          "phase": "brace",
+          "start": 0,
+          "end": 0.45
+        },
+        {
+          "phase": "concentric",
+          "start": 0.45,
+          "end": 1.45
+        },
+        {
+          "phase": "pause",
+          "start": 1.45,
+          "end": 2.15
+        },
+        {
+          "phase": "eccentric",
+          "start": 2.15,
+          "end": 3.75
+        }
+      ],
+      "equipment": [
+        {
+          "node": "barbell",
+          "as": "barbell"
+        },
+        {
+          "node": "bench",
+          "as": "bench",
+          "position": [0, 0, 0],
+          "quaternion": [0, 0.70710678, 0, 0.70710678]
+        }
+      ],
+      "cameras": [
+        {
+          "azimuth": -55,
+          "elevation": 14,
+          "distance": 3.8,
+          "target": [0, 0.4, 0.3]
+        },
+        {
+          "azimuth": -90,
+          "elevation": 6,
+          "distance": 3.8,
+          "target": [0, 0.4, 0.3]
+        },
+        {
+          "azimuth": 20,
+          "elevation": 12,
+          "distance": 3.8,
+          "target": [0, 0.4, 0.3]
+        },
+        {
+          "azimuth": -140,
+          "elevation": 20,
+          "distance": 3.8,
+          "target": [0, 0.4, 0.3]
+        }
+      ],
+      "contacts": [
+        {
+          "joint": "foot.L",
+          "to": "floor"
+        },
+        {
+          "joint": "foot.R",
+          "to": "floor"
+        },
+        {
+          "joint": "hand.L",
+          "to": "barbell"
+        },
+        {
+          "joint": "hand.R",
+          "to": "barbell"
+        }
+      ],
+      "balanced": false,
+      "load": 0
+    },
     "peso-muerto-rumano": {
       "file": "exercises/peso-muerto-rumano.glb",
       "duration": 4.55,
