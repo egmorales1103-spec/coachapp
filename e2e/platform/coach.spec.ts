@@ -1,0 +1,271 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+import { ClientDevice, mealCheckOf, planRequestOf, workoutOf } from '../support/client-device';
+import { DesktopApp } from '../support/desktop-app';
+import { PlatformServerProcess } from '../support/platform-server';
+import { createTemporaryFolder, removeTemporaryFolder } from '../support/temporary-folder';
+
+const CLIENT = 'Clienta Ficticia Rojas';
+
+type World = {
+  startServer: () => Promise<PlatformServerProcess>;
+  installApp: () => DesktopApp;
+};
+
+const it = test.extend<World & { folder: string }>({
+  folder: async ({ browserName: _ }, use) => {
+    const folder = createTemporaryFolder();
+    await use(folder);
+    removeTemporaryFolder(folder);
+  },
+  startServer: async ({ folder }, use) => {
+    const servers: PlatformServerProcess[] = [];
+    await use(async () => {
+      const serverFolder = join(folder, `servidor-${servers.length}`);
+      mkdirSync(serverFolder);
+      const server = new PlatformServerProcess(serverFolder);
+      servers.push(server);
+      await server.start();
+      return server;
+    });
+    await Promise.all(servers.map((server) => server.stop()));
+  },
+  installApp: async ({ folder }, use) => {
+    const apps: DesktopApp[] = [];
+    await use(() => {
+      const appFolder = join(folder, `escritorio-${apps.length}`);
+      mkdirSync(appFolder);
+      const app = new DesktopApp(appFolder);
+      apps.push(app);
+      return app;
+    });
+    await Promise.all(apps.map((app) => app.close()));
+    expect(apps.flatMap(({ problems }) => problems)).toEqual([]);
+  },
+});
+
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' });
+
+async function createRoutine(app: DesktopApp, name: string): Promise<void> {
+  const { page } = app;
+  await app.goTo('Rutinas');
+  await button(page, 'Crear rutina').first().click();
+  await page.getByLabel('Nombre de la rutina').fill(name);
+  await page.getByRole('searchbox').fill('press banca');
+  await button(page, /Press de banca/)
+    .first()
+    .click();
+  await page.getByLabel('Series de Press de banca').fill('3');
+  await page.getByLabel('Repeticiones, mínimo de Press de banca').fill('8');
+  await page.getByLabel('Repeticiones, máximo de Press de banca').fill('10');
+  await page.getByLabel('Descanso en segundos de Press de banca').fill('90');
+  await saveProgram(page);
+}
+
+async function createDiet(app: DesktopApp, name: string): Promise<void> {
+  const { page } = app;
+  await app.goTo('Dietas');
+  await button(page, 'Crear dieta').first().click();
+  await page.getByLabel('Nombre de la dieta').fill(name);
+  await page.getByLabel('Comida', { exact: true }).fill('Desayuno');
+  await page.getByLabel('Hora (opcional)').fill('730');
+  await page.getByLabel('Indicaciones', { exact: true }).fill('Gallo pinto\nFruta');
+  await expect(page.getByLabel('Hora (opcional)')).toHaveValue('07:30');
+  await saveProgram(page);
+}
+
+async function saveProgram(page: Page): Promise<void> {
+  await page.keyboard.press('Control+s');
+  await expect(page.getByRole('status').filter({ hasText: 'Guardado' })).toBeVisible();
+}
+
+async function assignTemplate(app: DesktopApp, section: string, client: string): Promise<void> {
+  await app.goTo(section);
+  await button(app.page, /^Asignar/)
+    .first()
+    .click();
+  const dialog = app.page.getByRole('dialog');
+  await dialog.getByText(client).click();
+  await expect(app.page.getByText(client).first()).toBeVisible();
+}
+
+async function publish(page: Page): Promise<void> {
+  await button(page, /^Publicar/).click();
+}
+
+async function invite(page: Page): Promise<string> {
+  await button(page, /^(Invitar|Generar otro código|Volver a invitar)/).click();
+  const code = await page.getByLabel(/^Código/).inputValue();
+  await expect(page.getByText('La invitación todavía no subió')).toBeHidden();
+  await button(page, 'Listo, ya lo copié').click();
+  return code;
+}
+
+async function openNewInstallation(
+  app: DesktopApp,
+  server: PlatformServerProcess | null,
+): Promise<void> {
+  await app.open(server);
+  await app.createPassword();
+}
+
+async function prepareClient(app: DesktopApp, server: PlatformServerProcess) {
+  const { page } = app;
+  await createRoutine(app, 'Fuerza inicial');
+  await createDiet(app, 'Semana tranquila');
+  await app.createClient(CLIENT);
+  await assignTemplate(app, 'Rutinas', CLIENT);
+  await assignTemplate(app, 'Dietas', CLIENT);
+  await app.openContact(CLIENT);
+  await publish(page);
+  await page.getByRole('dialog').getByRole('textbox').fill('Coach Ficticio');
+  await button(page, 'Guardar y publicar').click();
+  await expect(page.getByText('Publicado hace un momento')).toBeVisible();
+  const device = new ClientDevice(server.url);
+  await device.join(await invite(page));
+  return device;
+}
+
+it('el coach publica, el cliente entrena y el coach ve el resultado', async ({
+  startServer,
+  installApp,
+}) => {
+  const server = await startServer();
+  const app = installApp();
+  await openNewInstallation(app, server);
+  const device = await prepareClient(app, server);
+  const { page } = app;
+
+  const snapshot = await device.readSnapshot();
+  expect(snapshot).toMatchObject({
+    clientName: CLIENT,
+    coachName: 'Coach Ficticio',
+    diet: { name: 'Semana tranquila', body: { meals: [{ time: '07:30' }] } },
+  });
+  if (snapshot.diet === null) throw new Error('Falta la dieta publicada');
+  await device.send([workoutOf(snapshot, 1), mealCheckOf(snapshot.diet), planRequestOf(snapshot)]);
+
+  await app.synchronize();
+  await expect(page.getByText('Ya entró a su espacio desde el celular.')).toBeVisible();
+  await expect(page.getByText('2 de 3 series')).toBeVisible();
+  await expect(page.getByText('Sin hacer', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 de 1 comida marcada', { exact: true })).toBeVisible();
+
+  await app.goTo('Actividad');
+  await expect(page.getByText(/^Pidió el plan Mensual/)).toBeVisible();
+  await button(page, /^Marcar como atendido/).click();
+  await expect(button(page, /^Marcar como atendido/)).toBeHidden();
+  await expect(page.getByText('2 de 3 series')).toBeVisible();
+
+  await app.openContact(CLIENT);
+  await button(page, 'Revocar acceso').click();
+  await button(page, 'Revocar y borrar del servidor').click();
+  await expect(page.getByText('Acceso revocado', { exact: true })).toBeVisible();
+  await expect.poll(() => device.statusOfMySpace()).toBe(401);
+  await expect(page.getByText('2 de 3 series')).toBeVisible();
+});
+
+it('sin servidor se sigue trabajando y todo sube cuando vuelve', async ({
+  startServer,
+  installApp,
+}) => {
+  const server = await startServer();
+  const app = installApp();
+  await openNewInstallation(app, server);
+  const device = await prepareClient(app, server);
+  const { page } = app;
+
+  await server.stop();
+  await button(page, 'Editar Fuerza inicial').click();
+  await page.getByLabel('Nombre de la rutina').fill('Fuerza nueva');
+  await saveProgram(page);
+  await button(page, /^Volver a la ficha/).click();
+  await publish(page);
+  await expect(page.getByText('Sin internet', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pendiente de subir')).toBeVisible();
+  await expect(page.getByText('1 cambio pendiente de subir')).toBeVisible();
+
+  await app.close();
+  await app.open(server);
+  await app.unlock();
+  await app.openContact(CLIENT);
+  await expect(app.page.getByText('Fuerza nueva', { exact: true })).toBeVisible();
+
+  await server.start();
+  await app.synchronize();
+  await expect(app.page.getByText('Al día', { exact: true })).toBeVisible();
+  await expect(app.page.getByText('Pendiente de subir')).toBeHidden();
+  expect((await device.readSnapshot()).routines.map(({ name }) => name)).toEqual(['Fuerza nueva']);
+});
+
+it('un acceso que no está en esta computadora se avisa y se retira', async ({
+  startServer,
+  installApp,
+}) => {
+  const server = await startServer();
+  const previous = installApp();
+  await openNewInstallation(previous, server);
+  const device = await prepareClient(previous, server);
+  await previous.close();
+
+  const app = installApp();
+  await openNewInstallation(app, server);
+  const { page } = app;
+  await expect(page.getByText('Hay 1 acceso que no corresponde a ningún contacto')).toBeVisible();
+  await button(page, 'Revisar').click();
+  await expect(page.getByText(/^Ingresó hace/)).toBeVisible();
+  expect(await device.statusOfMySpace()).toBe(200);
+  await button(page, `Retirar el acceso de ${CLIENT}`).click();
+  await button(page, 'Retirar y borrar del servidor').click();
+  await expect(page.getByRole('heading', { name: 'Accesos sin dueño' })).toBeHidden();
+  await expect.poll(() => device.statusOfMySpace()).toBe(401);
+});
+
+it('un retiro pendiente frena el cambio de servidor hasta confirmarlo', async ({
+  startServer,
+  installApp,
+}) => {
+  const server = await startServer();
+  const app = installApp();
+  await openNewInstallation(app, server);
+  await prepareClient(app, server);
+  await server.stop();
+  await button(app.page, 'Revocar acceso').click();
+  await button(app.page, 'Revocar y borrar del servidor').click();
+  await expect(app.page.getByText('Acceso revocado', { exact: true })).toBeVisible();
+  await app.close();
+
+  await app.open(await startServer());
+  await app.unlock();
+  const { page } = app;
+  await expect(page.getByText('La sincronización está en pausa')).toBeVisible();
+  await button(page, 'Usar el servidor nuevo').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Usar el servidor nuevo' }).click();
+  await expect(page.getByText('La sincronización está en pausa')).toBeHidden();
+  await expect(page.getByText('Al día', { exact: true })).toBeVisible();
+});
+
+it('con el acceso apagado quedan el cuerpo y las plantillas, sin nada de clientes', async ({
+  installApp,
+}) => {
+  const app = installApp();
+  await openNewInstallation(app, null);
+  const { page } = app;
+  await createRoutine(app, 'Rutina sin clientes');
+  await createDiet(app, 'Dieta sin clientes');
+  await app.goTo('Rutinas');
+  await expect(button(page, 'Rutina sin clientes')).toBeVisible();
+  await expect(button(page, /^Asignar/)).toBeHidden();
+  await app.goTo('Cuerpo');
+  await button(page, 'Agregar a una rutina').click();
+  await button(page, 'Agregar').click();
+  await expect(page.getByText(/^Agregaste /)).toBeVisible();
+  await expect(app.navigation.getByRole('button', { name: 'Actividad' })).toBeHidden();
+  await expect(page.getByRole('button', { name: /sincroni/i })).toBeHidden();
+  await app.createClient(CLIENT);
+  await app.openContact(CLIENT);
+  await expect(page.getByRole('heading', { name: 'Membresías y cobros' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Espacio del cliente' })).toBeHidden();
+});
