@@ -71,6 +71,18 @@ class Solver:
             pose.local[f'scapula.{side}'] = rotation(Y, sign * retraction * 0.4) * rotation(Z, sign * tilt)
         pose.solve()
 
+    def rhythm(self, pose, side, upper, retraction=0.0):
+        sign = -1 if side == 'R' else 1
+        local = pose.world['chest'].inv().apply(unit(np.asarray(upper) * [sign, 1, 1]))
+        lifted = np.degrees(np.arccos(np.clip(-local[1], -1, 1)))
+        share = 14 * np.log1p(np.exp((lifted - 38) / 14)) * 0.40
+        frontal = 1 - 0.6 * np.clip(local[2] / max(np.hypot(local[0], local[2]), 1e-6), 0, 1)
+        back = retraction + 0.10 * lifted * frontal
+        pose.local[f'clavicle.{side}'] = rotation(Y, sign * back * 0.8) * rotation(Z, sign * share * 0.34)
+        pose.local[f'scapula.{side}'] = (rotation(Y, sign * back * 0.2) * rotation(X, -0.14 * share)
+                                         * rotation(Z, sign * share * 0.66))
+        pose.solve()
+
     def flat_foot(self, side, toe_out, width, forward=0.0):
         rest, sign = self.skeleton.rest, -1 if side == 'R' else 1
         ankle = rest[f'foot.{side}'].copy()
@@ -93,12 +105,12 @@ class Solver:
         turn = rotation(hinge, pitch) * flat
         return np.asarray(ball) - turn.apply(toe), turn, rotation(Y, sign * toe_out).apply(Z), flat
 
-    def hold(self, pose, side, grip, contact, along, reach, pole, extension=12.0):
+    def hold(self, pose, side, grip, contact, along, reach, pole, extension=12.0, settle=4):
         rest = self.skeleton.rest
         contact, along, pole = (mirrored(value, side) for value in (contact, along, pole))
         source = frame(grip.axis, grip.palm)
         center = grip.center - rest['hand.R']
-        for _ in range(4):
+        for _ in range(settle):
             fingers = unit(reach - along * (reach @ along))
             palm = np.cross(fingers, along)
             tilt = np.radians(extension)
@@ -613,8 +625,95 @@ class PushUp(Solver):
         return pose.finish_helpers(), {}
 
 
+class Standing(Curl):
+    def stand(self, place, air, speed):
+        p = self.p
+        pose = self.trunk(1.6 - p.get('sway', 0.4) * speed, (-1, -0.5, -0.6 * air, -0.9 * air), 1)
+        ankle = self.feet['R'][0]
+        side = abs(ankle[0]) - abs(self.skeleton.rest['thigh.R'][0])
+        pose.root = np.array([0, ankle[1] + np.sqrt(self.leg_length(9)**2 - side**2 - (place - ankle[2])**2), place])
+        self.plant(pose.solve(), self.feet)
+        return pose
+
+
+class LateralRaise(Standing):
+    def solve(self, moment):
+        p, level = self.p, moment.level
+
+        def build(place):
+            pose = self.stand(place, moment.air, moment.speed)
+            angle = np.radians(blend(*p['lift'], level))
+            plane = np.radians(blend(*p['plane'], level))
+            upper = np.array([np.sin(angle) * np.cos(plane), -np.cos(angle), np.sin(angle) * np.sin(plane)])
+            props = {}
+            for side, _ in SIDES:
+                self.rhythm(pose, side, upper, 3)
+                props[f'dumbbell.{side}'] = self.carry(pose, side, upper, (0, 0, 1), blend(*p['elbow'], level),
+                                                       blend(*p['twist'], level), blend(*p['wrist'], level))
+            return pose, props, [(value[0], p['load'] / 2) for value in props.values()]
+
+        return self.balance(build, self.midfoot)
+
+
+class OverheadPress(Standing):
+    def solve(self, moment):
+        p, level = self.p, moment.level
+
+        def build(place):
+            pose = self.stand(place, moment.air, moment.speed)
+            props = {}
+            for side, sign in SIDES:
+                start = pose.point('chest', np.array(p['start']) * [sign, 1, 1] + self.lift)
+                end = pose.point('chest', np.array(p['end']) * [sign, 1, 1] + self.lift)
+                contact = blend(start, end, level)
+                contact[0] += sign * p['bow'] * np.sin(np.pi * level) * level
+                pole = np.array([sign * 0.75, -0.55, blend(0.35, 0.25, level)])
+                upper = np.array([0.75, -0.5, 0.35])
+                for _ in range(6):
+                    self.rhythm(pose, side, upper, 2)
+                    self.hold(pose, side, self.handle_grip, contact, np.array([sign, blend(p['cant'], 0, level), 0.0]),
+                              np.array([0, 1, 0.0]), pole, blend(12, 6, level))
+                    upper = (pose.position[f'forearm.{side}'] - pose.position[f'upperarm.{side}']) * [sign, 1, 1]
+                props[f'dumbbell.{side}'] = self.dumbbell(pose, side)
+            return pose, props, [(value[0], p['load'] / 2) for value in props.values()]
+
+        return self.balance(build, self.midfoot)
+
+
+class PullUp(Solver):
+    def body(self, level, air, height, place):
+        p = self.p
+        arch = blend(2, 10, level)
+        curve = (-0.5 * arch, -0.3 * arch, -0.3 * arch - 0.4 * air, -0.4 * arch - 0.5 * air)
+        pose = self.trunk(blend(*p['lean'], level), curve, blend(*p['neck'], level))
+        for side, sign in SIDES:
+            pose.local[f'thigh.{side}'] = rotation(X, -blend(*p['hip'], level)) * rotation(Z, sign * -1.0)
+            pose.local[f'shin.{side}'] = rotation(X, blend(*p['knee'], level))
+            pose.local[f'foot.{side}'] = rotation(X, p['ankle'])
+        pose.root = np.array([0, height, place])
+        return pose.solve()
+
+    def solve(self, moment):
+        p, level = self.p, moment.level
+        height, place = blend(*p['height'], level), blend(*p['place'], level)
+        place += p['bow'] * np.sin(np.pi * level) ** 2
+        pose = self.body(level, moment.air, height, place)
+        half = p['gripWidth'] / 2
+        for side, sign in SIDES:
+            contact = np.array([sign * half, 2.12, 0.0])
+            pole = np.array([sign * 0.7, -0.6, blend(0.35, 0.10, level)])
+            upper = np.array([0.35, 1.0, 0.1])
+            for _ in range(8):
+                self.rhythm(pose, side, upper, blend(*p['retraction'], level))
+                pose.local[f'clavicle.{side}'] = pose.local[f'clavicle.{side}'] * rotation(Z, sign * blend(*p['shrug'], level))
+                pose.solve()
+                self.hold(pose, side, self.bar_grip, contact, np.array([sign, 0, 0.0]), np.array([0, 1, 0.12]), pole, 4, 1)
+                upper = (pose.position[f'forearm.{side}'] - pose.position[f'upperarm.{side}']) * [sign, 1, 1]
+        return pose.finish_helpers(), {}
+
+
 SOLVERS = {
     'squat': Squat, 'hinge': Hinge, 'row': Row, 'calf-raise': CalfRaise, 'lunge': Lunge, 'curl': Curl,
     'bench-press': BenchPress, 'skull-crusher': SkullCrusher, 'hip-thrust': HipThrust, 'crunch': Crunch,
-    'push-up': PushUp,
+    'push-up': PushUp, 'lateral-raise': LateralRaise, 'overhead-press': OverheadPress, 'pull-up': PullUp,
 }

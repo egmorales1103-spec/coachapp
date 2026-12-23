@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation
 
 import rig
@@ -41,6 +42,9 @@ class Skeleton:
 
 
 PATELLA_GLIDE = 0.019
+AXILLA_GLIDE = np.array([0.030, 0.0, 0.004])
+AXILLA_ANGLES = np.linspace(0, 180, 181)
+AXILLA_TIGHTNESS = PchipInterpolator([0, 25, 95, 150, 180], [0, 0, 1, 0.85, 0.85])(AXILLA_ANGLES)
 CHAINS = {
     'upperarm': ['upperarm', 'forearm', 'radius', 'hand'], 'forearm': ['forearm', 'radius', 'hand'],
     'radius': ['radius', 'hand'], 'hand': ['hand'], 'thigh': ['thigh', 'shin', 'foot', 'toes'],
@@ -90,6 +94,12 @@ class Pose:
             for side in ('L', 'R'):
                 self.local[f'{helper}.{side}'] = Rotation.from_rotvec(self.local[f'{owner}.{side}'].as_rotvec() * 0.5)
         for side in ('L', 'R'):
+            sign = 1 if side == 'R' else -1
+            limb = self.world['chest'].inv().apply(self.world[f'upperarm.{side}'].apply([0, -1, 0]))
+            lifted = np.degrees(np.arccos(np.clip(-limb[1], -1, 1)))
+            tightness = np.interp(lifted, AXILLA_ANGLES, AXILLA_TIGHTNESS)
+            tuck = AXILLA_GLIDE * [sign, 1, 1] * tightness
+            self.glide[f'axilla.{side}'] = self.world[f'scapula.{side}'].inv().apply(self.world['chest'].apply(tuck))
             helper = f'knee-mid.{side}'
             turn = self.local[f'shin.{side}'].magnitude()
             inward = self.local[helper].apply([0, 0, -1])
