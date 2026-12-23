@@ -273,6 +273,81 @@
     }
   ],
   "exercises": {
+    "abdominal-crunch": {
+      "file": "exercises/abdominal-crunch.glb",
+      "duration": 3.6,
+      "ready": true,
+      "keyPoses": [0, 1.6],
+      "view": "side",
+      "phases": [
+        {
+          "phase": "brace",
+          "start": 0,
+          "end": 0.5
+        },
+        {
+          "phase": "concentric",
+          "start": 0.5,
+          "end": 1.6
+        },
+        {
+          "phase": "pause",
+          "start": 1.6,
+          "end": 2
+        },
+        {
+          "phase": "eccentric",
+          "start": 2,
+          "end": 3.6
+        }
+      ],
+      "equipment": [
+        {
+          "node": "mat",
+          "as": "mat",
+          "position": [0, 0, 0],
+          "quaternion": [0, 0, 0, 1]
+        }
+      ],
+      "cameras": [
+        {
+          "azimuth": -55,
+          "elevation": 16,
+          "distance": 3.3,
+          "target": [0, 0.25, -0.1]
+        },
+        {
+          "azimuth": -90,
+          "elevation": 6,
+          "distance": 3.3,
+          "target": [0, 0.25, -0.1]
+        },
+        {
+          "azimuth": 20,
+          "elevation": 16,
+          "distance": 3.3,
+          "target": [0, 0.25, -0.1]
+        },
+        {
+          "azimuth": -140,
+          "elevation": 22,
+          "distance": 3.3,
+          "target": [0, 0.25, -0.1]
+        }
+      ],
+      "contacts": [
+        {
+          "joint": "foot.L",
+          "to": "floor"
+        },
+        {
+          "joint": "foot.R",
+          "to": "floor"
+        }
+      ],
+      "balanced": false,
+      "load": 0
+    },
     "curl-mancuernas": {
       "file": "exercises/curl-mancuernas.glb",
       "duration": 3.7,
