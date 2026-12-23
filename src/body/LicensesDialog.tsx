@@ -39,7 +39,6 @@ export function LicensesDialog({ onClose }: { onClose: () => void }) {
     );
     return () => {
       isCurrent = false;
-      dialog?.close();
     };
   }, []);
 
@@ -48,8 +47,8 @@ export function LicensesDialog({ onClose }: { onClose: () => void }) {
       ref={dialogRef}
       className={styles.licenses}
       aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
+      onCancel={(event) => event.stopPropagation()}
+      onClose={(event) => {
         event.stopPropagation();
         onClose();
       }}
@@ -59,7 +58,7 @@ export function LicensesDialog({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           className={styles.chip}
-          onClick={onClose}
+          onClick={() => dialogRef.current?.close()}
           onKeyDown={(event) => {
             const step = textRef.current && scrollStep(event.key, textRef.current);
             if (step === null) return;
