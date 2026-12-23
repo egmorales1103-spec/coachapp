@@ -120,7 +120,7 @@ export const EXERCISES: readonly Exercise[] = [
       'infraspinatus',
     ],
     steps: [
-      'Agarrá la barra al ancho de los hombros e inclinate desde la cadera, con la espalda recta.',
+      'Agarrá la barra un poco más abierto que los hombros e inclinate desde la cadera, con la espalda recta.',
       'Dejá los brazos estirados y el abdomen firme.',
       'Llevá la barra hacia el ombligo juntando las escápulas.',
       'Bajala con control hasta estirar los brazos.',
@@ -165,9 +165,9 @@ export const EXERCISES: readonly Exercise[] = [
     primary: ['biceps-brachii'],
     secondary: ['brachialis', 'brachioradialis', 'forearm-flexors'],
     steps: [
-      'Parate con las mancuernas a los lados y las palmas hacia adelante.',
+      'Parate con las mancuernas a los lados y las palmas mirando apenas hacia adentro.',
       'Dejá los codos pegados al cuerpo y quietos.',
-      'Doblá los codos hasta llevar las mancuernas cerca de los hombros.',
+      'Doblá los codos girando las palmas hacia arriba, hasta llevar las mancuernas cerca de los hombros.',
       'Bajá despacio hasta estirar los brazos.',
     ],
     mistakes: [
@@ -186,7 +186,7 @@ export const EXERCISES: readonly Exercise[] = [
     steps: [
       'Acostate en el banco y sostené la barra con los brazos estirados sobre el pecho.',
       'Agarrala al ancho de los hombros, con los codos apuntando hacia arriba.',
-      'Doblá solo los codos hasta llevar la barra cerca de la frente.',
+      'Doblá solo los codos hasta llevar la barra apenas detrás de la cabeza.',
       'Estirá los codos para volver, sin mover los brazos.',
     ],
     mistakes: [
@@ -242,12 +242,12 @@ export const EXERCISES: readonly Exercise[] = [
     secondary: ['obliques'],
     steps: [
       'Acostate boca arriba con las rodillas dobladas y los pies apoyados.',
-      'Cruzá las manos sobre el pecho o apoyalas junto a la cabeza.',
+      'Estirá los brazos hacia las rodillas; si querés más dificultad, cruzalos sobre el pecho.',
       'Soltá el aire y despegá los hombros del piso, acercando las costillas a la cadera.',
       'Bajá despacio sin soltar el abdomen.',
     ],
     mistakes: [
-      'Jalar la cabeza con las manos.',
+      'Llevar la barbilla al pecho para subir.',
       'Subir todo el tronco con impulso.',
       'Aguantar la respiración.',
     ],

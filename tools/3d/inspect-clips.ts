@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { type Accessor, type Document, type Node, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Line3, Matrix4, Quaternion, Vector3 } from 'three';
 
 export const LIMITS = {
   slip: 0.002,
@@ -12,6 +12,8 @@ export const LIMITS = {
   loop: 0.0005,
   imbalance: 0.045,
   bytes: 150_000,
+  acceleration: 7,
+  jolt: 2.5,
 };
 
 export interface Contact {
@@ -41,6 +43,8 @@ export interface ClipReport {
   equipment: Finding;
   loop: Finding;
   imbalance: Finding;
+  acceleration: Finding;
+  jolt: Finding;
 }
 
 interface Cylinder {
@@ -55,6 +59,7 @@ interface Slab {
   kind: 'box';
   center: [number, number, number];
   half: [number, number, number];
+  round: number;
 }
 
 const cylinder = (radius: number, from: number, to: number, height = 0): Cylinder => ({
@@ -80,9 +85,9 @@ const SHAPES: Readonly<Record<string, readonly (Cylinder | Slab)[]>> = {
     cylinder(0.052, 0.07, 0.134),
     cylinder(0.052, -0.134, -0.07),
   ],
-  bench: [{ kind: 'box', center: [0, 0.3875, 0], half: [0.145, 0.0425, 0.61] }],
+  bench: [{ kind: 'box', center: [0, 0.3875, 0], half: [0.145, 0.0425, 0.61], round: 0.028 }],
   'pullup-bar': [cylinder(0.015, -0.62, 0.62, 2.12)],
-  mat: [],
+  mat: [{ kind: 'box', center: [0, 0.006, 0], half: [0.32, 0.006, 0.915], round: 0.005 }],
 };
 
 const SEGMENTS = [
@@ -276,11 +281,11 @@ function gather(accessor: Accessor | null, size: number): number[] {
 
 function depthInside(shape: Cylinder | Slab, point: Vector3): number {
   if (shape.kind === 'box') {
-    return Math.min(
-      shape.half[0] - Math.abs(point.x - shape.center[0]),
-      shape.half[1] - Math.abs(point.y - shape.center[1]),
-      shape.half[2] - Math.abs(point.z - shape.center[2]),
-    );
+    const [x, y, z] = [point.x, point.y, point.z].map(
+      (value, axis) => Math.abs(value - (shape.center[axis] ?? 0)) - (shape.half[axis] ?? 0) + shape.round,
+    ) as [number, number, number];
+    const outside = Math.hypot(Math.max(x, 0), Math.max(y, 0), Math.max(z, 0));
+    return shape.round - outside - Math.min(Math.max(x, y, z), 0);
   }
   return Math.min(
     shape.radius - Math.hypot(point.y - shape.height, point.z),
@@ -320,14 +325,48 @@ function imbalance(world: Map<string, Matrix4>, entry: ClipEntry): number {
     total += share;
   }
   center.divideScalar(total);
-  const supports = ['L', 'R'].map((side) => {
-    const ankle = new Vector3().setFromMatrixPosition(jointAt(world, `foot.${side}`));
-    const toes = new Vector3().setFromMatrixPosition(jointAt(world, `toes.${side}`));
-    return ankle.lerp(toes, 0.45);
-  });
-  const middle = new Vector3();
-  for (const support of supports) middle.addScaledVector(support, 1 / supports.length);
-  return Math.hypot(center.x - middle.x, center.z - middle.z);
+  const supports = entry.contacts
+    .filter(({ to }) => to === 'floor')
+    .map(({ joint }) => {
+      const [part, side] = joint.split('.');
+      const ankle = new Vector3().setFromMatrixPosition(jointAt(world, `foot.${side}`));
+      const toes = new Vector3().setFromMatrixPosition(jointAt(world, `toes.${side}`));
+      const lift = Math.min(1, Math.max(0, (ankle.y - toes.y - 0.052) / 0.03));
+      return ankle.lerp(toes, part === 'foot' ? 0.45 : 0.45 + 0.55 * lift).setY(0);
+    });
+  const [first, second] = supports;
+  if (!first || !second) throw new Error('Un ejercicio de pie necesita dos apoyos en el piso');
+  return new Line3(first, second).closestPointToPoint(center.setY(0), true, new Vector3()).distanceTo(center);
+}
+
+const FOLLOWED = ['pelvis', 'head', 'hand.L', 'hand.R', 'foot.L', 'foot.R', 'forearm.L', 'shin.L', 'shin.R'];
+
+export function measureMotion(clip: Clip, entry: ClipEntry): Pick<ClipReport, 'acceleration' | 'jolt'> {
+  const frames = clip.times.slice(0, -1).map((time) => clip.at(time));
+  const pace = frames.length / clip.duration;
+  const moving = entry.equipment.filter(({ position }) => !position).map(({ as }) => as);
+  const result = { acceleration: nothing(), jolt: nothing() };
+  for (const name of [...FOLLOWED, ...moving]) {
+    const places = frames.map((world) => new Vector3().setFromMatrixPosition(jointAt(world, name)));
+    const around = <T>(values: readonly T[], index: number): T => {
+      const value = values[(index + values.length) % values.length];
+      if (value === undefined) throw new Error('El clip no trae cuadros');
+      return value;
+    };
+    const accelerations = places.map((place, index) =>
+      around(places, index + 1)
+        .clone()
+        .add(around(places, index - 1))
+        .addScaledVector(place, -2)
+        .multiplyScalar(pace * pace),
+    );
+    accelerations.forEach((acceleration, index) => {
+      const where = `${name} ${(index / pace).toFixed(2)} s`;
+      result.acceleration = widest(result.acceleration, acceleration.length(), where);
+      result.jolt = widest(result.jolt, around(accelerations, index + 1).distanceTo(acceleration), where);
+    });
+  }
+  return result;
 }
 
 export function inspectClip(clip: Clip, body: SkinnedBody, entry: ClipEntry, bytes: number): ClipReport {
@@ -341,6 +380,7 @@ export function inspectClip(clip: Clip, body: SkinnedBody, entry: ClipEntry, byt
     equipment: nothing(),
     loop: nothing(),
     imbalance: nothing(),
+    ...measureMotion(clip, entry),
   };
   const first = clip.at(0);
   const anchors = entry.contacts.map((contact) => contactPoints(first, contact));
@@ -400,6 +440,10 @@ export function findProblems(report: ClipReport, duration: number): string[] {
   const problems = measured
     .filter(([, finding, limit]) => finding.value > limit)
     .map(([name, { value, where }]) => `${name}: ${(value * 1000).toFixed(1)} mm (${where})`);
+  if (report.acceleration.value > LIMITS.acceleration)
+    problems.push(`aceleración: ${report.acceleration.value.toFixed(1)} m/s² (${report.acceleration.where})`);
+  if (report.jolt.value > LIMITS.jolt)
+    problems.push(`tirón: ${report.jolt.value.toFixed(1)} m/s² entre cuadros (${report.jolt.where})`);
   if (report.bytes > LIMITS.bytes) problems.push(`pesa ${report.bytes} bytes`);
   if (Math.abs(report.duration - duration) > 0.001) problems.push('la duración no coincide');
   return problems;
@@ -429,6 +473,8 @@ if (script && import.meta.url === pathToFileURL(script).href) {
     console.log(id, `${report.duration.toFixed(2)} s`, `${report.bytes} bytes`);
     for (const key of ['slip', 'floor', 'equipment', 'loop', 'imbalance'] as const)
       console.log(' ', key, millimetres(report[key]));
+    for (const key of ['acceleration', 'jolt'] as const)
+      console.log(' ', key, `${report[key].value.toFixed(2)} m/s² ${report[key].where}`);
     for (const problem of report.problems) console.log('  PROBLEMA', problem);
   }
   if (failed) process.exitCode = 1;
