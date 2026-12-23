@@ -66,6 +66,7 @@ describe('migración 5', () => {
     for (const table of [
       'programs',
       'client_access',
+      'client_revocations',
       'client_invitations',
       'client_events',
       'platform_settings',
@@ -77,9 +78,11 @@ describe('migración 5', () => {
   it.each([
     ['un tipo desconocido', { kind: 'medical' }],
     ['un cuerpo que no es JSON', { body: 'hola' }],
-    ['un nombre vacío', { name: '' }],
+    ['un nombre vacío', { name: '   ' }],
     ['un contacto que no existe', { contact: 999 }],
     ['una fecha inventada', { at: 'ayer' }],
+    ['una fecha sin hora', { at: '2026-12-23' }],
+    ['un 30 de febrero', { at: '2026-02-30T00:00:00.000Z' }],
   ])('rechaza un programa con %s', (_name, changes) => {
     const database = open();
     expect(() => insertProgram(database, changes)).toThrow(/constraint/i);

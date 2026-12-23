@@ -5,7 +5,7 @@ import { type IsoDate, parseIsoDate } from '../rules/date';
 
 const UUID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const INSTANT_FORMAT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const FORBIDDEN_CONTROLS = /[^\P{Cc}\n]/u;
+const FORBIDDEN_CONTROLS = /[^\P{Cc}\n]|[\u202A-\u202E\u2066-\u2069]|\p{Cs}/u;
 
 export interface TextRule {
   label: string;
@@ -79,7 +79,7 @@ export function readList(input: unknown, label: string, max: number): readonly u
   if (input.length > max) {
     throw new InputError('list-too-long', `${label}: el máximo es ${max}.`);
   }
-  return input;
+  return Array.from(input);
 }
 
 export function readUuid(input: unknown, label: string): string {
