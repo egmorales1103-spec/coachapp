@@ -238,12 +238,15 @@ describe('textos de la vista previa y del resultado', () => {
 describe('errores del canal de cierre', () => {
   const view = (code: string) => closingErrorView([{ code, message: 'Mensaje' }], 'Respaldo');
 
-  it.each(['closed-on-required', 'closed-on-future', 'date-format', 'date-invalid'])(
-    '%s va en la fecha',
-    (code) => {
-      expect(view(code)).toMatchObject({ dateMessage: 'Mensaje', generalMessage: null });
-    },
-  );
+  it.each([
+    'closed-on-required',
+    'closed-on-future',
+    'date-format',
+    'date-invalid',
+    'date-out-of-range',
+  ])('%s va en la fecha', (code) => {
+    expect(view(code)).toMatchObject({ dateMessage: 'Mensaje', generalMessage: null });
+  });
 
   it.each(['reason-required', 'reason-invalid', 'reason-too-long'])(
     '%s va en el motivo',

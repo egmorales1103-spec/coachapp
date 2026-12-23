@@ -15,5 +15,8 @@ export function readToday(today: () => string): Result<IsoDate> {
   const parsed = parseIsoDate(today());
   return parsed.ok
     ? parsed
-    : fail('today-invalid', 'No se pudo leer la fecha de la computadora. Revisá el reloj.');
+    : fail(
+        'today-invalid',
+        'No se pudo leer la fecha de la computadora. Revisá la fecha y la hora en Windows.',
+      );
 }
