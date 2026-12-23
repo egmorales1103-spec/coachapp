@@ -81,7 +81,7 @@ describe('summarizeChargeGeneration', () => {
           membershipId: oldStart,
           contactName: 'Ana Pérez',
           planName: 'Plan mensual',
-          reasons: [expect.objectContaining({ code: 'date-invalid' })],
+          reasons: [expect.objectContaining({ code: 'date-out-of-range' })],
         },
         {
           membershipId: badDay,
