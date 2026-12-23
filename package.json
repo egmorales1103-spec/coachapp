@@ -18,6 +18,7 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "e2e:cliente": "npm run build:cliente && playwright test --config e2e/client/playwright.config.ts",
+    "e2e:plataforma": "npm run build && playwright test --config e2e/platform/playwright.config.ts",
     "humo": "npm run build && node e2e/humo.mjs",
     "plataforma": "node scripts/plataforma.mjs",
     "build": "electron-vite build && npm run build:servidor && npm run build:cliente",
