@@ -5,15 +5,26 @@ const CONNECTION_SCHEME = 'http:';
 const COOKIE_NAME = 'coachdesk_sesion';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+export const isLoopbackHost = (hostname: string): boolean => LOOPBACK_HOSTS.has(hostname);
+
+export interface OriginPolicy {
+  publicOrigin: string | null;
+  allowsPlainHttp: boolean;
+}
+
 function hostName(host: string): string | null {
   const url = `${CONNECTION_SCHEME}//${host}`;
   return URL.canParse(url) ? new URL(url).hostname : null;
 }
 
-export function needsSecureCookie(request: IncomingMessage, allowsPlainHttp: boolean): boolean {
+export function needsSecureCookie(
+  request: IncomingMessage,
+  { publicOrigin, allowsPlainHttp }: OriginPolicy,
+): boolean {
+  if (publicOrigin !== null) return publicOrigin.startsWith('https:');
   if (allowsPlainHttp) return false;
   const host = hostName(request.headers.host ?? '');
-  return host === null || !LOOPBACK_HOSTS.has(host);
+  return host === null || !isLoopbackHost(host);
 }
 
 export function sessionCookie(token: string, maxAgeSeconds: number, isSecure: boolean): string {
@@ -39,10 +50,18 @@ export function readSessionToken(request: IncomingMessage): string | null {
   return tokens.length === 1 && token !== undefined && isToken(token) ? token : null;
 }
 
-export function isSameOrigin(request: IncomingMessage): boolean {
-  const { origin, host } = request.headers;
-  const expected = `${CONNECTION_SCHEME}//${host}`;
-  if (!origin || !host || !URL.canParse(expected)) return false;
+function ownOrigin(request: IncomingMessage, { publicOrigin }: OriginPolicy): string | null {
+  if (publicOrigin !== null) return publicOrigin;
+  const url = `${CONNECTION_SCHEME}//${request.headers.host ?? ''}`;
+  return URL.canParse(url) ? new URL(url).origin : null;
+}
+
+export function isSameOrigin(request: IncomingMessage, policy: OriginPolicy): boolean {
+  const { origin } = request.headers;
   const site = request.headers['sec-fetch-site'];
-  return origin === new URL(expected).origin && (!site || site === 'same-origin');
+  return (
+    origin !== undefined &&
+    origin === ownOrigin(request, policy) &&
+    (!site || site === 'same-origin')
+  );
 }

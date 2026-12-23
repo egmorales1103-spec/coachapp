@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { type IncomingHttpHeaders, type OutgoingHttpHeaders, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import Database from 'better-sqlite3-multiple-ciphers';
 import {
   createPlatformServer,
   type PlatformLimits,
@@ -18,7 +19,6 @@ import {
 } from '../../src/shared/platform/api';
 
 export const ENROLLMENT_KEY = 'clave-ficticia-de-inscripcion-1234';
-const EVERYTHING = 999_999;
 const HOUR_MS = 3_600_000;
 const START = '2026-12-23T12:00:00.000Z';
 const OPEN_LIMIT = { max: 100_000, windowMs: 60_000 };
@@ -54,6 +54,7 @@ export interface TestPlatform {
 
 export interface PlatformOptions {
   limits?: Partial<PlatformLimits>;
+  publicOrigin?: string;
   allowsPlainHttp?: boolean;
   files?: Readonly<Record<string, string | Buffer>>;
 }
@@ -64,6 +65,7 @@ function parseJson(text: string, type: string | undefined): unknown {
 
 export async function startPlatform({
   limits,
+  publicOrigin,
   allowsPlainHttp,
   files = {},
 }: PlatformOptions = {}): Promise<TestPlatform> {
@@ -146,6 +148,7 @@ export async function startPlatform({
       databasePath,
       clientFolder,
       enrollmentKey: ENROLLMENT_KEY,
+      ...(publicOrigin === undefined ? {} : { publicOrigin }),
       ...(allowsPlainHttp === undefined ? {} : { allowsPlainHttp }),
       limits: {
         general: OPEN_LIMIT,
@@ -202,10 +205,20 @@ export class TestCoach {
     });
   }
 
-  revoke(clientId: string, through = EVERYTHING): Promise<Answer> {
+  revoke(clientId: string, through = this.lastSequence()): Promise<Answer> {
     return this.call(`${COACH_API.access(clientId)}?${ACCESS_THROUGH_PARAMETER}=${through}`, {
       method: 'DELETE',
     });
+  }
+
+  lastSequence(): number {
+    const db = new Database(this.platform.databasePath, { readonly: true });
+    const sequence = db
+      .prepare<[string], number>('SELECT last_sequence FROM workspaces WHERE token_hash = ?')
+      .pluck()
+      .get(hashCode(this.token));
+    db.close();
+    return sequence ?? 0;
   }
 
   events(after = 0): Promise<Answer> {
@@ -308,4 +321,25 @@ export const planRequest = (changes: object = {}) => ({
   planName: 'Mensual',
   requestedAt: START,
   ...changes,
+});
+
+export const longWorkout = (sets: number) => ({
+  type: 'workout',
+  id: randomUUID(),
+  routineId: randomUUID(),
+  routineName: 'Fuerza ficticia',
+  dayId: randomUUID(),
+  dayName: 'Día A',
+  performedOn: '2026-12-23',
+  startedAt: START,
+  finishedAt: START,
+  plannedSets: sets,
+  sets: Array.from({ length: sets }, (_, index) => ({
+    entryId: randomUUID(),
+    exerciseId: 'sentadilla-barra',
+    setNumber: (index % 20) + 1,
+    reps: 10,
+    loadGrams: 40_000,
+    doneAt: START,
+  })),
 });

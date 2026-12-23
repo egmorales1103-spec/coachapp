@@ -133,12 +133,33 @@ describe('encendido', () => {
     ['environment-not-allowed', { COACHDESK_ENTORNO: undefined }],
     ['environment-not-allowed', { COACHDESK_ENTORNO: 'produccion' }],
     ['enrollment-key-weak', { COACHDESK_CLAVE_INSCRIPCION: 'corta' }],
+    ['origin-invalid', { COACHDESK_SERVIDOR_ORIGEN: 'http://ejemplo.test' }],
+    ['origin-invalid', { COACHDESK_SERVIDOR_ORIGEN: 'https://ejemplo.test/' }],
+    ['origin-invalid', { COACHDESK_SERVIDOR_ORIGEN: 'ejemplo.test' }],
     ['port-invalid', { COACHDESK_SERVIDOR_PUERTO: '70000' }],
     ['port-invalid', { COACHDESK_SERVIDOR_PUERTO: 'abc' }],
   ])('se niega con %s', (code, changes) => {
     expect(readServerConfig({ ...env, ...changes })).toMatchObject({
       ok: false,
       errors: [{ code }],
+    });
+  });
+
+  it.each([
+    [{ COACHDESK_SERVIDOR_ORIGEN: 'https://ejemplo.test' }, 'https://ejemplo.test'],
+    [{ COACHDESK_SERVIDOR_ORIGEN: 'http://localhost:4310' }, 'http://localhost:4310'],
+    [
+      {
+        COACHDESK_SERVIDOR_ORIGEN: 'http://192.168.1.5:4310',
+        COACHDESK_SERVIDOR_RED_LOCAL_SIN_HTTPS: '1',
+      },
+      'http://192.168.1.5:4310',
+    ],
+    [{ COACHDESK_SERVIDOR_ORIGEN: '' }, null],
+  ])('acepta la dirección pública de %j', (changes, publicOrigin) => {
+    expect(readServerConfig({ ...env, ...changes })).toMatchObject({
+      ok: true,
+      value: { publicOrigin },
     });
   });
 
