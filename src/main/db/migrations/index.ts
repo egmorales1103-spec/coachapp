@@ -3,6 +3,7 @@ import { createContacts } from './001-contacts';
 import { addContactDetails } from './002-contact-details';
 import { addPlansMembershipsCharges } from './003-plans-memberships-charges';
 import { addPaymentsVoidsClosing } from './004-payments-voids-closing';
+import { addClientPlatform } from './005-client-platform';
 
 /**
  * Lista oficial de migraciones, en orden. La primera (tablas del negocio) llega en T-07.
@@ -13,4 +14,5 @@ export const MIGRATIONS: readonly Migration[] = [
   addContactDetails,
   addPlansMembershipsCharges,
   addPaymentsVoidsClosing,
+  addClientPlatform,
 ];

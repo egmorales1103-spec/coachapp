@@ -150,7 +150,7 @@ describe('migración 4: caso normal', () => {
     seedVersionThree();
     const before = snapshotVersionThree(inspect(path()));
     const db = openOnDisk();
-    expect(version(db)).toBe(4);
+    expect(version(db)).toBe(MIGRATIONS.length);
     expect(snapshotVersionThree(db)).toEqual(before);
     expect(db.prepare('SELECT paid_on, voided_on FROM charges').all()).toEqual([
       { paid_on: null, voided_on: null },
