@@ -94,9 +94,7 @@ export function listTemplates(db: AppDatabase, kind: ProgramKind): Program[] {
     )
     .all(kind)
     .map(toProgram)
-    .sort(
-      (first, second) => nameCollator.compare(first.name, second.name) || first.id - second.id,
-    );
+    .sort((first, second) => nameCollator.compare(first.name, second.name) || first.id - second.id);
 }
 
 export function listAssignedPrograms(db: AppDatabase, contactId: number): Program[] {

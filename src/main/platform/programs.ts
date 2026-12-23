@@ -118,11 +118,12 @@ export function updateProgramHandler(context: PlatformContext, input: unknown): 
     const draft = parseProgramDraft(input);
     if (!draft.ok) return draft;
     if (draft.value.kind !== current.value.kind) {
-      return fail('program-kind-changed', 'Una rutina no se puede convertir en dieta, ni al revés.');
+      return fail(
+        'program-kind-changed',
+        'Una rutina no se puede convertir en dieta, ni al revés.',
+      );
     }
-    return ok(
-      updateProgramContent(context.db, id.value, draft.value, context.now().toISOString()),
-    );
+    return ok(updateProgramContent(context.db, id.value, draft.value, context.now().toISOString()));
   });
 }
 

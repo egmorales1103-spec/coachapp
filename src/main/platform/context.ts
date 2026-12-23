@@ -76,14 +76,27 @@ const saveFailed = () =>
 const loadFailed = () =>
   fail('platform-load-failed', 'No se pudieron cargar los datos. Intentá de nuevo.');
 
+class RejectedChange extends Error {
+  constructor(readonly result: Result<never>) {
+    super('El cambio se deshizo.');
+  }
+}
+
 export function saving<T>(
   channel: LogArea,
   { db }: PlatformContext,
   change: () => Result<T>,
 ): Result<T> {
   try {
-    return db.transaction(change).immediate();
+    return db
+      .transaction(() => {
+        const result = change();
+        if (!result.ok) throw new RejectedChange(result);
+        return result;
+      })
+      .immediate();
   } catch (error) {
+    if (error instanceof RejectedChange) return error.result;
     return logFailure(channel, error, saveFailed());
   }
 }

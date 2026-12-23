@@ -1,7 +1,7 @@
 import type { AppDatabase } from '../db/open';
 
 const ACCESS_COLUMNS =
-  'contact_id, uid, shares_billing, revision, uploaded_revision, snapshot, published_at, joined_at, revoked_at, revoke_pending, deletion_requested_at';
+  'contact_id, uid, shares_billing, revision, uploaded_revision, snapshot, published_at, joined_at, revoked_at, deletion_requested_at';
 
 const INVITATION_COLUMNS = 'id, uid, contact_id, code_hash, expires_at, uploaded_at';
 
@@ -15,7 +15,6 @@ export interface AccessRow {
   published_at: string | null;
   joined_at: string | null;
   revoked_at: string | null;
-  revoke_pending: 0 | 1;
   deletion_requested_at: string | null;
 }
 
@@ -34,7 +33,9 @@ export type PendingInvitation = InvitationRow & { client_uid: string };
 
 export function findAccess(db: AppDatabase, contactId: number): AccessRow | undefined {
   return db
-    .prepare<[number], AccessRow>(`SELECT ${ACCESS_COLUMNS} FROM client_access WHERE contact_id = ?`)
+    .prepare<[number], AccessRow>(
+      `SELECT ${ACCESS_COLUMNS} FROM client_access WHERE contact_id = ?`,
+    )
     .get(contactId);
 }
 
@@ -45,18 +46,45 @@ export function ensureAccess(db: AppDatabase, contactId: number, uid: string): A
   return findAccess(db, contactId) as AccessRow;
 }
 
-export function reopenAccess(db: AppDatabase, contactId: number): void {
-  db.prepare<[number]>(
-    'UPDATE client_access SET revoked_at = NULL, joined_at = NULL, deletion_requested_at = NULL WHERE contact_id = ? AND revoked_at IS NOT NULL',
-  ).run(contactId);
+export function renewRevokedAccess(db: AppDatabase, contactId: number, uid: string): void {
+  db.prepare<[string, number]>(
+    `UPDATE client_access SET uid = ?, revision = 0, uploaded_revision = 0, snapshot = NULL,
+       published_at = NULL, joined_at = NULL, revoked_at = NULL, deletion_requested_at = NULL
+     WHERE contact_id = ? AND revoked_at IS NOT NULL`,
+  ).run(uid, contactId);
 }
 
-export function markRevoked(db: AppDatabase, contactId: number, at: string): void {
-  db.prepare<[string, number]>(
-    `UPDATE client_access SET revoked_at = ?, revoke_pending = 1, snapshot = NULL, published_at = NULL,
-       shares_billing = 0, joined_at = NULL, deletion_requested_at = NULL
-     WHERE contact_id = ? AND revoked_at IS NULL`,
-  ).run(at, contactId);
+export interface Revocation {
+  uid: string;
+  at: string;
+  uploadedAt: string | null;
+}
+
+export function revokeAccess(db: AppDatabase, { uid, at, uploadedAt }: Revocation): void {
+  const contactId = db
+    .prepare<[string, string], number>(
+      `UPDATE client_access SET revoked_at = ?, snapshot = NULL, published_at = NULL,
+         shares_billing = 0, joined_at = NULL, deletion_requested_at = NULL
+       WHERE uid = ? AND revoked_at IS NULL RETURNING contact_id`,
+    )
+    .pluck()
+    .get(at, uid);
+  if (contactId === undefined) return;
+  db.prepare<[string, number, string, string | null]>(
+    `INSERT INTO client_revocations (uid, contact_id, revoked_at, uploaded_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (uid) DO NOTHING`,
+  ).run(uid, contactId, at, uploadedAt);
+  cancelInvitations(db, contactId, at);
+}
+
+export function findContactOfClient(db: AppDatabase, clientUid: string): number | undefined {
+  return db
+    .prepare<[string, string], number>(
+      `SELECT contact_id FROM client_access WHERE uid = ?
+       UNION SELECT contact_id FROM client_revocations WHERE uid = ? LIMIT 1`,
+    )
+    .pluck()
+    .get(clientUid, clientUid);
 }
 
 export function setSharesBilling(db: AppDatabase, contactId: number, isShared: boolean): void {
@@ -126,17 +154,18 @@ export function findLatestInvitation(
     .get(contactId);
 }
 
-export function listPendingRevocations(db: AppDatabase): { contact_id: number; uid: string }[] {
+export function listPendingRevocations(db: AppDatabase): { id: number; uid: string }[] {
   return db
-    .prepare<[], { contact_id: number; uid: string }>(
-      'SELECT contact_id, uid FROM client_access WHERE revoke_pending = 1 ORDER BY contact_id',
+    .prepare<[], { id: number; uid: string }>(
+      'SELECT id, uid FROM client_revocations WHERE uploaded_at IS NULL ORDER BY id',
     )
     .all();
 }
 
-export function markRevocationSent(db: AppDatabase, contactId: number): void {
-  db.prepare<[number]>('UPDATE client_access SET revoke_pending = 0 WHERE contact_id = ?').run(
-    contactId,
+export function markRevocationSent(db: AppDatabase, id: number, at: string): void {
+  db.prepare<[string, number]>('UPDATE client_revocations SET uploaded_at = ? WHERE id = ?').run(
+    at,
+    id,
   );
 }
 
@@ -144,14 +173,10 @@ const PENDING_INVITATIONS = `
   FROM client_invitations i JOIN client_access a ON a.contact_id = i.contact_id
   WHERE i.uploaded_at IS NULL AND i.cancelled_at IS NULL AND i.expires_at > ?`;
 
-export function findPendingInvitation(db: AppDatabase, now: string): PendingInvitation | undefined {
-  return listPendingInvitations(db, now)[0];
-}
-
 export function listPendingInvitations(db: AppDatabase, now: string): PendingInvitation[] {
   return db
     .prepare<[string], PendingInvitation>(
-      `SELECT i.id, i.uid, i.contact_id, i.code_hash, i.expires_at, i.uploaded_at, a.uid AS client_uid ${PENDING_INVITATIONS} AND a.revoke_pending = 0 ORDER BY i.id`,
+      `SELECT i.id, i.uid, i.contact_id, i.code_hash, i.expires_at, i.uploaded_at, a.uid AS client_uid ${PENDING_INVITATIONS} ORDER BY i.id`,
     )
     .all(now);
 }
@@ -165,50 +190,42 @@ export function markInvitationSent(db: AppDatabase, id: number, at: string): voi
 
 const PENDING_SNAPSHOT = 'snapshot IS NOT NULL AND uploaded_revision < revision';
 
-export function listContactsWithPendingSnapshot(db: AppDatabase): number[] {
+export function listPendingSnapshots(db: AppDatabase): PublishedRow[] {
   return db
-    .prepare<[], number>(
-      `SELECT contact_id FROM client_access WHERE ${PENDING_SNAPSHOT} AND revoke_pending = 0 ORDER BY contact_id`,
+    .prepare<[], PublishedRow>(
+      `SELECT ${ACCESS_COLUMNS} FROM client_access WHERE ${PENDING_SNAPSHOT} ORDER BY contact_id`,
     )
-    .pluck()
     .all();
 }
 
-export function findPendingSnapshot(db: AppDatabase, contactId: number): PublishedRow | undefined {
-  return db
-    .prepare<[number], PublishedRow>(
-      `SELECT ${ACCESS_COLUMNS} FROM client_access WHERE contact_id = ? AND ${PENDING_SNAPSHOT} AND revoke_pending = 0`,
-    )
-    .get(contactId);
+export function markSnapshotSent(db: AppDatabase, clientUid: string, revision: number): void {
+  db.prepare<[number, string, number, number]>(
+    'UPDATE client_access SET uploaded_revision = ? WHERE uid = ? AND uploaded_revision < ? AND revision >= ?',
+  ).run(revision, clientUid, revision, revision);
 }
 
-export function markSnapshotSent(db: AppDatabase, contactId: number, revision: number): void {
-  db.prepare<[number, number, number]>(
-    'UPDATE client_access SET uploaded_revision = ? WHERE contact_id = ? AND uploaded_revision < ?',
-  ).run(revision, contactId, revision);
-}
-
-export function raiseRevision(db: AppDatabase, contactId: number, revision: number): void {
-  db.prepare<[number, number, number]>(
-    'UPDATE client_access SET revision = ? WHERE contact_id = ? AND revision < ?',
-  ).run(revision, contactId, revision);
+export function raiseRevision(db: AppDatabase, clientUid: string, revision: number): void {
+  db.prepare<[number, string, number]>(
+    'UPDATE client_access SET revision = ? WHERE uid = ? AND revision < ? AND snapshot IS NOT NULL',
+  ).run(revision, clientUid, revision);
 }
 
 export function markJoined(db: AppDatabase, clientUid: string, joinedAt: string): void {
   db.prepare<[string, string]>(
-    'UPDATE client_access SET joined_at = ? WHERE uid = ? AND joined_at IS NULL AND revoked_at IS NULL AND revoke_pending = 0',
+    'UPDATE client_access SET joined_at = ? WHERE uid = ? AND joined_at IS NULL AND revoked_at IS NULL',
   ).run(joinedAt, clientUid);
 }
 
 export function forgetUploads(db: AppDatabase): void {
   db.prepare('UPDATE client_access SET uploaded_revision = 0').run();
+  db.prepare('UPDATE client_revocations SET uploaded_at = NULL').run();
   db.prepare('UPDATE client_invitations SET uploaded_at = NULL WHERE cancelled_at IS NULL').run();
 }
 
 export function countPendingUploads(db: AppDatabase, now: string): number {
   return db
     .prepare<[string], number>(
-      `SELECT (SELECT COUNT(*) FROM client_access WHERE revoke_pending = 1)
+      `SELECT (SELECT COUNT(*) FROM client_revocations WHERE uploaded_at IS NULL)
         + (SELECT COUNT(*) ${PENDING_INVITATIONS})
         + (SELECT COUNT(*) FROM client_access WHERE ${PENDING_SNAPSHOT})`,
     )
