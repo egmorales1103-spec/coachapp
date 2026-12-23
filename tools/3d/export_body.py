@@ -222,7 +222,7 @@ def assemble(parts, fields, names, order, blade, ground, detail):
         occlusion = np.clip(0.34 + 0.66 * shade**0.8, 0, 1)
         side = np.where(points[:, 0] > 0, -1.0, 1.0)
         folded = points * np.stack([side, np.ones(len(side)), np.ones(len(side))], axis=1)
-        if part['node'] == 'passive.bones':
+        if part['node'] == 'passive.bones' or part['name'] == 'pelvic cover':
             weights = np.zeros((len(points), len(names) + len(rig.HELPERS)))
             columns = names + list(rig.HELPERS)
             weights[:, columns.index(rig.bone_joint(part['name']))] = 1
