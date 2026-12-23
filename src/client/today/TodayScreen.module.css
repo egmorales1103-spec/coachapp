@@ -9,7 +9,7 @@
 .meal {
   display: flex;
   align-items: center;
-  padding-right: calc(var(--margen) - 8px);
+  padding-right: calc(var(--relleno) - 8px);
 }
 
 .mealText {
@@ -19,7 +19,7 @@
   min-width: 0;
   min-height: 68px;
   align-content: center;
-  padding: var(--esp-3) var(--esp-3) var(--esp-3) var(--margen);
+  padding: var(--esp-3) var(--esp-3) var(--esp-3) var(--relleno);
 }
 
 .mealText:focus-visible {
@@ -58,13 +58,5 @@
   .layout {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     gap: var(--esp-6);
-  }
-
-  .mealText {
-    padding-left: var(--esp-5);
-  }
-
-  .meal {
-    padding-right: var(--esp-4);
   }
 }

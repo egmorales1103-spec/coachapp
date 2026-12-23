@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Tag } from '../../renderer/src/components/Tag';
 import { findExercise } from '../../shared/platform/exercises';
-import type { RoutineDay, RoutineExercise } from '../../shared/platform/programs';
+import { type RoutineDay, type RoutineExercise, weekdayOf } from '../../shared/platform/programs';
 import type { ClientSnapshot } from '../../shared/platform/snapshot';
 import { ExerciseSheet } from '../exercises/ExerciseSheet';
 import { formatReps, formatRest, formatWeekdays } from '../format';
@@ -26,6 +27,7 @@ import { useStartWorkout } from '../workout/use-start-workout';
 import styles from './RoutinesScreen.module.css';
 
 function DayList({ snapshot, selected }: { snapshot: ClientSnapshot; selected: string | null }) {
+  const today = useToday();
   return snapshot.routines.map((routine) => (
     <Section key={routine.id} title={routine.name}>
       <List>
@@ -35,6 +37,7 @@ function DayList({ snapshot, selected }: { snapshot: ClientSnapshot; selected: s
             href={`#/rutinas/${day.id}`}
             isSelected={day.id === selected}
             title={day.name}
+            value={day.weekdays.includes(weekdayOf(today)) && <Tag tone="emphasis">Hoy</Tag>}
             detail={
               <>
                 {formatWeekdays(day.weekdays)}

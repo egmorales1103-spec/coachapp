@@ -93,9 +93,9 @@ export function createFakePlatform({
         if (!client) {
           refuse(
             response,
-            404,
-            'invitation-invalid',
-            'Ese código no sirve o ya venció. Pedile uno nuevo a tu coach.',
+            400,
+            'code-invalid',
+            'El código no es válido. Revisalo o pedile uno nuevo a tu coach.',
           );
           return;
         }

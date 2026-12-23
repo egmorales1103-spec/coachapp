@@ -30,6 +30,12 @@
   width: 100%;
 }
 
+.compact {
+  min-height: var(--toque);
+  padding-inline: 14px;
+  font-size: 15px;
+}
+
 .large {
   min-height: 58px;
   border-radius: var(--radio-tarjeta);
@@ -71,6 +77,10 @@
   background: var(--color-superficie-2);
   color: var(--color-texto-desactivado);
   cursor: not-allowed;
+}
+
+.quiet:disabled {
+  background: transparent;
 }
 
 .button[aria-busy="true"] {

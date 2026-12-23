@@ -19,7 +19,7 @@
 }
 
 .card {
-  padding: var(--esp-4) var(--margen);
+  padding: var(--esp-4) var(--relleno);
   border-radius: var(--radio-tarjeta);
   background: var(--color-superficie-1);
 }
@@ -38,18 +38,8 @@
   position: absolute;
   top: 0;
   right: 0;
-  left: var(--margen);
+  left: var(--relleno);
   height: 1px;
   background: var(--color-borde-suave);
   content: "";
-}
-
-@media (min-width: 900px) {
-  .card {
-    padding: var(--esp-5);
-  }
-
-  .list > li + li::before {
-    left: var(--esp-5);
-  }
 }

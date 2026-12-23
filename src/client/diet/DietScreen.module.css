@@ -60,7 +60,7 @@
   display: grid;
   gap: var(--esp-2);
   align-content: start;
-  padding: var(--esp-4) var(--margen);
+  padding: var(--esp-4) var(--relleno);
   border-radius: var(--radio-tarjeta);
   background: var(--color-superficie-2);
 }
@@ -76,7 +76,7 @@
 }
 
 .meal {
-  padding: var(--esp-4) var(--margen) var(--margen);
+  padding: var(--esp-4) var(--relleno) var(--relleno);
   border-radius: var(--radio-tarjeta);
   background: var(--color-superficie-1);
 }

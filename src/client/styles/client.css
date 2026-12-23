@@ -10,6 +10,7 @@
   --alto-pestanas: 60px;
   --ancho-lateral: 232px;
   --margen: 20px;
+  --relleno: 20px;
   --radio-tarjeta: 18px;
 
   --seguro-arriba: env(safe-area-inset-top, 0px);
@@ -25,6 +26,7 @@
 @media (min-width: 900px) {
   :root {
     --margen: 40px;
+    --relleno: 24px;
   }
 }
 

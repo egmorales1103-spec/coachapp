@@ -24,8 +24,8 @@ function InstallSheet({ onClose }: { onClose: () => void }) {
           <li>Abrí esta página en Safari y tocá el botón Compartir.</li>
           <li>Elegí «Agregar a inicio».</li>
           <li>
-            Abrí la app desde tu pantalla de inicio y entrá con el mismo código: el iPhone no
-            comparte la sesión entre Safari y la app.
+            Abrí la app desde tu pantalla de inicio. Si te pide entrar, usá el mismo código; si ya
+            venció, pedile otro a tu coach.
           </li>
         </ol>
       ) : (

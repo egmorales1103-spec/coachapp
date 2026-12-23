@@ -1,14 +1,18 @@
 .offer {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--esp-2) var(--esp-3);
   min-height: 76px;
-  padding: var(--esp-3) var(--margen);
+  padding: var(--esp-3) var(--relleno);
+}
+
+.plan {
+  min-width: 0;
 }
 
 .plan h3 {
+  overflow-wrap: anywhere;
   line-height: 1.4;
 }
 

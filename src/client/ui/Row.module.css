@@ -5,7 +5,7 @@
   gap: var(--esp-3);
   width: 100%;
   min-height: 64px;
-  padding: var(--esp-3) var(--margen);
+  padding: var(--esp-3) var(--relleno);
 }
 
 .action {
@@ -77,12 +77,5 @@
 
   .action[aria-current]:hover {
     background: var(--color-superficie-3);
-  }
-}
-
-@media (min-width: 900px) {
-  .row,
-  .action {
-    padding-inline: var(--esp-5);
   }
 }

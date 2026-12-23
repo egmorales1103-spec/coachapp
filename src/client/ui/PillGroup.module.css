@@ -14,13 +14,17 @@
 
 .options {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--esp-2);
+  margin: calc(var(--esp-1) * -1) calc(var(--margen) * -1);
+  padding: var(--esp-1) var(--margen);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .pill {
   position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-height: var(--toque);
   padding: 0 var(--esp-4);
@@ -48,4 +52,13 @@
 
 .pill:has(:focus-visible) {
   box-shadow: var(--foco);
+}
+
+@media (min-width: 900px) {
+  .options {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
 }

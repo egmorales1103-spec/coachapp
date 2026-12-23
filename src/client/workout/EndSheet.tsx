@@ -12,8 +12,10 @@ export function EndSheet({ session, onClose }: EndSheetProps) {
   const { store } = useServices();
   const done = session.sets.length;
   const hasSets = done > 0;
-  const end = () =>
+  const end = () => {
+    onClose();
     void (hasSets ? store.applyToWorkout({ type: 'end-early' }) : store.discardWorkout());
+  };
   return (
     <Sheet
       title={hasSets ? '¿Terminar aquí?' : '¿Salir sin entrenar?'}

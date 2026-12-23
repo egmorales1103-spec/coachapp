@@ -33,7 +33,7 @@
   display: grid;
   gap: var(--esp-1);
   width: 100%;
-  padding: var(--esp-4) var(--margen);
+  padding: var(--esp-4) var(--relleno);
   border: 0;
   border-radius: var(--radio-tarjeta);
   background: var(--color-superficie-1);

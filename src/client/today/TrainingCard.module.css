@@ -5,7 +5,7 @@
 
 .card {
   display: grid;
-  padding: var(--esp-5) var(--margen) var(--margen);
+  padding: var(--esp-5) var(--relleno) var(--relleno);
   border-radius: var(--radio-xl);
   background: var(--color-superficie-1);
 }

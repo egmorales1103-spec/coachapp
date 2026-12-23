@@ -5,6 +5,8 @@ const icons = { ...lucideIcons, ...clientIcons };
 
 export type IconName = keyof typeof icons;
 
+const SOLID_ICONS: ReadonlySet<IconName> = new Set<IconName>(['play']);
+
 interface IconProps {
   name: IconName;
   size?: number;
@@ -18,7 +20,7 @@ export function Icon({ name, size = 20, className }: IconProps) {
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={SOLID_ICONS.has(name) ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth={2}
       strokeLinecap="round"

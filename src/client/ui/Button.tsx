@@ -9,6 +9,7 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'cla
   variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
   isBlock?: boolean;
   isLarge?: boolean;
+  isCompact?: boolean;
   icon?: IconName;
   busyLabel?: string | null;
   children: ReactNode;
@@ -19,6 +20,7 @@ export function Button({
   variant = 'secondary',
   isBlock,
   isLarge,
+  isCompact,
   icon,
   busyLabel,
   disabled,
@@ -36,6 +38,7 @@ export function Button({
         styles[variant],
         isBlock && styles.block,
         isLarge && styles.large,
+        isCompact && styles.compact,
       )}
       disabled={disabled || isBusy}
       aria-busy={isBusy || undefined}

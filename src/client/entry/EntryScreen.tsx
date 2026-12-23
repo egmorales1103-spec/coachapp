@@ -73,7 +73,12 @@ export function EntryScreen({ initialCode, onEntering }: EntryScreenProps) {
           </Message>
         </div>
       )}
-      <form className={styles.form} onSubmit={(event) => void enter(event)} noValidate>
+      <form
+        aria-label="Entrar"
+        className={styles.form}
+        onSubmit={(event) => void enter(event)}
+        noValidate
+      >
         <div className={styles.field}>
           <label htmlFor={fieldId}>Código de invitación</label>
           <input

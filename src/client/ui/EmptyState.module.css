@@ -2,7 +2,7 @@
   display: grid;
   justify-items: center;
   gap: var(--esp-3);
-  padding: var(--esp-7) var(--margen);
+  padding: var(--esp-7) var(--relleno);
   border-radius: var(--radio-tarjeta);
   background: var(--color-superficie-1);
   text-align: center;

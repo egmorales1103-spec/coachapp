@@ -38,6 +38,7 @@ function OfferState({
   }
   return (
     <Button
+      isCompact
       aria-haspopup="dialog"
       aria-label={`Pedir este plan: ${offer.plan.name}`}
       onClick={onRequest}
@@ -65,7 +66,7 @@ function RequestSheet({ plan, onClose }: { plan: PublishedPlan; onClose: () => v
       store.announce(
         isOffline
           ? 'Pedido guardado. Se envía cuando vuelva la conexión.'
-          : `Pedido enviado: ${plan.name}.`,
+          : `Pedido registrado: ${plan.name}.`,
       );
       onClose();
     } finally {
