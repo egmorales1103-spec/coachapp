@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
+import { thirdPartyLicenses } from './tools/licenses/third-party-licenses';
 
 export default defineConfig({
   main: {},
@@ -12,6 +13,6 @@ export default defineConfig({
     },
   },
   renderer: {
-    plugins: [react()],
+    plugins: [react(), thirdPartyLicenses(import.meta.dirname)],
   },
 });

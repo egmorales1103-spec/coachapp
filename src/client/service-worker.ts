@@ -3,10 +3,11 @@ const worker = globalThis as unknown as ServiceWorkerGlobalScope;
 interface PrecacheManifest {
   version: string;
   urls: string[];
+  deferred: string[];
   models: string[];
 }
 
-const { version, urls, models }: PrecacheManifest = JSON.parse('__CLIENT_PRECACHE__');
+const { version, urls, deferred, models }: PrecacheManifest = JSON.parse('__CLIENT_PRECACHE__');
 const CACHE_PREFIX = 'coachdesk-cliente-';
 const SHELL_CACHE = `${CACHE_PREFIX}${version}`;
 const MODEL_CACHE = 'coachdesk-modelos-3d';
@@ -20,6 +21,22 @@ async function precacheShell(): Promise<void> {
   const cache = await caches.open(SHELL_CACHE);
   await cache.addAll(urls.map((url) => new Request(url, { cache: 'reload' })));
 }
+
+async function precacheDeferred(): Promise<void> {
+  const cache = await caches.open(SHELL_CACHE);
+  await Promise.all(
+    deferred.map(async (url) => {
+      const saved = await caches.match(url);
+      if (saved) await cache.put(url, saved);
+      else await cache.add(new Request(url, { cache: 'reload' }));
+    }),
+  );
+}
+
+const precacheDeferredIfPossible = (): Promise<void> =>
+  precacheDeferred().catch((error: unknown) => {
+    console.warn('El motor 3D no quedó guardado; se guardará al abrir el cuerpo', error);
+  });
 
 async function removeOldCaches(): Promise<void> {
   const names = await caches.keys();
@@ -82,7 +99,7 @@ async function answerModel(event: FetchEvent): Promise<Response> {
 }
 
 worker.addEventListener('install', (event) => {
-  event.waitUntil(precacheShell());
+  event.waitUntil(precacheShell().then(precacheDeferredIfPossible));
 });
 
 worker.addEventListener('activate', (event) => {

@@ -23,6 +23,10 @@ La licencia exige tres cosas: dar crédito, enlazar la licencia e indicar que hu
 
 Hechos para este proyecto con los scripts de `tools/3d/`. No usan recursos de terceros.
 
+### Código que dibuja el cuerpo
+
+three.js y el decodificador de meshoptimizer viajan en las dos apps con licencia MIT, que exige conservar su aviso. Los avisos de todos los componentes incluidos se ven en «Créditos» > «Licencias de terceros». Los arma `tools/licenses`, y la compilación falla si entra un paquete sin su licencia.
+
 ## Lo que se revisó y no se usa
 
 | Recurso | Licencia | Por qué queda fuera |
@@ -40,7 +44,8 @@ Solo se usan para generar los archivos; no viajan en la app.
 | Herramienta | Licencia |
 |---|---|
 | Blender como módulo de Python (`bpy`) | GPL. Cubre el programa, no los modelos que produce. |
-| glTF-Transform, meshoptimizer, three.js | MIT |
+| glTF-Transform, meshoptimizer, three.js (three.js y el decodificador de meshoptimizer sí viajan en la app) | MIT |
+| sharp y libvips (comprimen las texturas a WebP) | sharp: Apache 2.0. libvips: LGPL 3.0 o posterior. Solo se usan en desarrollo; ninguna app las incluye. |
 | NumPy, SciPy, scikit-image, trimesh, Embree, Pillow | Permisivas (BSD, MIT, Apache 2.0, HPND) |
 
 Las descargas viven en `.cache-3d/`, que git ignora.

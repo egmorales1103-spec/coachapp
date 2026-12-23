@@ -2,25 +2,33 @@
   position: relative;
   display: grid;
   flex: 1;
-  grid-template-areas: "list stage panel";
+  grid-template-areas:
+    "header stage panel"
+    "list stage panel";
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 480px;
   overflow: hidden;
 }
 
 .header {
-  position: absolute;
-  top: var(--esp-4);
-  left: var(--esp-4);
-  z-index: 2;
   display: flex;
+  grid-area: header;
   align-items: center;
   gap: var(--esp-2);
+  padding: var(--esp-4) var(--esp-2) var(--esp-3) var(--esp-4);
 }
 
 .header h1 {
   font-size: var(--texto-l);
+}
+
+.screen:not([data-list]) .header h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .muscles {
@@ -29,7 +37,6 @@
   flex-direction: column;
   gap: var(--esp-3);
   width: 204px;
-  margin-top: 60px;
   padding: 0 0 var(--esp-4) var(--esp-4);
   overflow-y: auto;
   scrollbar-color: var(--color-superficie-3) transparent;
@@ -127,6 +134,7 @@
   .screen {
     flex: none;
     grid-template-areas:
+      "header"
       "stage"
       "panel"
       "list";
@@ -147,7 +155,6 @@
 
   .muscles {
     width: auto;
-    margin-top: 0;
     padding: var(--esp-3);
   }
 }

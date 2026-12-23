@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { thirdPartyLicenses } from '../../tools/licenses/third-party-licenses';
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..');
 const FAKE_API = resolve(import.meta.dirname, 'fake-api.ts').replaceAll('\\', '/');
@@ -26,7 +27,7 @@ const fakeApiPlugin = (): Plugin => ({
 export default defineConfig({
   root: resolve(PROJECT_ROOT, 'src', 'renderer'),
   cacheDir: resolve(PROJECT_ROOT, 'node_modules', '.vite-coach'),
-  plugins: [react(), fakeApiPlugin()],
+  plugins: [react(), thirdPartyLicenses(PROJECT_ROOT), fakeApiPlugin()],
   server: {
     host: '127.0.0.1',
     port: 5199,

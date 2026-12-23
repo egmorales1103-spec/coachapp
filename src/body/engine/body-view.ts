@@ -1,5 +1,6 @@
 import { type Intersection, type Mesh, type Object3D, Vector3 } from 'three';
 import type { MuscleId } from '../../shared/platform/muscles';
+import { clearingAround, OPEN_CLEARING } from '../logic/clearing';
 import { type Box, boxCenter, frameBox, projectPoint, touchActionFor } from '../logic/framing';
 import { bodyHighlight } from '../logic/highlight';
 import { type BodyLayer, isPeeled } from '../logic/layers';
@@ -209,7 +210,9 @@ export class BodyView extends OrbitView {
   }
 
   #hitAt(x: number, y: number): Intersection<Object3D> | undefined {
-    return this.cast(x, y, this.#model.meshes).find(({ object }) => !this.#model.isGhost(object));
+    return this.cast(x, y, this.#model.meshes).find(
+      ({ object, point }) => !this.#model.isSeenThrough(object, point),
+    );
   }
 
   #read({ object }: Intersection<Object3D>): PartIdentity | null {
@@ -234,6 +237,7 @@ export class BodyView extends OrbitView {
   }
 
   #highlight(): void {
+    this.#clear();
     this.#model.highlight(
       (part) => bodyHighlight(part, this.#selected, this.#hovered, this.#layer),
       this.isCalm,
@@ -276,6 +280,15 @@ export class BodyView extends OrbitView {
     if (this.#isFramed === isFramed) return;
     this.#isFramed = isFramed;
     this.#events.onFramingChange(isFramed);
+  }
+
+  #clear(): void {
+    if (this.#layer === 'deep') {
+      this.#model.clearAround(OPEN_CLEARING);
+      return;
+    }
+    const box = this.#selected ? this.#model.muscleBox(this.#selected, ['L']) : null;
+    if (box) this.#model.clearAround(clearingAround(box));
   }
 
   #showLayer(layer: BodyLayer): void {

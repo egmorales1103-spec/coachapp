@@ -37,7 +37,7 @@ export function bodyHighlight(
     ...RESTING,
     dim: FOCUS_DIM,
     ghost: isCovering ? 1 : 0,
-    hover: part === hovered && !isCovering ? 1 : 0,
+    hover: part === hovered && !isLifted ? 1 : 0,
   };
 }
 

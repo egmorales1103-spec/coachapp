@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { clearingAround, isCleared, OPEN_CLEARING } from '../src/body/logic/clearing';
+import { touchActionFor } from '../src/body/logic/framing';
 import { GestureTracker } from '../src/body/logic/gestures';
 import {
   bodyHighlight,
@@ -180,5 +182,42 @@ describe('teclado', () => {
     expect(runViewKey(press('Escape'), actions)).toBe(false);
     expect(runViewKey(press('+', { ctrlKey: true }), actions)).toBe(false);
     expect(runViewKey(press('Tab'), actions)).toBe(false);
+  });
+});
+
+describe('capas del cuerpo', () => {
+  it('en la profunda aparta lo que tapa y deja intacto lo de abajo', () => {
+    expect(bodyHighlight('trapezius-middle', null, null, 'deep').ghost).toBe(1);
+    expect(bodyHighlight('rhomboids', null, null, 'deep')).toEqual(RESTING);
+    expect(bodyHighlight('trapezius-middle', null, null, 'surface')).toEqual(RESTING);
+  });
+
+  it('lo apartado sigue apartado al elegir otro músculo y no reacciona al mouse', () => {
+    const lifted = bodyHighlight('gastrocnemius', 'rhomboids', 'gastrocnemius', 'deep');
+    expect(lifted.ghost).toBe(1);
+    expect(lifted.hover).toBe(0);
+    expect(bodyHighlight('gastrocnemius', 'rhomboids', null, 'surface').ghost).toBe(0);
+  });
+});
+
+describe('desplazamiento de la página sobre el cuerpo', () => {
+  it('se permite en el encuadre de apertura y se bloquea al acercar', () => {
+    expect(touchActionFor(4, 4)).toBe('pan-y');
+    expect(touchActionFor(4.3, 4)).toBe('pan-y');
+    expect(touchActionFor(3, 4)).toBe('none');
+  });
+});
+
+describe('claro alrededor del músculo elegido', () => {
+  const clearing = clearingAround({ min: [0.05, 1.2, -0.1], max: [0.15, 1.4, 0] });
+
+  it('deja pasar el toque sobre el músculo, en los dos lados', () => {
+    expect(isCleared([0.1, 1.3, -0.05], clearing)).toBe(true);
+    expect(isCleared([-0.1, 1.3, -0.05], clearing)).toBe(true);
+  });
+
+  it('lejos del músculo lo que tapa sigue opaco y se puede tocar', () => {
+    expect(isCleared([0.1, 1.05, -0.05], clearing)).toBe(false);
+    expect(isCleared([0.1, 1.05, -0.05], OPEN_CLEARING)).toBe(true);
   });
 });
