@@ -478,6 +478,29 @@ describe('privacidad y cabeceras', () => {
     }
   });
 
+  it('detrás de HTTPS usa la dirección pública configurada', async () => {
+    const publicOrigin = 'https://clientes.ejemplo.test';
+    const published = await startPlatform({ publicOrigin });
+    try {
+      const code = newCode();
+      await (await enrollCoach(published)).invite(randomUUID(), code);
+      const enter = (origin: string) =>
+        published.call(CLIENT_API.redeem, {
+          method: 'POST',
+          body: { code },
+          headers: { Origin: origin },
+        });
+      for (const origin of [published.origin, 'http://clientes.ejemplo.test']) {
+        expect(codeOf(await enter(origin))).toBe('origin-rejected');
+      }
+      const answer = await enter(publicOrigin);
+      expect(answer.status).toBe(200);
+      expect(answer.headers['set-cookie']?.[0]).toMatch(/; Secure$/);
+    } finally {
+      await published.stop();
+    }
+  });
+
   it('marca la cookie como Secure fuera de esta computadora', async () => {
     const enter = async (target: TestPlatform, host: string) => {
       const code = newCode();

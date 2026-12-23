@@ -17,7 +17,7 @@ import { readSettings, saveEventsCursor } from './settings';
 
 const LARGEST_REVISION_JUMP = 1_000_000;
 
-export type ReconciliationProblem = 'revision-absurd' | 'empty-space-rejected';
+export type ReconciliationProblem = 'revision-absurd' | 'coach-name-empty' | 'empty-space-rejected';
 
 export const isPlausibleRevision = (remote: number, local: number): boolean =>
   remote < MAX_REVISION && remote - local <= LARGEST_REVISION_JUMP;
@@ -44,6 +44,7 @@ function reconcileRevision(
   if (!isPlausibleRevision(remote, revision)) return 'revision-absurd';
   if (snapshot === null) {
     raiseRevision(db, uid, remote);
+    if (readSettings(db).coach_name === '') return 'coach-name-empty';
     const raised = findAccess(db, access.contact_id) as AccessRow;
     return publishEmptySpace(context, raised).ok ? null : 'empty-space-rejected';
   }

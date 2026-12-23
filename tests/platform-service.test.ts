@@ -190,7 +190,11 @@ describe('cambio de servidor', () => {
     const blocked = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
     expect(blocked).toMatchObject({
       outcome: 'rejected',
-      blockedServerChange: { previousUrl: 'http://127.0.0.1:4310', pendingRemovals: 1 },
+      blockedServerChange: {
+        previousUrl: 'http://127.0.0.1:4310',
+        pendingRemovals: 1,
+        currentAccesses: 0,
+      },
     });
     expect(blocked.message).toContain('Volvé a la dirección anterior');
     expect(server.log).toEqual([]);
@@ -203,6 +207,32 @@ describe('cambio de servidor', () => {
       }),
     );
     expect(changed).toMatchObject({ outcome: 'synced', blockedServerChange: null });
+  });
+
+  it('también se detiene si quedarían accesos vigentes, y no por quien nunca se subió', async () => {
+    start(SIGNAL);
+    await call(PLATFORM_IPC.platformInvite, { contactId: clients.ana });
+    platform.stop();
+    server = new FakePlatformServer();
+    start({ ...SIGNAL, env: { ...SIGNAL.env, COACHDESK_SERVIDOR_URL: 'https://otro.test' } });
+    await call(PLATFORM_IPC.platformInvite, { contactId: clients.beto });
+    const blocked = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformStatus));
+    expect(blocked).toMatchObject({
+      outcome: 'rejected',
+      blockedServerChange: { pendingRemovals: 0, currentAccesses: 1 },
+    });
+    expect(server.log).toEqual([]);
+    await call(PLATFORM_IPC.platformChangeServer, { abandonsPendingRemovals: true });
+    expect(server.workspace.clients.size).toBe(2);
+  });
+
+  it('sin nada en el anterior, cambia sin preguntar', async () => {
+    start(SIGNAL);
+    await call(PLATFORM_IPC.platformSync);
+    platform.stop();
+    server = new FakePlatformServer();
+    start({ ...SIGNAL, env: { ...SIGNAL.env, COACHDESK_SERVIDOR_URL: 'https://otro.test' } });
+    expect(unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync)).outcome).toBe('synced');
   });
 });
 

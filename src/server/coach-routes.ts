@@ -128,6 +128,13 @@ export function createCoachRoutes({ coach, cleaner, enrollmentKey }: Services): 
         const clientId = valueOrBadRequest(parseClientId(pathParameter));
         const through = valueOrBadRequest(parseThrough(query));
         const outcome = coach.deleteAccess(id, clientId, through, now.toISOString());
+        if (outcome.kind === 'ahead') {
+          throw new ApiError(
+            400,
+            'through-ahead',
+            'Se indicó un registro que el servidor todavía no tiene.',
+          );
+        }
         if (outcome.kind === 'pending') {
           throw new ApiError(
             409,
@@ -138,7 +145,7 @@ export function createCoachRoutes({ coach, cleaner, enrollmentKey }: Services): 
         }
         return {
           body: { clientId, removed: true } satisfies AccessRemoved,
-          settled: cleaner.clean(),
+          settled: coach.purgeRemoved().then(() => cleaner.clean()),
         };
       },
     ),

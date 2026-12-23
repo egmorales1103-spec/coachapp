@@ -2,11 +2,23 @@ import { randomUUID } from 'node:crypto';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { formatInvitationCode } from '../src/shared/platform/access';
-import { API_VERSION, CLIENT_API, COACH_API, type EventsPage } from '../src/shared/platform/api';
 import {
+  API_VERSION,
+  CLIENT_API,
+  type ClientSpace,
+  COACH_API,
+  EVENTS_PAGE_BYTES,
+  type EventsPage,
+  RECENT_EVENTS_BYTES,
+  RECENT_EVENTS_SIZE,
+} from '../src/shared/platform/api';
+import type { ClientEvent } from '../src/shared/platform/client-events';
+import {
+  deletionRequest,
   enrollCoach,
   hashCode,
   joinClient,
+  longWorkout,
   newCode,
   planRequest,
   publication,
@@ -154,6 +166,67 @@ describe('registros', () => {
       20,
       false,
     ]);
+  });
+
+  it('corta las páginas también por peso y no pierde ninguno', async () => {
+    const { device } = await joinClient(coach, 'Gabriela Ficticia');
+    const sent: string[] = [];
+    for (let batch = 0; batch < 10; batch += 1) {
+      const workouts = Array.from({ length: 10 }, () => longWorkout(300));
+      sent.push(...workouts.map(({ id }) => id));
+      expect((await device.send(...workouts)).status).toBe(200);
+    }
+    const received: string[] = [];
+    let pages = 0;
+    let after = 0;
+    let hasMore = true;
+    while (hasMore) {
+      const answer = await coach.events(after);
+      expect(answer.bytes.length).toBeLessThanOrEqual(EVENTS_PAGE_BYTES);
+      const page = answer.json as EventsPage;
+      expect(page.events.length).toBeGreaterThan(0);
+      received.push(...page.events.map(({ event }) => event.id));
+      after = page.events.at(-1)?.sequence ?? after;
+      hasMore = page.hasMore;
+      pages += 1;
+    }
+    expect(received).toEqual(sent);
+    expect(pages).toBeGreaterThan(1);
+
+    const space = await device.me();
+    const recent = (space.json as ClientSpace).events.map(({ id }) => id);
+    expect(space.bytes.length).toBeLessThan(RECENT_EVENTS_BYTES + 5000);
+    expect(recent.length).toBeGreaterThan(5);
+    expect(recent).toEqual(sent.slice(-recent.length));
+
+    const copy = (await device.call(CLIENT_API.export)).json as {
+      events: { event: ClientEvent }[];
+    };
+    expect(copy.events.map(({ event }) => event.id)).toEqual(sent);
+  }, 20_000);
+
+  it('devuelve al cliente solo sus registros más recientes', async () => {
+    const { device } = await joinClient(coach, 'Gabriela Ficticia');
+    const sent: string[] = [];
+    for (let batch = 0; batch < 21; batch += 1) {
+      const events = Array.from({ length: 50 }, () => planRequest());
+      sent.push(...events.map(({ id }) => id));
+      await device.send(...events);
+    }
+    const { events } = (await device.me()).json as ClientSpace;
+    expect(events.map(({ id }) => id)).toEqual(sent.slice(-RECENT_EVENTS_SIZE));
+  }, 20_000);
+
+  it('guarda una sola solicitud de borrado por cliente', async () => {
+    const { device } = await joinClient(coach, 'Ana Ficticia');
+    const other = await joinClient(coach, 'Beto Ficticio');
+    const requests = [deletionRequest(), deletionRequest(), deletionRequest()] as const;
+    const [first, second, third] = requests;
+    expect((await device.send(first, second)).json).toEqual({ accepted: [first.id, second.id] });
+    expect((await device.send(third)).json).toEqual({ accepted: [third.id] });
+    await other.device.send(deletionRequest());
+    expect(sequencesOf((await coach.events()).json)).toEqual([1, 2]);
+    expect((await coach.events()).json).toMatchObject({ events: [{ event: first }, {}] });
   });
 
   it('guarda el registro aunque otro cliente ya haya usado el mismo identificador', async () => {
@@ -324,6 +397,16 @@ describe('retiro del acceso', () => {
     expect((await coach.revoke(ana.clientId, 2)).json).toEqual(removed);
     expect((await coach.revoke(ana.clientId, 0)).json).toEqual(removed);
     expect(sequencesOf((await coach.events()).json)).toEqual([3]);
+  });
+
+  it('no acepta un punto que el servidor todavía no tiene', async () => {
+    const { clientId, device } = await joinClient(coach, 'Ana Ficticia');
+    await device.send(planRequest());
+    const answer = await coach.revoke(clientId, 2);
+    expect(answer.status).toBe(400);
+    expect(answer.json).toMatchObject({ error: { code: 'through-ahead' } });
+    expect((await device.me()).status).toBe(200);
+    expect((await coach.publish(clientId, publication(2))).status).toBe(200);
   });
 
   it.each(['', '?through=', '?through=-1', '?through=1.5', '?through=x', '?through=1&through=9'])(
