@@ -1,7 +1,9 @@
 import type { Contact } from '../../../shared/contact';
 import type { PendingFollowUp } from '../../../shared/follow-up';
 import { CONTACT_STAGES, type ContactStage } from '../../../shared/rules/contact';
+import { allowedNextStages } from '../../../shared/rules/stage';
 import { stageLabel } from '../contacts/contacts-view';
+import { stageActionsFor } from '../contacts/stage-view';
 import { pendingByContact } from '../follow-ups/next-follow-up-view';
 
 export const PIPELINE_TITLE = 'Pipeline';
@@ -58,4 +60,28 @@ export function isCollapsedByDefault(stage: ContactStage): boolean {
 
 export function toggleStageLabel(stage: ContactStage, isExpanded: boolean): string {
   return `${isExpanded ? 'Ocultar' : 'Mostrar'} ${stageLabel(stage)}`;
+}
+
+export const MOVE_TO_MENU_LABEL = 'Mover a…';
+
+export type DropTargetKind = 'origin' | 'target' | 'invalid';
+
+export function dropTargetKindFor(from: ContactStage, to: ContactStage): DropTargetKind {
+  if (from === to) return 'origin';
+  return allowedNextStages(from, 'manual').includes(to) ? 'target' : 'invalid';
+}
+
+export function dropTargetDescription(from: ContactStage, to: ContactStage): string {
+  const kind = dropTargetKindFor(from, to);
+  if (kind === 'origin') return `${stageLabel(to)}: etapa actual`;
+  if (kind === 'target') return `Soltar para mover a ${stageLabel(to)}`;
+  return `${stageLabel(to)}: destino no válido`;
+}
+
+export type DropOutcome = { kind: 'noop' } | { kind: 'confirm-lose' } | { kind: 'call' };
+
+export function dropOutcome(from: ContactStage, to: ContactStage): DropOutcome {
+  if (from === to) return { kind: 'noop' };
+  const action = stageActionsFor(from).find((candidate) => candidate.to === to);
+  return action?.kind === 'lose' ? { kind: 'confirm-lose' } : { kind: 'call' };
 }
