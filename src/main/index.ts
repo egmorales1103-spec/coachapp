@@ -62,6 +62,7 @@ import {
   reactivatePlanHandler,
   updatePlanHandler,
 } from './plans/handlers';
+import { createPlatform, type Platform, PUBLISHED_DATA_CHANNELS } from './platform/service';
 import {
   chooseRestoreFileHandler,
   createCopyTokens,
@@ -149,13 +150,17 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
+let platform: Platform | null = null;
+
 function handle(
   channel: (typeof IPC)[keyof typeof IPC],
   listener: Parameters<typeof ipcMain.handle>[1],
 ): void {
   ipcMain.handle(channel, async (event, ...input) => {
     try {
-      return await listener(event, ...input);
+      const result: unknown = await listener(event, ...input);
+      if (PUBLISHED_DATA_CHANNELS.has(channel)) platform?.requestSync();
+      return result;
     } catch (error) {
       logError(channel, 'handler-failed', error);
       throw error;
@@ -212,6 +217,21 @@ function registerHandlers(db: AppDatabase): void {
     openReminderHandler(db, input, (url) => shell.openExternal(url)),
   );
   handle(IPC.dashboardGet, () => getDashboardHandler(db));
+}
+
+function startPlatform(db: AppDatabase, window: BrowserWindow): Platform {
+  const started = createPlatform({
+    db,
+    signal: { isPackaged: app.isPackaged, env: process.env },
+    onStatus: (status) => {
+      if (!window.isDestroyed()) window.webContents.send(IPC_EVENTS.platformStatusChanged, status);
+    },
+  });
+  for (const [channel, answer] of started.channels) {
+    handle(channel, (_event, input: unknown) => answer(input));
+  }
+  started.start();
+  return started;
 }
 
 function registerBackupHandlers(context: BackupContext): void {
@@ -355,6 +375,12 @@ function startApp(
   registerHandlers(db);
   registerBackupHandlers(backupContext);
   const dayWatcher = startDayWatcher(db, window, initialReport, backUpThenGenerate);
+  const startedPlatform = startPlatform(db, window);
+  platform = startedPlatform;
+  const stopBackgroundWork = () => {
+    dayWatcher.stop();
+    startedPlatform.stop();
+  };
   registerRestoreHandlers({
     db,
     settingsPath: backupContext.settingsPath,
@@ -364,14 +390,14 @@ function startApp(
     tokens: createCopyTokens(),
     pickFile: pickRestoreFile,
     showFailureNotice: showRestoreFailureNotice,
-    stopDayWatcher: dayWatcher.stop,
+    stopDayWatcher: stopBackgroundWork,
     restartApp,
     key: unlocked?.key,
     keyFilePath: unlocked?.keyFilePath,
     attempts: session.attempts,
   });
   app.on('will-quit', () => {
-    dayWatcher.stop();
+    stopBackgroundWork();
     if (db.open) db.close();
   });
 }
@@ -393,7 +419,12 @@ if (isRefusedLaunch) {
     const session = new SecuritySession({ folder: dataPath, isDevelopment });
     let fictitiousDb: AppDatabase | undefined;
     try {
-      if (usesFictitiousData) fictitiousDb = openFictitiousDatabase(dataPath);
+      if (usesFictitiousData) {
+        fictitiousDb = openFictitiousDatabase(dataPath, undefined, {
+          isPackaged: app.isPackaged,
+          env: process.env,
+        });
+      }
     } catch (error) {
       stopWithStartupError(error);
       return;
