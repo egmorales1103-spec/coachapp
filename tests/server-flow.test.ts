@@ -40,6 +40,7 @@ describe('recorrido completo', () => {
     expect((await coach.call(COACH_API.status)).json).toEqual({
       apiVersion: API_VERSION,
       acknowledgedThrough: 0,
+      clients: [],
     });
     expect((await coach.publish(clientId, publication(1))).json).toEqual({ revision: 1 });
     expect((await coach.invite(clientId, code)).status).toBe(200);
@@ -280,7 +281,64 @@ describe('sesiones', () => {
   });
 });
 
+describe('estado para el coach', () => {
+  it('lista los accesos vigentes y conserva el primer ingreso', async () => {
+    const other = await enrollCoach(platform);
+    await joinClient(other, 'Cliente Ajeno');
+    const joinedAt = platform.now().toISOString();
+    const { clientId, device, code } = await joinClient(coach, 'Gabriela Ficticia');
+    const invited = randomUUID();
+    await coach.invite(invited, newCode());
+    const revoked = await joinClient(coach, 'Hugo Ficticio');
+    await coach.revoke(revoked.clientId);
+
+    const clients = [
+      { clientId, name: 'Gabriela Ficticia', publishedRevision: 1, joinedAt },
+      { clientId: invited, name: null, publishedRevision: null, joinedAt: null },
+    ];
+    const status = async () => (await coach.call(COACH_API.status)).json;
+    expect(await status()).toMatchObject({ clients });
+    platform.advance(1000);
+    await device.post(CLIENT_API.logout);
+    await new TestDevice(platform).redeem(code);
+    platform.advance(100 * DAY_MS);
+    await platform.restart();
+    expect(await status()).toEqual({ apiVersion: API_VERSION, acknowledgedThrough: 0, clients });
+  });
+});
+
 describe('retiro del acceso', () => {
+  it('no borra nada si quedan registros sin bajar', async () => {
+    const ana = await joinClient(coach, 'Ana Ficticia');
+    const beto = await joinClient(coach, 'Beto Ficticio');
+    await ana.device.send(planRequest(), planRequest());
+    await beto.device.send(planRequest());
+
+    const pending = await coach.revoke(ana.clientId, 1);
+    expect(pending.status).toBe(409);
+    expect(pending.json).toMatchObject({ error: { code: 'events-pending' }, pendingThrough: 2 });
+    expect((await ana.device.me()).json).toMatchObject({ published: { revision: 1 } });
+    expect((await coach.publish(ana.clientId, publication(2))).status).toBe(200);
+
+    const removed = { clientId: ana.clientId, removed: true };
+    expect((await coach.revoke(ana.clientId, 2)).json).toEqual(removed);
+    expect((await coach.revoke(ana.clientId, 0)).json).toEqual(removed);
+    expect(sequencesOf((await coach.events()).json)).toEqual([3]);
+  });
+
+  it.each(['', '?through=', '?through=-1', '?through=1.5', '?through=x', '?through=1&through=9'])(
+    'exige saber hasta dónde se bajó: «%s»',
+    async (query) => {
+      const { clientId, device } = await joinClient(coach, 'Ana Ficticia');
+      const answer = await coach.call(`${COACH_API.access(clientId)}${query}`, {
+        method: 'DELETE',
+      });
+      expect(answer.status).toBe(400);
+      expect(answer.json).toMatchObject({ error: { code: 'through-invalid' } });
+      expect((await device.me()).status).toBe(200);
+    },
+  );
+
   it('cierra las sesiones, borra todo y recuerda el identificador retirado', async () => {
     const { clientId, device, code } = await joinClient(coach, 'Gabriela Ficticia');
     await device.send(planRequest());

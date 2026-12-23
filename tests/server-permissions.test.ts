@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { connect } from 'node:net';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { once } from 'node:events';
+import { connect, type Socket } from 'node:net';
+import Database from 'better-sqlite3-multiple-ciphers';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addressKey } from '../src/server/rate-limit';
 import { CLIENT_API, COACH_API, MAX_REQUEST_BYTES } from '../src/shared/platform/api';
 import {
   type Answer,
+  deletionRequest,
   ENROLLMENT_KEY,
   enrollCoach,
   joinClient,
@@ -98,11 +101,7 @@ describe('quién puede entrar', () => {
     await coach.invite(clientId, code);
     const device = new TestDevice(platform);
     await device.redeem(code);
-    const answers = [
-      await device.me(),
-      await device.call(CLIENT_API.export),
-      await device.send(planRequest()),
-    ];
+    const answers = [await device.me(), await device.send(planRequest())];
     for (const answer of answers) {
       expect(answer.status).toBe(403);
       expect(answer.json).toEqual({
@@ -113,6 +112,44 @@ describe('quién puede entrar', () => {
     expect(codeOf(outdated)).toBe('consent-outdated');
     expect((await device.me()).status).toBe(403);
     expect((await coach.events()).json).toMatchObject({ events: [] });
+  });
+});
+
+describe('irse sin aceptar', () => {
+  const joinWithoutConsent = async () => {
+    const clientId = randomUUID();
+    const code = newCode();
+    await coach.publish(clientId, publication(1));
+    await coach.invite(clientId, code);
+    const device = new TestDevice(platform);
+    await device.redeem(code);
+    return { clientId, device };
+  };
+
+  it('puede descargar su copia y pedir el borrado', async () => {
+    const { clientId, device } = await joinWithoutConsent();
+    expect((await device.call(CLIENT_API.export)).json).toMatchObject({
+      consent: null,
+      joinedAt: platform.now().toISOString(),
+      published: publication(1),
+    });
+    const request = deletionRequest();
+    expect((await device.send(request)).json).toEqual({ accepted: [request.id] });
+    expect((await device.send(request)).json).toEqual({ accepted: [request.id] });
+    expect((await coach.events()).json).toEqual({
+      events: [{ sequence: 1, clientId, event: request }],
+      hasMore: false,
+    });
+    expect((await device.me()).status).toBe(403);
+  });
+
+  it('de un lote mezclado acepta solo la solicitud de borrado', async () => {
+    const { device } = await joinWithoutConsent();
+    const request = deletionRequest();
+    const answer = await device.send(planRequest(), request);
+    expect(answer.json).toEqual({ accepted: [request.id] });
+    expect((await coach.events()).json).toMatchObject({ events: [{ event: request }] });
+    expect((await device.send()).status).toBe(403);
   });
 });
 
@@ -205,6 +242,8 @@ describe('solicitudes inválidas', () => {
       { Origin: 'https://otro-sitio.test' },
       { Origin: 'null' },
       { Origin: `http://localhost:${platform.port}` },
+      { Origin: `https://127.0.0.1:${platform.port}` },
+      { Origin: `${platform.origin}/` },
       { 'Sec-Fetch-Site': 'cross-site' },
     ];
     for (const headers of foreign) {
@@ -290,6 +329,32 @@ describe('solicitudes inválidas', () => {
     expect(received).toContain('request-too-large');
   });
 
+  it('no lee cuerpos grandes donde no hacen falta', async () => {
+    const { device } = await joinClient(coach, 'Ana Ficticia');
+    const padding = 'x'.repeat(5000);
+    for (const path of [CLIENT_API.logout, CLIENT_API.redeem, CLIENT_API.consent]) {
+      expect((await device.post(path, { padding })).status).toBe(413);
+    }
+    expect((await device.me()).status).toBe(200);
+  });
+
+  it('avisa que está ocupado en vez de congelarse', async () => {
+    const other = new Database(platform.databasePath);
+    other.exec('BEGIN IMMEDIATE');
+    const clientId = randomUUID();
+    const startedAt = performance.now();
+    const answer = await coach.publish(clientId, publication(1));
+    expect(performance.now() - startedAt).toBeLessThan(2000);
+    other.exec('ROLLBACK');
+    other.close();
+    expect([answer.status, codeOf(answer), answer.headers['retry-after']]).toEqual([
+      503,
+      'busy',
+      '1',
+    ]);
+    expect((await coach.publish(clientId, publication(1))).status).toBe(200);
+  });
+
   it('acepta un cuerpo válido justo en el máximo', async () => {
     const text = '{"through":0}';
     const answer = await coach.call(COACH_API.acknowledge, {
@@ -353,6 +418,27 @@ describe('límites de intentos', () => {
       const answers = await Promise.all([1, 2, 3, 4].map(() => limited.call(CLIENT_API.me)));
       expect(answers.filter(({ status }) => status === 429)).toHaveLength(1);
     } finally {
+      await limited.stop();
+    }
+  });
+
+  it('limita las conexiones abiertas de una dirección', async () => {
+    const limited = await startPlatform({ limits: { connectionsPerAddress: 2 } });
+    const sockets: Socket[] = [];
+    try {
+      for (let index = 0; index < 2; index += 1) {
+        const socket = connect(limited.port, '127.0.0.1');
+        sockets.push(socket);
+        await once(socket, 'connect');
+      }
+      await expect(limited.call('/salud')).rejects.toThrow();
+      for (const socket of sockets) {
+        socket.destroy();
+        await once(socket, 'close');
+      }
+      await vi.waitFor(async () => expect((await limited.call('/salud')).status).toBe(200));
+    } finally {
+      for (const socket of sockets) socket.destroy();
       await limited.stop();
     }
   });

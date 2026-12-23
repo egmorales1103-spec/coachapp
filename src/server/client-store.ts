@@ -3,6 +3,8 @@ import type { ClientEvent } from '../shared/platform/client-events';
 import type { ClientSnapshot, VersionedSnapshot } from '../shared/platform/snapshot';
 import type { ServerDatabase } from './database';
 
+const MAX_RESERVED_DELETION_REQUESTS = 20;
+
 export interface ClientSession {
   id: number;
   clientId: number;
@@ -23,6 +25,7 @@ export interface StoredEvent {
 }
 
 export interface ClientExport {
+  joinedAt: string | null;
   consent: { version: number; acceptedAt: string } | null;
   published: VersionedSnapshot | null;
   events: StoredEvent[];
@@ -45,7 +48,7 @@ export interface ClientStore {
     events: readonly ClientEvent[],
     now: string,
     maxBytes: number,
-  ): boolean;
+  ): string[];
   readSpace(clientId: number): { published: VersionedSnapshot | null; events: ClientEvent[] };
   readExport(clientId: number): ClientExport;
 }
@@ -55,6 +58,7 @@ interface ClientRow {
   snapshot: string | null;
   consentVersion: number | null;
   consentedAt: string | null;
+  joinedAt: string | null;
 }
 
 const toPublished = ({ revision, snapshot }: ClientRow): VersionedSnapshot | null =>
@@ -76,6 +80,9 @@ export function createClientStore(db: ServerDatabase): ClientStore {
   const insertSession = db.prepare<[number, string, string, string]>(
     'INSERT INTO sessions (client_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)',
   );
+  const markJoined = db.prepare<[string, number]>(
+    'UPDATE clients SET joined_at = ? WHERE id = ? AND joined_at IS NULL',
+  );
   const selectSession = db.prepare<[string, string], ClientSession>(
     `SELECT sessions.id, sessions.client_id AS clientId, clients.workspace_id AS workspaceId,
        clients.consent_version AS consentVersion, sessions.expires_at AS expiresAt
@@ -93,7 +100,8 @@ export function createClientStore(db: ServerDatabase): ClientStore {
      WHERE id = ? AND consent_version IS NOT ?`,
   );
   const selectClient = db.prepare<[number], ClientRow>(
-    `SELECT revision, snapshot, consent_version AS consentVersion, consented_at AS consentedAt
+    `SELECT revision, snapshot, consent_version AS consentVersion, consented_at AS consentedAt,
+       joined_at AS joinedAt
      FROM clients WHERE id = ?`,
   );
   const selectEvents = db.prepare<[number], { receivedAt: string; body: string }>(
@@ -105,6 +113,12 @@ export function createClientStore(db: ServerDatabase): ClientStore {
   const sumEventBytes = db
     .prepare<[number], number>(
       'SELECT COALESCE(SUM(length(CAST(body AS BLOB))), 0) FROM events WHERE client_id = ?',
+    )
+    .pluck();
+  const countDeletionRequests = db
+    .prepare<[number], number>(
+      `SELECT COUNT(*) FROM events
+       WHERE client_id = ? AND json_extract(body, '$.type') = 'deletion-request'`,
     )
     .pluck();
   const nextSequence = db
@@ -135,6 +149,7 @@ export function createClientStore(db: ServerDatabase): ClientStore {
       if (invitation.isExhausted) return 'rejected';
       if (current) deleteSessionById.run(current.id);
       useInvitation.run(invitation.id);
+      markJoined.run(session.now, invitation.clientId);
       insertSession.run(invitation.clientId, session.tokenHash, session.now, session.expiresAt);
       return 'created';
     },
@@ -142,19 +157,36 @@ export function createClientStore(db: ServerDatabase): ClientStore {
 
   const saveEvents = db.transaction(
     (session: ClientSession, events: readonly ClientEvent[], now: string, maxBytes: number) => {
-      const unique = new Map(events.map((event) => [event.id, event]));
-      const pending = [...unique.values()]
+      const unique = [...new Map(events.map((event) => [event.id, event])).values()];
+      const pending = unique
         .filter((event) => hasEvent.get(session.clientId, event.id) === undefined)
-        .map((event) => ({ id: event.id, body: JSON.stringify(event) }));
-      if (pending.length === 0) return true;
-      const added = pending.reduce((total, { body }) => total + Buffer.byteLength(body), 0);
-      if ((sumEventBytes.get(session.clientId) ?? 0) + added > maxBytes) return false;
-      for (const { id, body } of pending) {
+        .map((event) => ({ event, body: JSON.stringify(event) }));
+      if (pending.length === 0) return unique.map(({ id }) => id);
+
+      let reserved =
+        MAX_RESERVED_DELETION_REQUESTS - (countDeletionRequests.get(session.clientId) ?? 0);
+      const usesReserve = new Set<string>();
+      for (const { event } of pending) {
+        if (event.type !== 'deletion-request' || reserved <= 0) continue;
+        reserved -= 1;
+        usesReserve.add(event.id);
+      }
+      const added = pending
+        .filter(({ event }) => !usesReserve.has(event.id))
+        .reduce((total, { body }) => total + Buffer.byteLength(body), 0);
+      const fits = (sumEventBytes.get(session.clientId) ?? 0) + added <= maxBytes;
+
+      const left = new Set<string>();
+      for (const { event, body } of pending) {
+        if (!fits && !usesReserve.has(event.id)) {
+          left.add(event.id);
+          continue;
+        }
         const sequence = nextSequence.get(session.workspaceId);
         if (sequence === undefined) throw new Error('El espacio de trabajo no existe');
-        insertEvent.run(session.workspaceId, sequence, session.clientId, id, body, now);
+        insertEvent.run(session.workspaceId, sequence, session.clientId, event.id, body, now);
       }
-      return true;
+      return unique.map(({ id }) => id).filter((id) => !left.has(id));
     },
   );
 
@@ -181,6 +213,7 @@ export function createClientStore(db: ServerDatabase): ClientStore {
     readExport: (clientId) => {
       const client = readClient(clientId);
       return {
+        joinedAt: client.joinedAt,
         consent:
           client.consentVersion === null || client.consentedAt === null
             ? null

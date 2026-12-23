@@ -4,13 +4,15 @@ import {
   type OutgoingHttpHeaders,
   type ServerResponse,
 } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
+import { MAX_REQUEST_BYTES } from '../shared/platform/api';
 import { ApiError } from './api-error';
 import { createClientRoutes } from './client-routes';
 import { createClientStore } from './client-store';
 import { createCoachRoutes } from './coach-routes';
 import { createCoachStore } from './coach-store';
-import { openServerDatabase } from './database';
+import { isBusyError, openServerDatabase } from './database';
+import { createDiskCleaner } from './disk-cleaner';
 import { addressKey, createRateLimiter, type LimitRule } from './rate-limit';
 import { assertJsonRequest, readJsonBody } from './request-body';
 import { type AttemptKind, PATH_PARAMETER, type Route, type RouteInput } from './route';
@@ -59,12 +61,14 @@ export interface PlatformLimits {
   general: LimitRule;
   enroll: LimitRule;
   redeem: LimitRule;
+  connectionsPerAddress: number;
 }
 
 export const DEFAULT_LIMITS: PlatformLimits = {
   general: { max: 600, windowMs: 60_000 },
   enroll: { max: 10, windowMs: 10 * 60_000 },
   redeem: { max: 10, windowMs: 10 * 60_000 },
+  connectionsPerAddress: 60,
 };
 
 export interface PlatformServerOptions {
@@ -134,6 +138,14 @@ function assertMethod(request: IncomingMessage, allowed: readonly string[]): voi
   });
 }
 
+function toApiError(error: unknown): ApiError | null {
+  if (error instanceof ApiError) return error;
+  if (!isBusyError(error)) return null;
+  return new ApiError(503, 'busy', 'El servidor está ocupado. Probá de nuevo en un momento.', {
+    headers: { 'Retry-After': '1' },
+  });
+}
+
 const notFound = () => new ApiError(404, 'not-found', 'Esa dirección no existe.');
 
 export function createPlatformServer({
@@ -147,9 +159,11 @@ export function createPlatformServer({
 }: PlatformServerOptions): PlatformServer {
   const files = loadStaticFiles(clientFolder);
   const db = openServerDatabase(databasePath);
+  const cleaner = createDiskCleaner(db, (error) => logger.failure('limpieza', error));
   const services = {
     coach: createCoachStore(db),
     client: createClientStore(db),
+    cleaner,
     enrollmentKey,
     allowsPlainHttp,
   };
@@ -192,10 +206,12 @@ export function createPlatformServer({
       now: now(),
     });
     route.authorize?.(input(null));
-    if (route.takesBody) assertJsonRequest(request);
-    const { body, headers } = route.handle(
-      input(route.takesBody ? await readJsonBody(request) : null),
+    const maxBytes = route.maxBodyBytes ?? MAX_REQUEST_BYTES;
+    if (route.takesBody) assertJsonRequest(request, maxBytes);
+    const { body, headers, settled } = route.handle(
+      input(route.takesBody ? await readJsonBody(request, maxBytes) : null),
     );
+    await settled;
     return jsonOutcome(200, body, headers);
   };
 
@@ -247,11 +263,10 @@ export function createPlatformServer({
     try {
       outcome = await run();
     } catch (error) {
-      if (!(error instanceof ApiError)) logger.failure(label, error);
+      const known = toApiError(error);
+      if (known === null) logger.failure(label, error);
       const failure =
-        error instanceof ApiError
-          ? error
-          : new ApiError(500, 'internal', 'El servidor tuvo un problema. Probá de nuevo.');
+        known ?? new ApiError(500, 'internal', 'El servidor tuvo un problema. Probá de nuevo.');
       outcome = jsonOutcome(failure.status, failure.body, failure.details.headers);
     }
     const hasUnreadBody = !request.complete;
@@ -287,6 +302,19 @@ export function createPlatformServer({
   server.maxConnections = 500;
   server.setTimeout(60_000);
 
+  const connections = new Map<string, number>();
+  server.on('connection', (socket: Socket) => {
+    const address = addressKey(socket.remoteAddress);
+    const open = (connections.get(address) ?? 0) + 1;
+    connections.set(address, open);
+    socket.once('close', () => {
+      const remaining = (connections.get(address) ?? 1) - 1;
+      if (remaining > 0) connections.set(address, remaining);
+      else connections.delete(address);
+    });
+    if (open > rules.connectionsPerAddress) socket.destroy();
+  });
+
   return {
     listen: (port, host) =>
       new Promise((resolve, reject) => {
@@ -313,6 +341,7 @@ export function createPlatformServer({
           server.closeIdleConnections();
         });
       }
+      cleaner.stop();
       if (db.open) db.close();
     },
   };

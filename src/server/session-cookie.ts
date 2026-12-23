@@ -1,11 +1,12 @@
 import type { IncomingMessage } from 'node:http';
 import { isToken } from './secrets';
 
+const CONNECTION_SCHEME = 'http:';
 const COOKIE_NAME = 'coachdesk_sesion';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 function hostName(host: string): string | null {
-  const url = `http://${host}`;
+  const url = `${CONNECTION_SCHEME}//${host}`;
   return URL.canParse(url) ? new URL(url).hostname : null;
 }
 
@@ -40,7 +41,8 @@ export function readSessionToken(request: IncomingMessage): string | null {
 
 export function isSameOrigin(request: IncomingMessage): boolean {
   const { origin, host } = request.headers;
-  if (!origin || !host || !URL.canParse(origin)) return false;
+  const expected = `${CONNECTION_SCHEME}//${host}`;
+  if (!origin || !host || !URL.canParse(expected)) return false;
   const site = request.headers['sec-fetch-site'];
-  return new URL(origin).host === host.toLowerCase() && (!site || site === 'same-origin');
+  return origin === new URL(expected).origin && (!site || site === 'same-origin');
 }

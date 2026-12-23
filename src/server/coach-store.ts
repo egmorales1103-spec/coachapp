@@ -1,4 +1,9 @@
-import { EVENTS_PAGE_SIZE, type EventsPage, type InvitationRequest } from '../shared/platform/api';
+import {
+  type CoachStatusClient,
+  EVENTS_PAGE_SIZE,
+  type EventsPage,
+  type InvitationRequest,
+} from '../shared/platform/api';
 import type { ClientEvent } from '../shared/platform/client-events';
 import type { VersionedSnapshot } from '../shared/platform/snapshot';
 import type { ServerDatabase } from './database';
@@ -10,11 +15,13 @@ export interface Workspace {
 }
 
 export type SnapshotOutcome =
-  | { kind: 'stored'; revision: number }
+  | { kind: 'stored'; revision: number; hasReplaced: boolean }
   | { kind: 'stale'; currentRevision: number }
   | { kind: 'revoked' };
 
 export type InvitationOutcome = 'stored' | 'repeated' | 'conflict' | 'revoked';
+
+export type RemovalOutcome = { kind: 'removed' } | { kind: 'pending'; pendingThrough: number };
 
 interface EventRow {
   sequence: number;
@@ -37,7 +44,13 @@ export interface CoachStore {
     invitation: InvitationRequest,
     now: string,
   ): InvitationOutcome;
-  deleteAccess(workspaceId: number, clientUid: string, now: string): void;
+  listClients(workspaceId: number): CoachStatusClient[];
+  deleteAccess(
+    workspaceId: number,
+    clientUid: string,
+    through: number,
+    now: string,
+  ): RemovalOutcome;
   listEvents(workspaceId: number, after: number): EventsPage;
   acknowledge(workspaceId: number, through: number): boolean;
 }
@@ -58,6 +71,18 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
     [number, string],
     { id: number; revision: number | null; snapshot: string | null }
   >('SELECT id, revision, snapshot FROM clients WHERE workspace_id = ? AND uid = ?');
+  const selectClients = db.prepare<[number], CoachStatusClient>(
+    `SELECT uid AS clientId, json_extract(snapshot, '$.clientName') AS name,
+       revision AS publishedRevision, joined_at AS joinedAt
+     FROM clients WHERE workspace_id = ? ORDER BY id`,
+  );
+  const selectLastEvent = db
+    .prepare<[number, string], number | null>(
+      `SELECT MAX(events.sequence)
+       FROM events JOIN clients ON clients.id = events.client_id
+       WHERE clients.workspace_id = ? AND clients.uid = ?`,
+    )
+    .pluck();
   const updateSnapshot = db.prepare<[number, string, number]>(
     'UPDATE clients SET revision = ?, snapshot = ? WHERE id = ?',
   );
@@ -119,11 +144,11 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
       const content = JSON.stringify(snapshot);
       if (client.revision !== null && revision <= client.revision) {
         return revision === client.revision && content === client.snapshot
-          ? { kind: 'stored', revision }
+          ? { kind: 'stored', revision, hasReplaced: false }
           : { kind: 'stale', currentRevision: client.revision };
       }
       updateSnapshot.run(revision, content, client.id);
-      return { kind: 'stored', revision };
+      return { kind: 'stored', revision, hasReplaced: client.revision !== null };
     },
   );
 
@@ -144,10 +169,15 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
     },
   );
 
-  const deleteAccess = db.transaction((workspaceId: number, clientUid: string, now: string) => {
-    insertRevocation.run(workspaceId, clientUid, now);
-    return deleteClient.run(workspaceId, clientUid).changes > 0;
-  });
+  const deleteAccess = db.transaction(
+    (workspaceId: number, clientUid: string, through: number, now: string): RemovalOutcome => {
+      const pendingThrough = selectLastEvent.get(workspaceId, clientUid) ?? 0;
+      if (pendingThrough > through) return { kind: 'pending', pendingThrough };
+      insertRevocation.run(workspaceId, clientUid, now);
+      deleteClient.run(workspaceId, clientUid);
+      return { kind: 'removed' };
+    },
+  );
 
   return {
     createWorkspace: (tokenHash, now) => {
@@ -156,9 +186,8 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
     findWorkspace: (tokenHash) => selectWorkspace.get(tokenHash),
     saveSnapshot: (...input) => saveSnapshot.immediate(...input),
     saveInvitation: (...input) => saveInvitation.immediate(...input),
-    deleteAccess: (...input) => {
-      if (deleteAccess.immediate(...input)) db.pragma('wal_checkpoint(TRUNCATE)');
-    },
+    listClients: (workspaceId) => selectClients.all(workspaceId),
+    deleteAccess: (...input) => deleteAccess.immediate(...input),
     listEvents: (workspaceId, after) => {
       const rows = selectEvents.all(workspaceId, after, EVENTS_PAGE_SIZE + 1);
       return {

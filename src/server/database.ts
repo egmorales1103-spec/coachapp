@@ -6,7 +6,10 @@ import { SERVER_MIGRATIONS } from './migrations';
 
 export type ServerDatabase = Database.Database;
 
-const BUSY_TIMEOUT_MS = 5000;
+export const BUSY_TIMEOUT_MS = 250;
+
+export const isBusyError = (error: unknown): boolean =>
+  error instanceof Database.SqliteError && /^SQLITE_(?:BUSY|LOCKED)/.test(error.code);
 
 export function openServerDatabase(filePath: string): ServerDatabase {
   mkdirSync(dirname(filePath), { recursive: true });

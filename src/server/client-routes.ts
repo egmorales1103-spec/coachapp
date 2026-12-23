@@ -11,7 +11,14 @@ import { field } from '../shared/platform/input';
 import { ApiError, valueOrBadRequest } from './api-error';
 import type { ClientSession } from './client-store';
 import { parseConsent } from './request-parsers';
-import { EMPTY_REPLY, type Reply, type Route, type RouteInput, type Services } from './route';
+import {
+  EMPTY_REPLY,
+  type Reply,
+  type Route,
+  type RouteInput,
+  type Services,
+  SMALL_BODY_BYTES,
+} from './route';
 import { createToken, hashSecret } from './secrets';
 import {
   expiredCookie,
@@ -56,8 +63,7 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
     return session;
   };
 
-  const requireConsent = (input: RouteInput): ClientSession => {
-    const session = requireSession(input);
+  const assertConsent = (session: ClientSession): void => {
     if (session.consentVersion !== CONSENT_VERSION) {
       throw new ApiError(
         403,
@@ -65,6 +71,11 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
         'Antes de ver tu espacio, leé cómo se guardan tus datos y aceptalo.',
       );
     }
+  };
+
+  const requireConsent = (input: RouteInput): ClientSession => {
+    const session = requireSession(input);
+    assertConsent(session);
     return session;
   };
 
@@ -85,7 +96,7 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
   };
 
   const sessionRoute = (
-    route: Pick<Route, 'method' | 'template' | 'takesBody'>,
+    route: Pick<Route, 'method' | 'template' | 'takesBody' | 'maxBodyBytes'>,
     authorize: (input: RouteInput) => ClientSession,
     handle: (session: ClientSession, input: RouteInput) => Reply,
   ): Route => ({
@@ -106,6 +117,7 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
       attempts: 'redeem',
       isClientWrite: true,
       takesBody: true,
+      maxBodyBytes: SMALL_BODY_BYTES,
       handle: ({ request, body, now }) => {
         const code = parseInvitationCode(readCode(body));
         if (!code.ok) throw rejectedCode();
@@ -130,7 +142,12 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
       }),
     ),
     sessionRoute(
-      { method: 'POST', template: CLIENT_API.consent, takesBody: true },
+      {
+        method: 'POST',
+        template: CLIENT_API.consent,
+        takesBody: true,
+        maxBodyBytes: SMALL_BODY_BYTES,
+      },
       requireSession,
       ({ clientId }, { body, now }) => {
         client.saveConsent(clientId, valueOrBadRequest(parseConsent(body)), now.toISOString());
@@ -139,24 +156,31 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
     ),
     sessionRoute(
       { method: 'POST', template: CLIENT_API.events, takesBody: true },
-      requireConsent,
+      requireSession,
       (session, { body, now }) => {
-        const events = valueOrBadRequest(parseEventBatch(body));
-        if (!client.saveEvents(session, events, now.toISOString(), MAX_EVENT_BYTES_PER_CLIENT)) {
+        const received = valueOrBadRequest(parseEventBatch(body));
+        const requests = received.filter(({ type }) => type === 'deletion-request');
+        if (requests.length === 0) assertConsent(session);
+        const events = session.consentVersion === CONSENT_VERSION ? received : requests;
+        const accepted = client.saveEvents(
+          session,
+          events,
+          now.toISOString(),
+          MAX_EVENT_BYTES_PER_CLIENT,
+        );
+        if (events.length > 0 && accepted.length === 0) {
           throw new ApiError(
             507,
             'storage-full',
             'Tu espacio está lleno. Avisale a tu coach; tus registros siguen en este dispositivo.',
           );
         }
-        return {
-          body: { accepted: [...new Set(events.map(({ id }) => id))] } satisfies EventsAccepted,
-        };
+        return { body: { accepted } satisfies EventsAccepted };
       },
     ),
     sessionRoute(
       { method: 'GET', template: CLIENT_API.export, takesBody: false },
-      requireConsent,
+      requireSession,
       ({ clientId }, { now }) => ({
         body: { exportedAt: now.toISOString(), ...client.readExport(clientId) },
         headers: { 'Content-Disposition': 'attachment; filename="mis-datos-coachdesk.json"' },
@@ -167,6 +191,7 @@ export function createClientRoutes({ client, allowsPlainHttp }: Services): Route
       template: CLIENT_API.logout,
       isClientWrite: true,
       takesBody: true,
+      maxBodyBytes: SMALL_BODY_BYTES,
       handle: ({ request }) => {
         const token = readSessionToken(request);
         if (token) client.deleteSession(hashSecret(token));

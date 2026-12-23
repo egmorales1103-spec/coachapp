@@ -21,7 +21,12 @@ let isClosing = false;
 
 const inRoot = (path) => join(ROOT, path);
 
+function assertRunning() {
+  if (isClosing) throw new Error('El arranque se canceló.');
+}
+
 function startChild(name, args, { env = {}, stdio }) {
+  assertRunning();
   const child = spawn(process.execPath, args, {
     cwd: ROOT,
     env: { ...process.env, ...env },
@@ -170,12 +175,14 @@ async function main() {
     );
   }
   await runBuild('la app del cliente', 'vite.client.config.ts');
+  assertRunning();
   await runBuild('el servidor', 'vite.server.config.ts');
-  if (isClosing) return;
+  assertRunning();
 
   dataFolder = mkdtempSync(join(tmpdir(), 'coachdesk-plataforma-'));
   const enrollmentKey = randomBytes(32).toString('base64url');
   const { child: server, urls } = await startServer(enrollmentKey);
+  assertRunning();
   server.on('exit', () => {
     if (!isClosing) console.error('El servidor se cerró.');
     close(1);

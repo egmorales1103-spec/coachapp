@@ -1,5 +1,6 @@
 import { INVITATION_DURATION_HOURS } from '../shared/platform/access';
 import {
+  ACCESS_THROUGH_PARAMETER,
   type AcknowledgeRequest,
   CONSENT_VERSION,
   type InvitationRequest,
@@ -68,6 +69,19 @@ export const parseAfter = (query: URLSearchParams): Result<number> =>
       throw new InputError('after-invalid', 'El punto de partida de los registros no es válido.');
     }
     return Number(after);
+  });
+
+export const parseThrough = (query: URLSearchParams): Result<number> =>
+  toResult(() => {
+    const values = query.getAll(ACCESS_THROUGH_PARAMETER);
+    const [through] = values;
+    if (values.length !== 1 || through === undefined || !SEQUENCE_FORMAT.test(through)) {
+      throw new InputError(
+        'through-invalid',
+        'Falta indicar hasta qué registro se bajó, o no es válido.',
+      );
+    }
+    return Number(through);
   });
 
 export const parseConsent = (input: unknown): Result<number> =>

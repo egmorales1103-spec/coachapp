@@ -18,6 +18,7 @@ CREATE TABLE clients (
   snapshot TEXT CHECK (snapshot IS NULL OR json_valid(snapshot)),
   consent_version INTEGER,
   consented_at TEXT,
+  joined_at TEXT,
   created_at TEXT NOT NULL,
   UNIQUE (workspace_id, uid),
   CHECK ((snapshot IS NULL) = (revision IS NULL)),

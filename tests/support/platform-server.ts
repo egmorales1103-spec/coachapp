@@ -10,9 +10,15 @@ import {
   type RequestLog,
 } from '../../src/server/server';
 import { encodeInvitationCode, formatInvitationCode } from '../../src/shared/platform/access';
-import { CLIENT_API, COACH_API, CONSENT_VERSION } from '../../src/shared/platform/api';
+import {
+  ACCESS_THROUGH_PARAMETER,
+  CLIENT_API,
+  COACH_API,
+  CONSENT_VERSION,
+} from '../../src/shared/platform/api';
 
 export const ENROLLMENT_KEY = 'clave-ficticia-de-inscripcion-1234';
+const EVERYTHING = 999_999;
 const HOUR_MS = 3_600_000;
 const START = '2026-12-23T12:00:00.000Z';
 const OPEN_LIMIT = { max: 100_000, windowMs: 60_000 };
@@ -141,7 +147,13 @@ export async function startPlatform({
       clientFolder,
       enrollmentKey: ENROLLMENT_KEY,
       ...(allowsPlainHttp === undefined ? {} : { allowsPlainHttp }),
-      limits: { general: OPEN_LIMIT, enroll: OPEN_LIMIT, redeem: OPEN_LIMIT, ...limits },
+      limits: {
+        general: OPEN_LIMIT,
+        enroll: OPEN_LIMIT,
+        redeem: OPEN_LIMIT,
+        connectionsPerAddress: 1000,
+        ...limits,
+      },
       logger: {
         request: (entry) => logs.push(entry),
         failure: (_route, error) => failures.push(error),
@@ -190,8 +202,10 @@ export class TestCoach {
     });
   }
 
-  revoke(clientId: string): Promise<Answer> {
-    return this.call(COACH_API.access(clientId), { method: 'DELETE' });
+  revoke(clientId: string, through = EVERYTHING): Promise<Answer> {
+    return this.call(`${COACH_API.access(clientId)}?${ACCESS_THROUGH_PARAMETER}=${through}`, {
+      method: 'DELETE',
+    });
   }
 
   events(after = 0): Promise<Answer> {
@@ -279,6 +293,12 @@ export const publication = (revision: number, changes: object = {}) => ({
     charges: [],
     ...changes,
   },
+});
+
+export const deletionRequest = () => ({
+  type: 'deletion-request',
+  id: randomUUID(),
+  requestedAt: START,
 });
 
 export const planRequest = (changes: object = {}) => ({

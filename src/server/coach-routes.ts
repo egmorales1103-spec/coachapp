@@ -1,6 +1,8 @@
 import {
+  type AccessRemoved,
   API_VERSION,
   COACH_API,
+  type CoachStatusResponse,
   type EnrollResponse,
   type SnapshotAccepted,
 } from '../shared/platform/api';
@@ -13,6 +15,7 @@ import {
   parseClientId,
   parseEnrollmentKey,
   parseInvitation,
+  parseThrough,
 } from './request-parsers';
 import {
   EMPTY_REPLY,
@@ -21,6 +24,7 @@ import {
   type Route,
   type RouteInput,
   type Services,
+  SMALL_BODY_BYTES,
 } from './route';
 import { createToken, hashSecret, isSameSecret, isToken } from './secrets';
 
@@ -33,7 +37,7 @@ const revokedAccess = () =>
     'El acceso de este cliente fue retirado. Para volver a compartir, creale una invitación nueva.',
   );
 
-export function createCoachRoutes({ coach, enrollmentKey }: Services): Route[] {
+export function createCoachRoutes({ coach, cleaner, enrollmentKey }: Services): Route[] {
   const requireWorkspace = ({ request }: RouteInput): Workspace => {
     const token = BEARER_FORMAT.exec(request.headers.authorization ?? '')?.[1];
     const workspace = token && isToken(token) ? coach.findWorkspace(hashSecret(token)) : undefined;
@@ -60,6 +64,7 @@ export function createCoachRoutes({ coach, enrollmentKey }: Services): Route[] {
       template: COACH_API.enroll,
       attempts: 'enroll',
       takesBody: true,
+      maxBodyBytes: SMALL_BODY_BYTES,
       handle: ({ body, now }) => {
         if (!isSameSecret(valueOrBadRequest(parseEnrollmentKey(body)), enrollmentKey)) {
           throw new ApiError(401, 'enrollment-rejected', 'La clave de inscripción no es válida.');
@@ -71,8 +76,12 @@ export function createCoachRoutes({ coach, enrollmentKey }: Services): Route[] {
     },
     coachRoute(
       { method: 'GET', template: COACH_API.status, takesBody: false },
-      ({ acknowledgedSequence }) => ({
-        body: { apiVersion: API_VERSION, acknowledgedThrough: acknowledgedSequence },
+      ({ id, acknowledgedSequence }) => ({
+        body: {
+          apiVersion: API_VERSION,
+          acknowledgedThrough: acknowledgedSequence,
+          clients: coach.listClients(id),
+        } satisfies CoachStatusResponse,
       }),
     ),
     coachRoute(
@@ -90,7 +99,10 @@ export function createCoachRoutes({ coach, enrollmentKey }: Services): Route[] {
             { extra: { currentRevision: outcome.currentRevision } },
           );
         }
-        return { body: { revision: outcome.revision } satisfies SnapshotAccepted };
+        return {
+          body: { revision: outcome.revision } satisfies SnapshotAccepted,
+          ...(outcome.hasReplaced ? { settled: cleaner.clean() } : {}),
+        };
       },
     ),
     coachRoute(
@@ -112,9 +124,22 @@ export function createCoachRoutes({ coach, enrollmentKey }: Services): Route[] {
     ),
     coachRoute(
       { method: 'DELETE', template: COACH_API.access(PATH_PARAMETER), takesBody: false },
-      ({ id }, { pathParameter, now }) => {
-        coach.deleteAccess(id, valueOrBadRequest(parseClientId(pathParameter)), now.toISOString());
-        return EMPTY_REPLY;
+      ({ id }, { pathParameter, query, now }) => {
+        const clientId = valueOrBadRequest(parseClientId(pathParameter));
+        const through = valueOrBadRequest(parseThrough(query));
+        const outcome = coach.deleteAccess(id, clientId, through, now.toISOString());
+        if (outcome.kind === 'pending') {
+          throw new ApiError(
+            409,
+            'events-pending',
+            'Este cliente tiene registros nuevos sin descargar. Sincronizá y volvé a retirar el acceso.',
+            { extra: { pendingThrough: outcome.pendingThrough } },
+          );
+        }
+        return {
+          body: { clientId, removed: true } satisfies AccessRemoved,
+          settled: cleaner.clean(),
+        };
       },
     ),
     coachRoute(

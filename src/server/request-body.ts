@@ -1,5 +1,4 @@
 import type { IncomingMessage } from 'node:http';
-import { MAX_REQUEST_BYTES } from '../shared/platform/api';
 import { ApiError } from './api-error';
 
 const JSON_TYPE = /^application\/json\s*(?:;\s*charset\s*=\s*"?utf-8"?\s*)?$/i;
@@ -9,7 +8,7 @@ const tooLarge = () =>
     headers: { Connection: 'close' },
   });
 
-export function assertJsonRequest(request: IncomingMessage): void {
+export function assertJsonRequest(request: IncomingMessage, maxBytes: number): void {
   const encoding = request.headers['content-encoding'];
   if (
     !JSON_TYPE.test(request.headers['content-type'] ?? '') ||
@@ -19,10 +18,10 @@ export function assertJsonRequest(request: IncomingMessage): void {
       headers: { Connection: 'close' },
     });
   }
-  if (Number(request.headers['content-length'] ?? 0) > MAX_REQUEST_BYTES) throw tooLarge();
+  if (Number(request.headers['content-length'] ?? 0) > maxBytes) throw tooLarge();
 }
 
-function readBytes(request: IncomingMessage): Promise<Buffer> {
+function readBytes(request: IncomingMessage, maxBytes: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -34,7 +33,7 @@ function readBytes(request: IncomingMessage): Promise<Buffer> {
     };
     const onData = (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_REQUEST_BYTES) {
+      if (size > maxBytes) {
         stop();
         request.pause();
         reject(tooLarge());
@@ -57,8 +56,8 @@ function readBytes(request: IncomingMessage): Promise<Buffer> {
   });
 }
 
-export async function readJsonBody(request: IncomingMessage): Promise<unknown> {
-  const bytes = await readBytes(request);
+export async function readJsonBody(request: IncomingMessage, maxBytes: number): Promise<unknown> {
+  const bytes = await readBytes(request, maxBytes);
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch (error) {
