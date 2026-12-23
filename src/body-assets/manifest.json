@@ -600,6 +600,98 @@
       "balanced": true,
       "load": 0.8
     },
+    "press-banca": {
+      "file": "exercises/press-banca.glb",
+      "duration": 4.2,
+      "ready": true,
+      "keyPoses": [0, 2.3],
+      "view": "side",
+      "phases": [
+        {
+          "phase": "brace",
+          "start": 0,
+          "end": 0.4
+        },
+        {
+          "phase": "eccentric",
+          "start": 0.4,
+          "end": 2.3
+        },
+        {
+          "phase": "pause",
+          "start": 2.3,
+          "end": 2.6
+        },
+        {
+          "phase": "concentric",
+          "start": 2.6,
+          "end": 3.7
+        },
+        {
+          "phase": "exhale",
+          "start": 3.7,
+          "end": 4.2
+        }
+      ],
+      "equipment": [
+        {
+          "node": "barbell",
+          "as": "barbell"
+        },
+        {
+          "node": "bench",
+          "as": "bench",
+          "position": [0, 0, 0],
+          "quaternion": [0, 0, 0, 1]
+        }
+      ],
+      "cameras": [
+        {
+          "azimuth": -55,
+          "elevation": 18,
+          "distance": 3.9,
+          "target": [0, 0.55, 0]
+        },
+        {
+          "azimuth": -90,
+          "elevation": 8,
+          "distance": 3.9,
+          "target": [0, 0.55, 0]
+        },
+        {
+          "azimuth": 0,
+          "elevation": 14,
+          "distance": 3.9,
+          "target": [0, 0.55, 0]
+        },
+        {
+          "azimuth": -130,
+          "elevation": 24,
+          "distance": 3.9,
+          "target": [0, 0.55, 0]
+        }
+      ],
+      "contacts": [
+        {
+          "joint": "foot.L",
+          "to": "floor"
+        },
+        {
+          "joint": "foot.R",
+          "to": "floor"
+        },
+        {
+          "joint": "hand.L",
+          "to": "barbell"
+        },
+        {
+          "joint": "hand.R",
+          "to": "barbell"
+        }
+      ],
+      "balanced": false,
+      "load": 0
+    },
     "remo-barra": {
       "file": "exercises/remo-barra.glb",
       "duration": 3.4,
