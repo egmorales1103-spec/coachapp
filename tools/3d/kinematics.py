@@ -40,11 +40,15 @@ class Skeleton:
         return self.rest[name] - (self.rest[parent] if parent else 0)
 
 
+PATELLA_GLIDE = 0.019
+
+
 class Pose:
     def __init__(self, skeleton):
         self.skeleton = skeleton
         self.root = skeleton.rest['pelvis'].copy()
         self.local = {name: Rotation.identity() for name in skeleton.order}
+        self.glide = {}
 
     def solve(self):
         self.world = {}
@@ -55,8 +59,11 @@ class Pose:
                 self.world[name], self.position[name] = self.local[name], self.root
             else:
                 self.world[name] = self.world[parent] * self.local[name]
-                self.position[name] = self.position[parent] + self.world[parent].apply(self.skeleton.offset(name))
+                self.position[name] = self.position[parent] + self.world[parent].apply(self.offset(name))
         return self
+
+    def offset(self, name):
+        return self.skeleton.offset(name) + self.glide.get(name, 0)
 
     def set_world(self, name, value):
         parent = self.skeleton.parents[name]
@@ -70,6 +77,11 @@ class Pose:
         for helper, owner in rig.HELPERS.items():
             for side in ('L', 'R'):
                 self.local[f'{helper}.{side}'] = Rotation.from_rotvec(self.local[f'{owner}.{side}'].as_rotvec() * 0.5)
+        for side in ('L', 'R'):
+            helper = f'knee-mid.{side}'
+            turn = self.local[f'shin.{side}'].magnitude()
+            inward = self.local[helper].apply([0, 0, -1])
+            self.glide[helper] = inward * PATELLA_GLIDE * np.clip(turn / np.radians(120), 0, 1) ** 1.5
         return self.solve()
 
     def quaternions(self):

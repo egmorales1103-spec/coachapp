@@ -8,10 +8,12 @@ from scipy.spatial.transform import Rotation
 
 import rig
 from glb import GlbWriter, add_skeleton
-from kinematics import Pose, Skeleton, frame, rotation, two_bone
+from kinematics import Pose, Skeleton, between, frame, rotation, two_bone
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 FRAMES_PER_SECOND = 30
+ADDUCTION = 0.85
+THUMB_SPREAD = 0.017
 FINGER_RADIUS = {'index': 0.0085, 'middle': 0.0088, 'ring': 0.0083, 'pinky': 0.0074}
 PALM_CONTACT = np.array([-0.262, 0.744, 0.1495])
 ARM_HINGE = np.array([-1.0, 0.0, 0.0])
@@ -45,6 +47,8 @@ class Grip:
         self.palm /= np.linalg.norm(self.palm)
         if self.palm[2] < 0:
             self.palm = -self.palm
+        self.fingers = np.cross(self.palm, self.axis)
+        self.fingers *= np.sign(self.fingers @ (self.knuckles['middle'] - rest['hand.R']))
         self.center = PALM_CONTACT + lift + self.palm * (radius + 0.001)
         self.radius = radius
         self.rotations = {}
@@ -61,7 +65,10 @@ class Grip:
     def wrap(self, name, thickness):
         rest, tips = self.skeleton.rest, self.skeleton.tips
         chain = [rest[f'{name}-{index}.R'] for index in (1, 2, 3)] + [tips[f'{name}-tip']]
-        turn, origin = Rotation.identity(), chain[0]
+        reach = chain[3] - chain[0]
+        straight = reach - (reach @ self.axis) * self.axis * ADDUCTION
+        gather = between(reach, straight)
+        turn, origin = gather, chain[0]
         for index, limit in enumerate((95, 110, 75)):
             segment = chain[index + 1] - chain[index]
             chosen = 0.0
@@ -72,7 +79,7 @@ class Grip:
                 chosen = degrees
             local = rotation(self.axis, -chosen)
             turn = local * turn
-            self.rotations[f'{name}-{index + 1}'] = local
+            self.rotations[f'{name}-{index + 1}'] = local * gather if index == 0 else gather.inv() * local * gather
             origin = origin + turn.apply(segment)
 
     def wrap_thumb(self):
@@ -96,11 +103,12 @@ class Grip:
                 offset = point - self.center
                 along = offset @ self.axis
                 radial = np.linalg.norm(offset - along * self.axis)
-                result += [weight * (radial - wanted), 25 * (along - target_along - 0.004)]
+                result += [weight * (radial - wanted), 60 * (along - target_along + THUMB_SPREAD)]
             middle = (points[2] + points[3]) / 2 - self.center
             middle -= (middle @ self.axis) * self.axis
             result.append(120 * min(0, np.linalg.norm(middle) - self.radius - 0.0095))
-            result.append(20 * ((points[3] - self.center) @ self.palm - 0.018))
+            result.append(60 * ((points[3] - self.center) @ self.palm - 0.022))
+            result.append(60 * min(0, (points[3] - self.center) @ self.fingers - 0.012))
             return np.concatenate([result, 0.35 * values[:3], 0.5 * values[3:6], 0.5 * values[6:9]])
 
         solution = least_squares(error, np.zeros(9)).x
@@ -224,26 +232,24 @@ class SquatSolver:
         for side, sign in (('R', -1), ('L', 1)):
             pose.local[f'clavicle.{side}'] = rotation(Y, sign * 11) * rotation(Z, sign * (3 + 1.2 * air))
             pose.local[f'scapula.{side}'] = rotation(Y, sign * 7) * rotation(Z, -sign * 2)
-        standing = self.standing_height()
-        height = standing + (p['bottomHipHeight'] - standing) * depth
         seat = np.array(p['barSeat']) + [0, -skeleton.ground, 0]
-        pose.root = np.array([0.0, height, 0.0])
+        pose.root = np.zeros(3)
         pose.solve()
-        pose.root = pose.root - [0, 0, pose.point('chest', seat)[2] - self.midfoot]
+        advance = self.midfoot - pose.point('chest', seat)[2]
+        standing = self.standing_height(advance)
+        pose.root = np.array([0.0, standing + (p['bottomHipHeight'] - standing) * depth, advance])
         pose.solve()
         return pose, seat
 
-    def standing_height(self):
+    def standing_height(self, advance):
         skeleton = self.skeleton
         thigh = np.linalg.norm(skeleton.rest['shin.R'] - skeleton.rest['thigh.R'])
         shin = np.linalg.norm(skeleton.rest['foot.R'] - skeleton.rest['shin.R'])
         bend = np.radians(self.p['standingFlexion'])
         length = np.sqrt(thigh**2 + shin**2 + 2 * thigh * shin * np.cos(bend))
         ankle = self.feet['R'][0]
-        side = abs(abs(ankle[0]) - abs(skeleton.rest['thigh.R'][0]))
-        if not hasattr(self, 'standing_offset'):
-            self.standing_offset = 0.03
-        return float(ankle[1] + np.sqrt(length**2 - side**2 - self.standing_offset**2))
+        side = abs(ankle[0]) - abs(skeleton.rest['thigh.R'][0])
+        return float(ankle[1] + np.sqrt(length**2 - side**2 - (advance - ankle[2]) ** 2))
 
     def solve(self, depth, air):
         pose, seat = self.body(depth, air)
@@ -325,6 +331,8 @@ def export(skeleton, exercise, times, poses, props, path):
         channels.append({'sampler': len(samplers) - 1, 'target': {'node': indices[node], 'path': path_name}})
 
     track('pelvis', 'translation', [pose.root for pose in poses], 1e-6)
+    for name in poses[0].glide:
+        track(name, 'translation', [pose.offset(name) for pose in poses], 1e-6)
     for name in skeleton.order:
         track(name, 'rotation', continuous([pose.local[name].as_quat() for pose in poses]), 1e-6)
     for name in props[0]:

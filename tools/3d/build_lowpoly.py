@@ -3,6 +3,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+import xatlas
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
@@ -15,6 +16,8 @@ BUDGET = {
 TEXEL_DENSITY = {'passive.bones': 0.45, 'passive.fascia': 0.16, 'passive.skin': 0.4, 'passive.tendons': 0.7,
                  'passive.muscles': 0.75}
 HIDDEN_DENSITY = 0.28
+ATLAS_SIZE = 4096
+PADDING = 3
 
 
 def budget_key(node, name):
@@ -140,6 +143,50 @@ def unwrap(body, node, visibility, areas):
     layer.foreach_set('uv', triangles.reshape(-1).astype(np.float32))
 
 
+def edge_lengths(corners):
+    return np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2)
+
+
+def arrange(charts, density):
+    atlas = xatlas.Atlas()
+    for uvs, faces in charts:
+        atlas.add_uv_mesh(uvs, faces)
+    options = xatlas.PackOptions()
+    options.padding, options.resolution, options.texels_per_unit, options.bilinear = PADDING, 0, density, True
+    atlas.generate(xatlas.ChartOptions(), options)
+    if atlas.atlas_count != 1:
+        raise RuntimeError(f'{atlas.atlas_count} atlases')
+    return atlas, max(atlas.width, atlas.height)
+
+
+def pack(bodies):
+    charts, layers, lengths = [], [], []
+    for body in bodies:
+        layer = body.data.uv_layers.active.data
+        flat = np.empty(len(layer) * 2, dtype=np.float32)
+        layer.foreach_get('uv', flat)
+        flat = flat.reshape(-1, 2) * 10
+        _, corners = read_mesh(body.data)
+        keys = np.concatenate([corners.reshape(-1, 1).astype(np.float64), np.round(flat * 1e5)], axis=1)
+        _, first, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
+        charts.append((flat[first], inverse.reshape(-1, 3).astype(np.uint32)))
+        layers.append(layer)
+        lengths.append(edge_lengths(flat.reshape(-1, 3, 2)))
+    density = 250.0
+    for _ in range(4):
+        atlas, side = arrange(charts, density)
+        print('atlas', atlas.chart_count, side, round(density, 1), flush=True)
+        if abs(side - ATLAS_SIZE) < 40:
+            break
+        density *= ATLAS_SIZE / side
+    for index, (layer, length) in enumerate(zip(layers, lengths)):
+        _, faces, packed = atlas[index]
+        corners = np.clip(packed * [atlas.width / side, atlas.height / side], 0, 1)[faces]
+        torn = np.abs(edge_lengths(corners) * side - length * density).max(axis=1) > 3
+        corners[torn] = corners[torn][:, :1]
+        layer.foreach_set('uv', corners.reshape(-1).astype(np.float32))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('high', type=Path)
@@ -177,12 +224,7 @@ def main():
         unwrap(body, part['node'], seen, areas)
         bodies.append(body)
         print(part['file'], len(part['triangles']), flush=True)
-    select_only(*bodies)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.select_all(action='SELECT')
-    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=0.0009, shape_method='CONVEX')
-    bpy.ops.object.mode_set(mode='OBJECT')
+    pack(bodies)
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(arguments.output.resolve()))
     uvs = []

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from scipy.spatial import cKDTree
 
 import mesh_ops as ops
 import rig
@@ -56,6 +57,21 @@ ORIGIN_MARGIN = {'rhomboids': 0.030, 'trapezius-upper': 0.040, 'trapezius-middle
                  'pectoralis-major': 0.035, 'erector-spinae': 0.09}
 
 
+LONG_SPAN = {'latissimus-dorsi': 45, 'teres-major': 30, 'pectoralis-major': 25}
+BLADE_RIDERS = {'latissimus-dorsi', 'teres-major', 'infraspinatus', 'rhomboids', 'passive.muscles', 'passive.fascia'}
+BLADE_REACH = (0.006, 0.026)
+
+
+def ride_blade(weights, names, points, blade):
+    distance, _ = blade.query(points)
+    follow = 1 - ops.smoothstep(*BLADE_REACH, distance)
+    free_arm = [names.index(joint) for joint in descendants('upperarm')]
+    follow = follow * (1 - weights[:, free_arm].sum(axis=1))
+    weights *= (1 - follow)[:, None]
+    weights[:, names.index('scapula')] += follow
+    return weights
+
+
 def anchor_origin(weights, names, points, node, name):
     limb = [names.index(joint) for joint in descendants('clavicle')]
     if name == 'trunk fascia':
@@ -82,14 +98,14 @@ def anchor_origin(weights, names, points, node, name):
 TRANSITION = {'hip-mid': (0.10, 0.78), 'knee-mid': (0.12, 0.88), 'shoulder-mid': (0.08, 0.85), 'elbow-mid': (0.12, 0.88)}
 
 
-def with_helpers(weights, names, points):
+def with_helpers(weights, names, points, node):
     columns = list(names) + list(rig.HELPERS)
     result = np.concatenate([weights, np.zeros((len(weights), len(rig.HELPERS)))], axis=1)
     for helper in ('hip-mid', 'knee-mid', 'shoulder-mid', 'elbow-mid'):
         distal = [columns.index(name) for name in descendants(rig.HELPERS[helper])]
         others = [index for index in range(len(columns)) if index not in distal]
         amount = result[:, distal].sum(axis=1)
-        low, high = TRANSITION[helper]
+        low, high = (0.0, 1.0) if helper == 'shoulder-mid' and node in LONG_SPAN else TRANSITION[helper]
         sharp = ops.smoothstep(low, high, amount)
         if helper == 'hip-mid':
             sharp = np.maximum(sharp, ops.smoothstep(0.790, 0.695, points[:, 1]) * (amount > 0.02))
@@ -208,6 +224,7 @@ def main():
     fields = {key: data[key].astype(np.float32) for key in ('body', 'hand')}
     parts = read_parts(arguments.build / 'low.blend')
     intersector = scene_caster(parts)
+    blade = cKDTree(library.load('right scapula')[0])
     order = rig.joint_order()
     ground = min(part['points'][:, 1].min() for part in parts)
     groups = {}
@@ -230,9 +247,11 @@ def main():
                 part['uvs'] = part['uvs'].reshape(-1, 3, 2)[kept].reshape(-1, 2)
                 triangles = part['triangles'] = triangles[kept]
             weights = anchor_origin(weights, names, folded, part['node'], part['name'])
-            weights = ops.smooth_values(weights, triangles, 4)
+            if part['node'] in BLADE_RIDERS:
+                weights = ride_blade(weights, names, folded, blade)
+            weights = ops.smooth_values(weights, triangles, LONG_SPAN.get(part['node'], 4))
             weights /= weights.sum(axis=1, keepdims=True)
-            weights, columns = with_helpers(weights, names, folded)
+            weights, columns = with_helpers(weights, names, folded, part['node'])
         picked, amounts = strongest(weights)
         source, uvs, faces = split_seams(triangles, part['uvs'])
         for mirrored in ([False] if part['central'] else [False, True]):

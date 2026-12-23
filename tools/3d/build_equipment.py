@@ -10,7 +10,7 @@ MATERIALS = {
     'knurl': ([0.36, 0.365, 0.38, 1], 1.0, 0.52),
     'rubber': ([0.022, 0.022, 0.024, 1], 0.0, 0.62),
     'rubber-face': ([0.038, 0.038, 0.041, 1], 0.0, 0.5),
-    'accent': ([0.55, 0.045, 0.03, 1], 0.0, 0.45),
+    'accent': ([0.42, 0.40, 0.36, 1], 0.0, 0.45),
     'frame': ([0.03, 0.031, 0.034, 1], 0.55, 0.42),
     'upholstery': ([0.025, 0.025, 0.028, 1], 0.0, 0.55),
     'mat': ([0.05, 0.055, 0.065, 1], 0.0, 0.85),
@@ -202,7 +202,8 @@ def main():
                 'indices': writer.accessor(faces.reshape(-1)), 'material': materials[material],
             })
         mesh = writer.add('meshes', {'name': name, 'primitives': primitives})
-        writer.document['scenes'][0]['nodes'].append(writer.add('nodes', {'name': name, 'mesh': mesh}))
+        shape = writer.add('nodes', {'name': f'{name}.mesh', 'mesh': mesh})
+        writer.document['scenes'][0]['nodes'].append(writer.add('nodes', {'name': name, 'children': [shape]}))
     writer.save(arguments.output)
 
 
