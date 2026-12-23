@@ -1,0 +1,363 @@
+{
+  "version": 1,
+  "units": "metres",
+  "up": "+Y",
+  "forward": "+Z",
+  "body": {
+    "high": {
+      "file": "body-high.glb",
+      "triangles": 267540,
+      "bytes": 6149532
+    },
+    "medium": {
+      "file": "body-medium.glb",
+      "triangles": 90625,
+      "bytes": 2750544
+    },
+    "low": {
+      "file": "body-low.glb",
+      "triangles": 43992,
+      "bytes": 1498640
+    }
+  },
+  "helpers": {},
+  "restPose": {
+    "shoulder-mid.L": [0.00066, 0.00007, 0.0026, 1],
+    "upperarm.L": [0.00131, 0.00015, 0.00519, 0.99999],
+    "elbow-mid.L": [-0.01227, -0.0062, -0.0201, 0.9997],
+    "forearm.L": [-0.02453, -0.01239, -0.04018, 0.99881],
+    "radius.L": [0.10857, -0.60792, 0.1212, 0.77715],
+    "thumb-1.L": [-0.04291, -0.02996, 0, 0.99863],
+    "thumb-2.L": [-0.07146, -0.0499, 0, 0.99619],
+    "thumb-3.L": [-0.09992, -0.06977, 0, 0.99255],
+    "index-1.L": [-0.11901, 0.02514, 0.0076, 0.99255],
+    "index-2.L": [-0.15276, 0.03227, 0.00976, 0.98769],
+    "index-3.L": [-0.08511, 0.01798, 0.00544, 0.99619],
+    "middle-1.L": [-0.15276, 0.03227, 0.00976, 0.98769],
+    "middle-2.L": [-0.18632, 0.03936, 0.0119, 0.98163],
+    "middle-3.L": [-0.10207, 0.02156, 0.00652, 0.99452],
+    "ring-1.L": [-0.17795, 0.0376, 0.01137, 0.98325],
+    "ring-2.L": [-0.21135, 0.04465, 0.0135, 0.9763],
+    "ring-3.L": [-0.11901, 0.02514, 0.0076, 0.99255],
+    "pinky-1.L": [-0.19468, 0.04113, 0.01244, 0.97992],
+    "pinky-2.L": [-0.21966, 0.04641, 0.01403, 0.97437],
+    "pinky-3.L": [-0.12746, 0.02693, 0.00814, 0.99144],
+    "shoulder-mid.R": [0.00066, -0.00007, -0.0026, 1],
+    "upperarm.R": [0.00131, -0.00015, -0.00519, 0.99999],
+    "elbow-mid.R": [-0.01227, 0.0062, 0.0201, 0.9997],
+    "forearm.R": [-0.02453, 0.01239, 0.04018, 0.99881],
+    "radius.R": [0.10857, 0.60792, -0.1212, 0.77715],
+    "thumb-1.R": [-0.04291, 0.02996, 0, 0.99863],
+    "thumb-2.R": [-0.07146, 0.0499, 0, 0.99619],
+    "thumb-3.R": [-0.09992, 0.06977, 0, 0.99255],
+    "index-1.R": [-0.11901, -0.02514, -0.0076, 0.99255],
+    "index-2.R": [-0.15276, -0.03227, -0.00976, 0.98769],
+    "index-3.R": [-0.08511, -0.01798, -0.00544, 0.99619],
+    "middle-1.R": [-0.15276, -0.03227, -0.00976, 0.98769],
+    "middle-2.R": [-0.18632, -0.03936, -0.0119, 0.98163],
+    "middle-3.R": [-0.10207, -0.02156, -0.00652, 0.99452],
+    "ring-1.R": [-0.17795, -0.0376, -0.01137, 0.98325],
+    "ring-2.R": [-0.21135, -0.04465, -0.0135, 0.9763],
+    "ring-3.R": [-0.11901, -0.02514, -0.0076, 0.99255],
+    "pinky-1.R": [-0.19468, -0.04113, -0.01244, 0.97992],
+    "pinky-2.R": [-0.21966, -0.04641, -0.01403, 0.97437],
+    "pinky-3.R": [-0.12746, -0.02693, -0.00814, 0.99144]
+  },
+  "equipment": {
+    "file": "equipment.glb",
+    "nodes": ["barbell", "dumbbell", "bench", "pullup-bar", "mat"]
+  },
+  "muscles": [
+    {
+      "id": "adductors",
+      "nodes": ["adductors.L", "adductors.R"],
+      "center": [0.0586, 0.5854, 0.1018],
+      "radius": 0.2535,
+      "cameraDirection": [-0.7648, -0.0478, 0.6425]
+    },
+    {
+      "id": "biceps-brachii",
+      "nodes": ["biceps-brachii.L", "biceps-brachii.R"],
+      "center": [0.1825, 1.1893, 0.0819],
+      "radius": 0.1805,
+      "cameraDirection": [0.2252, -0.0264, 0.974]
+    },
+    {
+      "id": "brachialis",
+      "nodes": ["brachialis.L", "brachialis.R"],
+      "center": [0.2084, 1.1319, 0.0695],
+      "radius": 0.1141,
+      "cameraDirection": [0.671, 0.056, 0.7393]
+    },
+    {
+      "id": "brachioradialis",
+      "nodes": ["brachioradialis.L", "brachioradialis.R"],
+      "center": [0.2367, 1.0036, 0.0924],
+      "radius": 0.1751,
+      "cameraDirection": [0.8313, 0.0786, 0.5502]
+    },
+    {
+      "id": "deltoid-anterior",
+      "nodes": ["deltoid-anterior.L", "deltoid-anterior.R"],
+      "center": [0.1438, 1.3041, 0.0912],
+      "radius": 0.0962,
+      "cameraDirection": [0.2836, 0.1871, 0.9405]
+    },
+    {
+      "id": "deltoid-lateral",
+      "nodes": ["deltoid-lateral.L", "deltoid-lateral.R"],
+      "center": [0.1919, 1.3008, 0.0677],
+      "radius": 0.0773,
+      "cameraDirection": [0.9691, 0.1818, 0.1666]
+    },
+    {
+      "id": "deltoid-posterior",
+      "nodes": ["deltoid-posterior.L", "deltoid-posterior.R"],
+      "center": [0.1548, 1.2876, 0.0368],
+      "radius": 0.0954,
+      "cameraDirection": [0.6902, 0.0898, -0.718]
+    },
+    {
+      "id": "erector-spinae",
+      "nodes": ["erector-spinae.L", "erector-spinae.R"],
+      "center": [0.0507, 1.1296, 0.037],
+      "radius": 0.277,
+      "cameraDirection": [0.0053, 0.1152, 0.9933]
+    },
+    {
+      "id": "forearm-extensors",
+      "nodes": ["forearm-extensors.L", "forearm-extensors.R"],
+      "center": [0.2385, 0.9766, 0.0854],
+      "radius": 0.1544,
+      "cameraDirection": [0.358, -0.0391, -0.9329]
+    },
+    {
+      "id": "forearm-flexors",
+      "nodes": ["forearm-flexors.L", "forearm-flexors.R"],
+      "center": [0.2179, 0.9589, 0.0827],
+      "radius": 0.1343,
+      "cameraDirection": [-0.7501, 0.0102, 0.6612]
+    },
+    {
+      "id": "gastrocnemius",
+      "nodes": ["gastrocnemius.L", "gastrocnemius.R"],
+      "center": [0.0826, 0.3451, 0.0373],
+      "radius": 0.1528,
+      "cameraDirection": [-0.1929, 0.0359, -0.9806]
+    },
+    {
+      "id": "gluteus-maximus",
+      "nodes": ["gluteus-maximus.L", "gluteus-maximus.R"],
+      "center": [0.0723, 0.8179, 0.0364],
+      "radius": 0.1427,
+      "cameraDirection": [0.3616, 0.0362, -0.9316]
+    },
+    {
+      "id": "gluteus-medius",
+      "nodes": ["gluteus-medius.L", "gluteus-medius.R"],
+      "center": [0.1027, 0.8852, 0.0748],
+      "radius": 0.0902,
+      "cameraDirection": [0.4166, 0.2188, -0.8823]
+    },
+    {
+      "id": "hamstrings",
+      "nodes": ["hamstrings.L", "hamstrings.R"],
+      "center": [0.07, 0.5679, 0.0539],
+      "radius": 0.2277,
+      "cameraDirection": [0.1291, 0.0128, -0.9915]
+    },
+    {
+      "id": "infraspinatus",
+      "nodes": ["infraspinatus.L", "infraspinatus.R"],
+      "center": [0.1266, 1.3008, 0.0308],
+      "radius": 0.0892,
+      "cameraDirection": [0.4702, -0.057, -0.8807]
+    },
+    {
+      "id": "latissimus-dorsi",
+      "nodes": ["latissimus-dorsi.L", "latissimus-dorsi.R"],
+      "center": [0.0893, 1.1013, 0.0313],
+      "radius": 0.2203,
+      "cameraDirection": [0.2129, -0.0524, -0.9757]
+    },
+    {
+      "id": "obliques",
+      "nodes": ["obliques.L", "obliques.R"],
+      "center": [0.0852, 1.0389, 0.1237],
+      "radius": 0.2104,
+      "cameraDirection": [0.8006, -0.0516, 0.5969]
+    },
+    {
+      "id": "pectoralis-major",
+      "nodes": ["pectoralis-major.L", "pectoralis-major.R"],
+      "center": [0.0993, 1.2502, 0.1509],
+      "radius": 0.1273,
+      "cameraDirection": [0.3364, 0.1279, 0.933]
+    },
+    {
+      "id": "quadriceps",
+      "nodes": ["quadriceps.L", "quadriceps.R"],
+      "center": [0.0937, 0.6232, 0.1097],
+      "radius": 0.2647,
+      "cameraDirection": [0.0797, -0.0594, 0.995]
+    },
+    {
+      "id": "rectus-abdominis",
+      "nodes": ["rectus-abdominis.L", "rectus-abdominis.R"],
+      "center": [0.0417, 1.0214, 0.1774],
+      "radius": 0.203,
+      "cameraDirection": [0.1599, -0.0279, 0.9867]
+    },
+    {
+      "id": "rhomboids",
+      "nodes": ["rhomboids.L", "rhomboids.R"],
+      "center": [0.0422, 1.318, 0.0103],
+      "radius": 0.1078,
+      "cameraDirection": [0.5887, -0.1718, 0.7899]
+    },
+    {
+      "id": "serratus-anterior",
+      "nodes": ["serratus-anterior.L", "serratus-anterior.R"],
+      "center": [0.1027, 1.2449, 0.0744],
+      "radius": 0.1372,
+      "cameraDirection": [0.9259, 0.0341, 0.3762]
+    },
+    {
+      "id": "soleus",
+      "nodes": ["soleus.L", "soleus.R"],
+      "center": [0.084, 0.2629, 0.0481],
+      "radius": 0.1358,
+      "cameraDirection": [-0.7664, -0.1062, 0.6335]
+    },
+    {
+      "id": "teres-major",
+      "nodes": ["teres-major.L", "teres-major.R"],
+      "center": [0.1267, 1.2659, 0.0323],
+      "radius": 0.0691,
+      "cameraDirection": [0.3346, 0.1227, -0.9343]
+    },
+    {
+      "id": "tibialis-anterior",
+      "nodes": ["tibialis-anterior.L", "tibialis-anterior.R"],
+      "center": [0.0881, 0.2386, 0.0832],
+      "radius": 0.1611,
+      "cameraDirection": [0.6127, -0.0228, 0.79]
+    },
+    {
+      "id": "trapezius-lower",
+      "nodes": ["trapezius-lower.L", "trapezius-lower.R"],
+      "center": [0.0664, 1.2276, 0.0016],
+      "radius": 0.1585,
+      "cameraDirection": [-0.1516, 0.0149, -0.9883]
+    },
+    {
+      "id": "trapezius-middle",
+      "nodes": ["trapezius-middle.L", "trapezius-middle.R"],
+      "center": [0.0793, 1.3658, 0.0279],
+      "radius": 0.0956,
+      "cameraDirection": [0.2842, 0.2416, -0.9278]
+    },
+    {
+      "id": "trapezius-upper",
+      "nodes": ["trapezius-upper.L", "trapezius-upper.R"],
+      "center": [0.0624, 1.4483, 0.0536],
+      "radius": 0.101,
+      "cameraDirection": [0.7474, 0.3567, -0.5605]
+    },
+    {
+      "id": "triceps-brachii",
+      "nodes": ["triceps-brachii.L", "triceps-brachii.R"],
+      "center": [0.1797, 1.188, 0.0412],
+      "radius": 0.1393,
+      "cameraDirection": [0.2894, -0.0424, -0.9563]
+    }
+  ],
+  "exercises": {
+    "sentadilla-barra": {
+      "file": "exercises/sentadilla-barra.glb",
+      "duration": 4.6,
+      "ready": true,
+      "keyPoses": [0, 2.55],
+      "view": "side",
+      "phases": [
+        {
+          "phase": "brace",
+          "start": 0,
+          "end": 0.55
+        },
+        {
+          "phase": "eccentric",
+          "start": 0.55,
+          "end": 2.55
+        },
+        {
+          "phase": "pause",
+          "start": 2.55,
+          "end": 2.8
+        },
+        {
+          "phase": "concentric",
+          "start": 2.8,
+          "end": 4
+        },
+        {
+          "phase": "exhale",
+          "start": 4,
+          "end": 4.6
+        }
+      ],
+      "equipment": [
+        {
+          "node": "barbell",
+          "as": "barbell"
+        }
+      ],
+      "cameras": [
+        {
+          "azimuth": -52,
+          "elevation": 7,
+          "distance": 4.3,
+          "target": [0, 0.82, 0]
+        },
+        {
+          "azimuth": -90,
+          "elevation": 4,
+          "distance": 4.3,
+          "target": [0, 0.82, 0]
+        },
+        {
+          "azimuth": 0,
+          "elevation": 5,
+          "distance": 4.6,
+          "target": [0, 0.82, 0]
+        },
+        {
+          "azimuth": 205,
+          "elevation": 8,
+          "distance": 4.4,
+          "target": [0, 0.82, 0]
+        }
+      ],
+      "contacts": [
+        {
+          "joint": "foot.L",
+          "to": "floor"
+        },
+        {
+          "joint": "foot.R",
+          "to": "floor"
+        },
+        {
+          "joint": "hand.L",
+          "to": "barbell"
+        },
+        {
+          "joint": "hand.R",
+          "to": "barbell"
+        }
+      ],
+      "balanced": true,
+      "load": 0.8
+    }
+  }
+}

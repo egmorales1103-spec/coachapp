@@ -1,0 +1,41 @@
+{
+  "id": "sentadilla-barra",
+  "solver": "squat",
+  "equipment": [{ "node": "barbell", "as": "barbell" }],
+  "ready": true,
+  "view": "side",
+  "keyPhase": "pause",
+  "balanced": true,
+  "load": 0.8,
+  "contacts": [
+    { "joint": "foot.L", "to": "floor" },
+    { "joint": "foot.R", "to": "floor" },
+    { "joint": "hand.L", "to": "barbell" },
+    { "joint": "hand.R", "to": "barbell" }
+  ],
+  "cameras": [
+    { "azimuth": -52, "elevation": 7, "distance": 4.3, "target": [0, 0.82, 0] },
+    { "azimuth": -90, "elevation": 4, "distance": 4.3, "target": [0, 0.82, 0] },
+    { "azimuth": 0, "elevation": 5, "distance": 4.6, "target": [0, 0.82, 0] },
+    { "azimuth": 205, "elevation": 8, "distance": 4.4, "target": [0, 0.82, 0] }
+  ],
+  "timeline": [
+    { "phase": "brace", "seconds": 0.55, "to": 0 },
+    { "phase": "eccentric", "seconds": 2.0, "to": 1 },
+    { "phase": "pause", "seconds": 0.25, "to": 1 },
+    { "phase": "concentric", "seconds": 1.2, "to": 0 },
+    { "phase": "exhale", "seconds": 0.6, "to": 0 }
+  ],
+  "parameters": {
+    "stanceWidth": 0.34,
+    "toeOut": 17,
+    "standingFlexion": 7,
+    "bottomHipHeight": 0.375,
+    "bottomLean": 38,
+    "standingLean": 7,
+    "lumbarExtension": 5,
+    "thoracicExtension": 7,
+    "gripWidth": 0.70,
+    "barSeat": [0, 1.350, -0.024]
+  }
+}
