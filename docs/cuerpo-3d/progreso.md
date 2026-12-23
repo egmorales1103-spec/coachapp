@@ -8,6 +8,7 @@
 - Equipo: barra olímpica con discos, mancuerna, banco, barra de dominadas y colchoneta.
 - `sentadilla-barra`: 4,6 s por repetición, pies y manos fijos.
 - Revisión numérica de cada clip en `tests/body-assets.test.ts`.
+- Capturas: `sentadilla-barra.jpg`, `sentadilla-detalle.jpg`, `pose-natural.jpg` y `niveles.jpg`.
 
 ## Medidas de la sentadilla
 
@@ -27,6 +28,7 @@ La penetración se mide en 24 instantes con el nivel medio; el deslizamiento, en
 
 ## Problemas conocidos
 
-- Con los brazos arriba, el borde del dorsal forma una esquina en la axila, la punta de la escápula asoma y en el dorsal se ven manchas oscuras de la capa de abajo. Hay que resolverlo antes del press de hombros, la dominada y la elevación lateral.
+- Con los brazos arriba (la sentadilla no llega ahí), el borde del dorsal forma una esquina en la axila, la punta de la escápula asoma y en el dorsal se ven manchas oscuras de la capa de abajo. Hay que resolverlo antes del press de hombros, la dominada y la elevación lateral.
 - En el fondo de la sentadilla, vista de frente, queda un hueco entre el cóndilo del fémur y el tendón interno de la rodilla: la figura no tiene grasa ni cápsula articular que lo llene.
-- La trama de fibra se nota menos en el nivel bajo.
+- En el nivel bajo se notan facetas en brazo, cuello y abdomen de cerca; a cuerpo entero no. Pesa 1,25 MB y tiene 46 mil triángulos, arriba de la meta de 1 MB y 30 mil: con menos, los músculos delgados se rompían.
+- El pulgar cierra por debajo de la barra, pero no llega a montar sobre los dedos.

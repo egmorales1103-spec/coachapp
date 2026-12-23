@@ -1,0 +1,129 @@
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--esp-1);
+  min-width: 0;
+  max-width: 560px;
+  margin: 0 0 var(--esp-6);
+  padding: 0;
+  border: 0;
+}
+
+.day {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 64px;
+  border-radius: var(--radio-l);
+  color: var(--color-texto-2);
+  font-size: min(var(--texto-xs), 4.6vw);
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color var(--rapido) ease-out;
+}
+
+.day input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dayNumber {
+  font-size: min(1.125rem, 6vw);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.day[data-today] .dayNumber {
+  color: var(--color-acento);
+}
+
+.day:has(:checked) {
+  background: var(--color-superficie-3);
+  color: var(--color-texto);
+}
+
+.day:has(:focus-visible) {
+  box-shadow: var(--foco);
+}
+
+.layout {
+  display: grid;
+  gap: var(--esp-6);
+}
+
+.guidance {
+  display: grid;
+  gap: var(--esp-2);
+  align-content: start;
+  padding: var(--esp-4) var(--relleno);
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-superficie-2);
+}
+
+.guidance h2 {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.meals {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+.meal {
+  padding: var(--esp-4) var(--relleno) var(--relleno);
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-superficie-1);
+}
+
+.mealHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  margin-right: -8px;
+  margin-bottom: var(--esp-2);
+}
+
+.mealName {
+  padding-top: 4px;
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.time {
+  color: var(--color-texto-2);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.description {
+  color: var(--color-texto);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.guidance .description {
+  color: var(--color-texto-2);
+}
+
+@media (min-width: 56.25em) {
+  .layout[data-guided] {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .layout[data-guided] .guidance {
+    order: 1;
+    padding: var(--esp-5);
+  }
+
+  .meal {
+    padding: var(--esp-5);
+  }
+}

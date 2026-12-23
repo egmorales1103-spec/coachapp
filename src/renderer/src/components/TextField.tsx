@@ -2,6 +2,7 @@ import { type InputHTMLAttributes, type Ref, useId } from 'react';
 import { describedByFor, errorIdFor, hintIdFor } from './field-description';
 import { Icon } from './Icon';
 import styles from './TextField.module.css';
+import { tidyTypedText } from './tidy-typed-text';
 
 type TextFieldProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -10,6 +11,7 @@ type TextFieldProps = Omit<
   label: string;
   hint?: string;
   error?: string | null;
+  maxCharacters?: number;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -19,6 +21,8 @@ export function TextField({
   error,
   ref,
   type = 'text',
+  maxCharacters,
+  onChange,
   ...inputProps
 }: TextFieldProps) {
   const fieldId = useId();
@@ -33,6 +37,10 @@ export function TextField({
         ref={ref}
         id={fieldId}
         type={type}
+        onChange={(event) => {
+          if (type === 'text') tidyTypedText(event, maxCharacters);
+          onChange?.(event);
+        }}
         className={styles.input}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedByFor(fieldId, { hint, error })}

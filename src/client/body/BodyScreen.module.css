@@ -1,0 +1,37 @@
+.filters,
+.groups,
+.exercises,
+.muscle {
+  display: grid;
+}
+
+.filters {
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-6);
+}
+
+.groups,
+.exercises {
+  gap: var(--esp-6);
+}
+
+.muscle {
+  gap: var(--esp-2);
+}
+
+.muscle > h2 {
+  font-size: 1.75rem;
+}
+
+.muscle > p {
+  margin-bottom: var(--esp-5);
+  color: var(--color-texto-2);
+}
+
+@media (min-width: 56.25em) {
+  .filters {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: var(--esp-6);
+  }
+}

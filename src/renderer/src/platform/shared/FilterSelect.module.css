@@ -1,0 +1,11 @@
+.select {
+  width: 100%;
+  min-width: 0;
+  height: var(--alto-control);
+  padding: 0 var(--esp-2);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-2);
+  color: var(--color-texto);
+  text-overflow: ellipsis;
+}

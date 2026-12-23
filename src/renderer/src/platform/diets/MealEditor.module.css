@@ -1,0 +1,76 @@
+.meal {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--esp-2);
+  padding: var(--esp-4) var(--esp-4) var(--esp-4) var(--esp-2);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.handle {
+  display: grid;
+  place-items: center;
+  color: var(--color-texto-3);
+  cursor: grab;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+
+.name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.name input,
+.content textarea {
+  scroll-margin: 100px;
+}
+
+.name input {
+  width: 100%;
+}
+
+.time {
+  width: 132px;
+}
+
+.actions {
+  display: flex;
+  margin: 25px 0 0 auto;
+}
+
+.weekdays {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.weekdaysLabel {
+  font-size: var(--texto-xs);
+  color: var(--color-texto-2);
+}
+
+@media (max-width: 1180px) {
+  .actions {
+    order: -1;
+    justify-content: flex-end;
+    width: 100%;
+    margin: calc(-1 * var(--esp-2)) 0 calc(-1 * var(--esp-4));
+  }
+}

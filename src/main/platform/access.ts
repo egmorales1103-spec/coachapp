@@ -37,7 +37,10 @@ export function inviteClientHandler(context: PlatformContext, input: unknown): R
   if (!context.isEnabled) return accessDisabled();
   const { db, serverUrl } = context;
   if (serverUrl === null) {
-    return fail('server-url-invalid', 'La dirección del servidor de clientes no es válida.');
+    return fail(
+      'server-url-invalid',
+      'La dirección del espacio en línea no es válida. Avisá al soporte.',
+    );
   }
   return saving('platform:invite', context, () => {
     const contactId = readPositiveId(input, 'contactId');

@@ -4,6 +4,9 @@ import type { VersionedSnapshot } from './snapshot';
 export const API_VERSION = 1;
 export const CONSENT_VERSION = 1;
 export const EVENTS_PAGE_SIZE = 100;
+export const EVENTS_PAGE_BYTES = 2_000_000;
+export const RECENT_EVENTS_SIZE = 1000;
+export const RECENT_EVENTS_BYTES = 1_000_000;
 export const MAX_REQUEST_BYTES = 1_500_000;
 export const EVENTS_BATCH_BYTES = 500_000;
 
@@ -27,6 +30,9 @@ export const CLIENT_API = {
   export: '/api/client/export',
   logout: '/api/client/logout',
 } as const;
+
+export const SPACE_HEADER = 'x-coachdesk-space';
+export const SPACE_MISMATCH_CODE = 'space-mismatch';
 
 export interface ApiFailure {
   error: { code: string; message: string };
@@ -89,7 +95,20 @@ export interface RedeemRequest {
   code: string;
 }
 
+export interface RedeemAccepted {
+  spaceId: string;
+}
+
+export interface ConsentRequiredFailure extends ApiFailure {
+  spaceId: string;
+}
+
+export interface ConsentRequest {
+  version: number;
+}
+
 export interface ClientSpace {
+  spaceId: string;
   consentVersion: number | null;
   published: VersionedSnapshot | null;
   events: ClientEvent[];

@@ -10,6 +10,9 @@ const SECTIONS = [
   'Seguimientos',
   'Planes',
   'Cobros',
+  'Rutinas',
+  'Dietas',
+  'Cuerpo',
   'Respaldo',
 ];
 const profile = mkdtempSync(join(tmpdir(), 'coachdesk-humo-'));

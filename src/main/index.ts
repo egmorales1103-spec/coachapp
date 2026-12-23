@@ -76,6 +76,7 @@ import { isDebuggingLaunch } from './security/debug-launch';
 import { createSecurityHandlers, type SecurityHandlers } from './security/handlers';
 import { SecuritySession } from './security/session';
 import { openReminderHandler } from './whatsapp/reminder';
+import { trackWindowLeave } from './window-leave';
 
 const isDevelopment = !app.isPackaged;
 const usesFictitiousData = shouldLoadFictitiousData({
@@ -373,6 +374,7 @@ function startApp(
   const backUpThenGenerate = () => backUpThenGenerateCharges(db, backupContext);
   const initialReport = backUpThenGenerate();
   registerHandlers(db);
+  handle(IPC.windowLeave, trackWindowLeave(window));
   registerBackupHandlers(backupContext);
   const dayWatcher = startDayWatcher(db, window, initialReport, backUpThenGenerate);
   const startedPlatform = startPlatform(db, window);

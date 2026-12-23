@@ -249,6 +249,28 @@ describe('revocar con problemas', () => {
     expect(pending).toBe(1);
   });
 
+  it('el retiro queda pendiente por cliente hasta que se confirma', async () => {
+    prepare(clients.ana);
+    await sync();
+    const pendingOf = (contactId: number) => spaceOf(contactId).hasPendingRevocation;
+    always('lose-request');
+    revoke(clients.ana);
+    await sync();
+    expect([pendingOf(clients.ana), pendingOf(clients.beto)]).toEqual([true, false]);
+    invite(clients.ana);
+    expect(spaceOf(clients.ana)).toMatchObject({
+      access: 'invited',
+      hasPendingRevocation: true,
+      isInvitationUploaded: false,
+    });
+    server.faultOf = () => null;
+    await sync();
+    expect(spaceOf(clients.ana)).toMatchObject({
+      hasPendingRevocation: false,
+      isInvitationUploaded: true,
+    });
+  });
+
   it('un ex cliente no se publica de nuevo, pero se le puede retirar el acceso', async () => {
     const uid = prepare(clients.ana, true);
     await sync();

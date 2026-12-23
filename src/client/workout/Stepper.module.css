@@ -1,0 +1,66 @@
+.stepper {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  align-items: center;
+  padding: var(--esp-3);
+  border-radius: var(--radio-xl);
+  background: var(--color-superficie-1);
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-pildora);
+  background: var(--color-superficie-3);
+  cursor: pointer;
+  transition:
+    transform var(--rapido) ease-out,
+    background-color var(--rapido) ease-out;
+}
+
+.button:active:enabled {
+  background: var(--color-superficie-4);
+  transform: scale(0.94);
+}
+
+.button:disabled {
+  color: var(--color-texto-desactivado);
+  cursor: not-allowed;
+}
+
+.center {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  text-align: center;
+}
+
+.center label,
+.hint {
+  color: var(--color-texto-2);
+  font-size: var(--texto-s);
+  line-height: 1.4;
+}
+
+.value {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-m);
+  background: transparent;
+  font-size: min(var(--texto-cifra), 15vw);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.value::placeholder {
+  color: var(--color-texto-3);
+  opacity: 1;
+}

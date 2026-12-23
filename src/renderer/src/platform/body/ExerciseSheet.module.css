@@ -1,0 +1,94 @@
+.sheet {
+  container: sheet / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  padding: var(--esp-5);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+.header p {
+  margin: var(--esp-1) 0 0;
+  color: var(--color-texto-2);
+}
+
+.sheet h3 {
+  font-size: var(--texto-s);
+  letter-spacing: 0;
+}
+
+.muscles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.muscleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.muscleGroup ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.muscleGroup button {
+  min-height: 28px;
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-pildora);
+  background: var(--color-superficie-3);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.muscleGroup button:hover {
+  background: var(--color-superficie-4);
+}
+
+.muscleGroup button[aria-pressed="true"] {
+  background: var(--color-superficie-4);
+  color: var(--color-acento);
+}
+
+.technique {
+  display: grid;
+  gap: var(--esp-5);
+}
+
+.technique ol,
+.technique ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  max-width: 62ch;
+  margin: var(--esp-2) 0 0;
+  padding-left: 20px;
+  color: var(--color-texto-2);
+}
+
+.technique ::marker {
+  color: var(--color-texto-3);
+}
+
+@container sheet (min-width: 640px) {
+  .technique {
+    grid-template-columns: 3fr 2fr;
+  }
+}

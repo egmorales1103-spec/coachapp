@@ -1,0 +1,78 @@
+.plan {
+  display: grid;
+  gap: var(--esp-1);
+  margin: 0 calc(var(--esp-3) * -1);
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--esp-2) var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-l);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry[aria-current] {
+  background: var(--color-superficie-3);
+}
+
+.entry:disabled {
+  color: var(--color-texto-2);
+  cursor: default;
+}
+
+.position {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radio-pildora);
+  background: var(--color-superficie-3);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry[aria-current] .position {
+  background: var(--color-superficie-4);
+}
+
+.entry:disabled .position {
+  background: var(--color-exito-fondo);
+  color: var(--color-exito);
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.detail,
+.status,
+.help {
+  color: var(--color-texto-2);
+  font-size: var(--texto-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.help {
+  margin-top: var(--esp-3);
+}
+
+@media (hover: hover) {
+  .entry:hover:enabled {
+    background: var(--color-superficie-2);
+  }
+}

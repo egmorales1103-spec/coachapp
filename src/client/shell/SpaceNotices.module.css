@@ -1,0 +1,5 @@
+.notices {
+  display: grid;
+  gap: var(--esp-3);
+  margin-bottom: var(--esp-5);
+}
