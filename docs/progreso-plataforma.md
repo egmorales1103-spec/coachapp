@@ -27,7 +27,7 @@ Cada rama tiene su worktree en `.claude/worktrees/`.
 
 ## Cómo volver atrás
 
-La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `1621eda`). La app copia la base antes de aplicar las migraciones 5 y 6 (`datos.db.desde-v4-…bak`). Una base en versión 5 o 6 no abre en una versión anterior: hay que restaurar esa copia.
+La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `1621eda`). La app copia la base antes de aplicar las migraciones 5, 6 y 7 (`datos.db.desde-v4-…bak`). Una base en versión 5, 6 o 7 no abre en una versión anterior: hay que restaurar esa copia.
 
 ## Decisiones tomadas en nombre de Gabriel
 
@@ -39,13 +39,14 @@ La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `
 | Con el acceso apagado quedan el cuerpo y las plantillas | No se asocian a ninguna persona, así que D18 no las toca |
 | La migración 5 no siembra filas | El arranque cifrado cuenta filas para saber si hay datos; una fila sembrada le hacía borrar una copia de seguridad |
 | Un acceso que el servidor conoce y la base no, se muestra y no se retira solo | Abrir un respaldo viejo en otra computadora dejaría afuera a clientes reales |
+| Al cambiar de servidor se guardan la credencial y la posición de la conexión anterior (migración 7, base cifrada) | Inscribirse otra vez crea un espacio vacío: el retiro respondería bien sin sacar a nadie |
 | Pasar a ex cliente no retira el acceso | Lo decide el coach |
 | Pedir el borrado o la copia no exige aceptar el texto | Nadie tiene que aceptar para poder irse; confirmarlo con D18 |
 
 ## Problemas conocidos
 
 - El repositorio es público: modelos, capturas e historial quedan a la vista.
-- Si se confirma un cambio de servidor con retiros sin enviar, la ficha puede decir «Acceso revocado» aunque el servidor anterior siga dando acceso. El diálogo lo advierte.
+- Un retiro sin confirmar en una conexión anterior solo se cierra volviendo a esa conexión. Si ese servidor desaparece para siempre, el aviso queda: falta decidir cómo cerrarlo a mano.
 - El plazo de borrado (cinco días hábiles) es una propuesta sin confirmar: depende de D18 y D32, y no descuenta feriados.
 - A quien se le publicó sin invitarlo y pasó a ex cliente, la ficha no le ofrece retirar lo publicado. Nadie puede entrar a verlo.
 - En un celular, la instalación y el uso sin conexión piden HTTPS; en la red local sin HTTPS solo se puede mirar.

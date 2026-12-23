@@ -123,7 +123,7 @@ export function unconfirmedRemovalView(
   const owner = contactName ?? 'una persona sin ficha';
   return {
     title: `El retiro de ${owner} quedó sin confirmar`,
-    detail: `Lo pediste ${elapsedLabel(revokedAt, now)}, antes de cambiar de conexión. En la anterior todavía puede entrar y ver lo último que publicaste. Para retirarlo, pedile al soporte volver a ${serverUrl}: se envía solo.`,
+    detail: `Lo pediste ${elapsedLabel(revokedAt, now)}, antes de cambiar de conexión. En la anterior puede seguir entrando, y ahí sigue lo último que publicaste. Para retirarlo, pedile al soporte volver a ${serverUrl}: se envía solo.`,
   };
 }
 
@@ -131,7 +131,7 @@ export const unconfirmedRemovalsNotice = (count: number): string =>
   `${count} retiros quedaron sin confirmar en una conexión anterior`;
 
 export const UNCONFIRMED_REMOVALS_DETAIL =
-  'Esas personas todavía pueden entrar ahí. Se retiran si esta computadora vuelve a esa conexión.';
+  'Esas personas pueden seguir entrando ahí. Se retiran si esta computadora vuelve a esa conexión.';
 
 export function pendingDeletionView(
   { contactName, requestedAt, isBeingRemoved, unconfirmedRemovalAt }: DeletionRequest,

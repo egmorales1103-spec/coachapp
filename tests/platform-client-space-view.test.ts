@@ -196,7 +196,7 @@ describe('acceso del cliente', () => {
     );
     expect(view.title).toBe('El retiro de Ana Ficticia quedó sin confirmar');
     expect(view.detail).toContain('hace 1 h');
-    expect(view.detail).toContain('todavía puede entrar');
+    expect(view.detail).toContain('puede seguir entrando');
     expect(view.detail).toContain('http://192.168.0.20:4310');
     expect(deletionProgressDetail(true, hoursFromNow(-1))).toContain('sin confirmar');
     expect(deletionProgressDetail(false, null)).toBeNull();
