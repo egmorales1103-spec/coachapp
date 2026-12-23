@@ -1,7 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readOwnField } from '../../src/shared/own-field';
 import { formatInvitationCode, parseInvitationCode } from '../../src/shared/platform/access';
-import { CLIENT_API, CONSENT_VERSION } from '../../src/shared/platform/api';
+import {
+  CLIENT_API,
+  CONSENT_VERSION,
+  SPACE_HEADER,
+  SPACE_MISMATCH_CODE,
+} from '../../src/shared/platform/api';
 import { type ClientEvent, parseEventBatch } from '../../src/shared/platform/client-events';
 import type { VersionedSnapshot } from '../../src/shared/platform/snapshot';
 import { fakeHistory, fakeSnapshot } from './fake-client-data';
@@ -13,6 +18,7 @@ export const OTHER_FAKE_CODE = 'F1CT1C1A0002BBBB';
 
 export interface FakeClient {
   code: string;
+  spaceId: string;
   consentVersion: number | null;
   published: VersionedSnapshot | null;
   events: ClientEvent[];
@@ -39,6 +45,9 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
   return text === '' ? null : JSON.parse(text);
 }
 
+const sessionCookie = (session: string): string =>
+  `${SESSION_COOKIE}=${session}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400`;
+
 const sessionOf = (request: IncomingMessage): string | null =>
   new RegExp(`${SESSION_COOKIE}=([\\w-]+)`).exec(request.headers.cookie ?? '')?.[1] ?? null;
 
@@ -48,12 +57,14 @@ export function createFakePlatform({
 }: PlatformOptions = {}): FakePlatform {
   const first: FakeClient = {
     code: FAKE_CODE,
+    spaceId: 'a'.repeat(64),
     consentVersion: null,
     published: fakeSnapshot({ now, trainsToday }),
     events: fakeHistory({ now }),
   };
   const second: FakeClient = {
     code: OTHER_FAKE_CODE,
+    spaceId: 'b'.repeat(64),
     consentVersion: null,
     published: fakeSnapshot({ now, clientName: 'Hugo Ficticio Araya', idOffset: 1000 }),
     events: [],
@@ -71,8 +82,11 @@ export function createFakePlatform({
   const refuse = (response: ServerResponse, status: number, code: string, message: string) =>
     send(response, status, { error: { code, message } });
 
-  const askConsent = (response: ServerResponse) =>
-    refuse(response, 403, 'consent-required', 'Falta aceptar el uso de los datos.');
+  const askConsent = (response: ServerResponse, { spaceId }: FakeClient) =>
+    send(response, 403, {
+      error: { code: 'consent-required', message: 'Falta aceptar el uso de los datos.' },
+      spaceId,
+    });
 
   const platform: FakePlatform = {
     clients: new Map([
@@ -104,12 +118,7 @@ export function createFakePlatform({
         }
         const session = crypto.randomUUID();
         sessions.set(session, client);
-        send(
-          response,
-          200,
-          {},
-          `${SESSION_COOKIE}=${session}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400`,
-        );
+        send(response, 200, { spaceId: client.spaceId }, sessionCookie(session));
         return;
       }
       const session = sessionOf(request);
@@ -123,6 +132,12 @@ export function createFakePlatform({
         send(response, 200, {}, `${SESSION_COOKIE}=; Path=/; Max-Age=0`);
         return;
       }
+      const declared = request.headers[SPACE_HEADER];
+      const mayOmit = request.method === 'GET' && declared === undefined;
+      if (!mayOmit && declared !== client.spaceId) {
+        refuse(response, 409, SPACE_MISMATCH_CODE, 'Es otro espacio.');
+        return;
+      }
       if (path === CLIENT_API.consent) {
         client.consentVersion = CONSENT_VERSION;
         send(response, 200, {});
@@ -130,12 +145,12 @@ export function createFakePlatform({
       }
       const hasConsent = client.consentVersion === CONSENT_VERSION;
       if (path === CLIENT_API.me && !hasConsent) {
-        askConsent(response);
+        askConsent(response, client);
         return;
       }
       if (path === CLIENT_API.me) {
-        const { consentVersion, published, events } = client;
-        send(response, 200, { consentVersion, published, events });
+        const { spaceId, consentVersion, published, events } = client;
+        send(response, 200, { spaceId, consentVersion, published, events });
         return;
       }
       if (path === CLIENT_API.export) {
@@ -154,7 +169,7 @@ export function createFakePlatform({
         }
         const allowed = batch.value.filter(({ type }) => hasConsent || type === 'deletion-request');
         if (allowed.length === 0) {
-          askConsent(response);
+          askConsent(response, client);
           return;
         }
         const known = new Set(client.events.map(({ id }) => id));

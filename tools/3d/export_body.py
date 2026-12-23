@@ -9,7 +9,7 @@ from scipy.spatial import cKDTree
 import mesh_ops as ops
 import rig
 from build_geometry import Library
-from build_lowpoly import from_blender, read_mesh, scene_caster
+from build_lowpoly import LEVELS, from_blender, read_mesh, scene_caster
 from build_weights import BODY_LOW, BODY_SIZE, HAND_LOW, HAND_SHAPE, HAND_SIZE, sample
 from glb import GlbWriter, add_skeleton
 
@@ -212,21 +212,8 @@ def write_glb(groups, joints, order, arguments, level):
     return summary
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('source', type=Path)
-    parser.add_argument('build', type=Path)
-    arguments = parser.parse_args()
-    library = Library(arguments.source)
-    joints, right = side_joints(library)
-    data = np.load(arguments.build / 'weights.npz')
-    names = [str(name) for name in data['joints']]
-    fields = {key: data[key].astype(np.float32) for key in ('body', 'hand')}
-    parts = read_parts(arguments.build / 'low.blend')
+def assemble(parts, fields, names, order, blade, ground, detail):
     intersector = scene_caster(parts)
-    blade = cKDTree(library.load('right scapula')[0])
-    order = rig.joint_order()
-    ground = min(part['points'][:, 1].min() for part in parts)
     groups = {}
     for part in parts:
         points, triangles = part['points'], part['triangles']
@@ -249,7 +236,7 @@ def main():
             weights = anchor_origin(weights, names, folded, part['node'], part['name'])
             if part['node'] in BLADE_RIDERS:
                 weights = ride_blade(weights, names, folded, blade)
-            weights = ops.smooth_values(weights, triangles, LONG_SPAN.get(part['node'], 4))
+            weights = ops.smooth_values(weights, triangles, max(1, round(LONG_SPAN.get(part['node'], 4) * detail)))
             weights /= weights.sum(axis=1, keepdims=True)
             weights, columns = with_helpers(weights, names, folded, part['node'])
         picked, amounts = strongest(weights)
@@ -269,17 +256,34 @@ def main():
                 'COLOR_0': occlusion[source], 'JOINTS_0': indices[source], 'WEIGHTS_0': amounts[source],
                 'faces': faces[:, ::-1] if mirrored else faces,
             })
-    for name in order:
-        joints[name] = joints[name] - [0, ground, 0]
-    for name in right:
-        right[name] = right[name] - [0, ground, 0]
-    for level in ('high', 'medium', 'low'):
-        summary = write_glb(groups, joints, order, arguments, level)
+    return groups
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('source', type=Path)
+    parser.add_argument('build', type=Path)
+    arguments = parser.parse_args()
+    library = Library(arguments.source)
+    joints, right = side_joints(library)
+    data = np.load(arguments.build / 'weights.npz')
+    names = [str(name) for name in data['joints']]
+    fields = {key: data[key].astype(np.float32) for key in ('body', 'hand')}
+    blade = cKDTree(library.load('right scapula')[0])
+    order = rig.joint_order()
+    levels = {level: read_parts(arguments.build / f'low-{level}.blend') for level in LEVELS}
+    ground = min(part['points'][:, 1].min() for part in levels['high'])
+    placed = {name: value - [0, ground, 0] for name, value in joints.items()}
+    tips = {name: value - [0, ground, 0] for name, value in right.items() if name.endswith('-tip')}
+    for level, parts in levels.items():
+        groups = assemble(parts, fields, names, order, blade, ground, LEVELS[level]['share'])
+        summary = write_glb(groups, placed, order, arguments, level)
+        print(level, sum(item['triangles'] for item in summary.values()),
+              sum(item['vertices'] for item in summary.values()), flush=True)
     layout = {'order': order, 'ground': float(ground), 'parents': {name: rig.parent_of(name) for name in order},
-              'joints': {name: [float(value) for value in joints[name]] for name in order},
-              'tips': {name: [float(value) for value in right[name]] for name in right if name.endswith('-tip')}}
+              'joints': {name: [float(value) for value in placed[name]] for name in order},
+              'tips': {name: [float(value) for value in point] for name, point in tips.items()}}
     (arguments.build / 'skeleton.json').write_text(json.dumps(layout), encoding='utf8')
-    print(sum(item['triangles'] for item in summary.values()), sum(item['vertices'] for item in summary.values()))
 
 
 if __name__ == '__main__':

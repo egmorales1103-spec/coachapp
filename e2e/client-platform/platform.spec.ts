@@ -157,6 +157,39 @@ test('al retirar el acceso desde el escritorio el celular queda limpio', async (
   expect(await context.cookies()).toHaveLength(1);
 });
 
+test('si se pierde la respuesta del canje, lo de una persona no llega al espacio de la otra', async ({
+  page,
+  context,
+  stack,
+}) => {
+  await enterWithLink(page, GABRIELA.code);
+  await openSection(page, 'Dieta');
+  await page.getByRole('button', { name: 'Desayuno: marcar como hecha' }).click();
+  await expect.poll(() => stack.storedEvents().length).toBe(1);
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Cena: marcar como hecha' }).click();
+  await expect(page.getByText(/1 por enviar/)).toBeVisible();
+  const blockEvents = '**/api/client/events';
+  await page.route(blockEvents, (route) => route.abort());
+  await context.setOffline(false);
+  await page.route('**/api/client/redeem', async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await page.goto(`/entrar#codigo=${HUGO.code}`);
+  await page.getByRole('button', { name: 'Soy otra persona: usar el código nuevo' }).click();
+  await page.unroute(blockEvents);
+  await expect(page.getByText('En este dispositivo ya hay un espacio abierto.')).toBeVisible();
+  await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+  await acceptConsent(page);
+  await expect(page.getByText('1 registro no se puede enviar')).toBeVisible();
+  await openSection(page, 'Dieta');
+  await expect(page.getByRole('button', { name: 'Desayuno: hecha' })).toHaveCount(0);
+  await openSection(page, 'Cuenta');
+  await expect(page.getByRole('heading', { name: HUGO.name })).toBeVisible();
+  expect(stack.storedEvents()).toHaveLength(1);
+});
+
 test('la app instalada funciona con los encabezados del servidor', async ({
   page,
   context,

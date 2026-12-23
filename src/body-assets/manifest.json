@@ -7,17 +7,17 @@
     "high": {
       "file": "body-high.glb",
       "triangles": 267540,
-      "bytes": 6149532
+      "bytes": 5914760
     },
     "medium": {
       "file": "body-medium.glb",
-      "triangles": 90625,
-      "bytes": 2750544
+      "triangles": 91863,
+      "bytes": 2300972
     },
     "low": {
       "file": "body-low.glb",
-      "triangles": 43992,
-      "bytes": 1498640
+      "triangles": 46319,
+      "bytes": 1253352
     }
   },
   "helpers": {},
@@ -80,7 +80,7 @@
       "nodes": ["biceps-brachii.L", "biceps-brachii.R"],
       "center": [0.1825, 1.1893, 0.0819],
       "radius": 0.1805,
-      "cameraDirection": [0.2252, -0.0264, 0.974]
+      "cameraDirection": [0.2253, -0.0263, 0.9739]
     },
     {
       "id": "brachialis",
@@ -122,21 +122,21 @@
       "nodes": ["erector-spinae.L", "erector-spinae.R"],
       "center": [0.0507, 1.1296, 0.037],
       "radius": 0.277,
-      "cameraDirection": [0.0053, 0.1152, 0.9933]
+      "cameraDirection": [0.0099, 0.1102, 0.9939]
     },
     {
       "id": "forearm-extensors",
       "nodes": ["forearm-extensors.L", "forearm-extensors.R"],
       "center": [0.2385, 0.9766, 0.0854],
       "radius": 0.1544,
-      "cameraDirection": [0.358, -0.0391, -0.9329]
+      "cameraDirection": [0.3581, -0.039, -0.9329]
     },
     {
       "id": "forearm-flexors",
       "nodes": ["forearm-flexors.L", "forearm-flexors.R"],
       "center": [0.2179, 0.9589, 0.0827],
       "radius": 0.1343,
-      "cameraDirection": [-0.7501, 0.0102, 0.6612]
+      "cameraDirection": [-0.7505, 0.0101, 0.6608]
     },
     {
       "id": "gastrocnemius",
@@ -164,7 +164,7 @@
       "nodes": ["hamstrings.L", "hamstrings.R"],
       "center": [0.07, 0.5679, 0.0539],
       "radius": 0.2277,
-      "cameraDirection": [0.1291, 0.0128, -0.9915]
+      "cameraDirection": [0.129, 0.0128, -0.9916]
     },
     {
       "id": "infraspinatus",
@@ -178,7 +178,7 @@
       "nodes": ["latissimus-dorsi.L", "latissimus-dorsi.R"],
       "center": [0.0893, 1.1013, 0.0313],
       "radius": 0.2203,
-      "cameraDirection": [0.2129, -0.0524, -0.9757]
+      "cameraDirection": [0.213, -0.0524, -0.9756]
     },
     {
       "id": "obliques",
@@ -192,7 +192,7 @@
       "nodes": ["pectoralis-major.L", "pectoralis-major.R"],
       "center": [0.0993, 1.2502, 0.1509],
       "radius": 0.1273,
-      "cameraDirection": [0.3364, 0.1279, 0.933]
+      "cameraDirection": [0.3363, 0.1279, 0.933]
     },
     {
       "id": "quadriceps",

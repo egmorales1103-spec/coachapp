@@ -1,15 +1,24 @@
-import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
+import { IDBDatabase, IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ClientApi } from '../src/client/data/client-api';
 import { ClientStore } from '../src/client/data/client-store';
+import { createExitMark } from '../src/client/data/exit-mark';
 import { LocalDatabase } from '../src/client/data/local-database';
 import { MAX_AUTOMATIC_ATTEMPTS } from '../src/client/data/queue-sender';
 import { startWorkout } from '../src/client/workout/workout-session';
-import { CLIENT_API, type ClientSpace, CONSENT_VERSION } from '../src/shared/platform/api';
+import {
+  CLIENT_API,
+  type ClientSpace,
+  CONSENT_VERSION,
+  SPACE_HEADER,
+  SPACE_MISMATCH_CODE,
+} from '../src/shared/platform/api';
 import type { ClientEvent } from '../src/shared/platform/client-events';
 import { dateOf, fakeId, fakeSnapshot } from './support/fake-client-data';
 
 const NOW = new Date(2026, 11, 23, 8, 0, 0);
+
+const SPACE_IDS = { first: 'a'.repeat(64), second: 'b'.repeat(64) };
 
 type Answer = Response | 'offline';
 
@@ -21,6 +30,7 @@ class FakeServer {
   onlyRecent = Number.POSITIVE_INFINITY;
   hasPrograms = true;
   isOffline = false;
+  losesRedeemAnswer = false;
   eventsStatus = 200;
   badEvents = new Set<string>();
   unsavedEvents = new Set<string>();
@@ -36,6 +46,7 @@ class FakeServer {
   space(): ClientSpace {
     const isFirst = this.client === 'first';
     return {
+      spaceId: SPACE_IDS[this.client],
       consentVersion: CONSENT_VERSION,
       published: this.hasPrograms
         ? fakeSnapshot({
@@ -48,12 +59,13 @@ class FakeServer {
     };
   }
 
-  answer(path: string, body: unknown): Answer {
+  answer(path: string, body: unknown, declared: string | null): Answer {
     this.requests.push(path);
     if (this.isOffline) return 'offline';
     if (path === CLIENT_API.redeem) {
       this.sessionIsValid = true;
-      return this.#json(200, {});
+      if (this.losesRedeemAnswer) return 'offline';
+      return this.#json(200, { spaceId: SPACE_IDS[this.client] });
     }
     if (path === CLIENT_API.logout) {
       if (this.logoutAnswer) {
@@ -63,12 +75,21 @@ class FakeServer {
       return this.#json(200, {});
     }
     if (!this.sessionIsValid) return this.#error(401, 'session-required');
+    const mayOmit = path === CLIENT_API.me && declared === null;
+    if (!mayOmit && declared !== SPACE_IDS[this.client]) {
+      return this.#error(409, SPACE_MISMATCH_CODE);
+    }
     if (path === CLIENT_API.consent) {
       this.hasConsent = true;
       return this.#json(200, {});
     }
     const asksDeletion = path === CLIENT_API.events && JSON.stringify(body).includes('deletion-');
-    if (!this.hasConsent && !asksDeletion) return this.#error(403, 'consent-required');
+    if (!this.hasConsent && !asksDeletion) {
+      return this.#json(403, {
+        error: { code: 'consent-required', message: 'Falta aceptar' },
+        spaceId: SPACE_IDS[this.client],
+      });
+    }
     if (path === CLIENT_API.me) return this.#json(200, this.space());
     if (path === CLIENT_API.events) {
       if (this.eventsStatus !== 200) return this.#error(this.eventsStatus, 'fallo');
@@ -84,7 +105,7 @@ class FakeServer {
 
   readonly fetch: typeof fetch = async (input, init) => {
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
-    const answer = this.answer(String(input), body);
+    const answer = this.answer(String(input), body, new Headers(init?.headers).get(SPACE_HEADER));
     if (answer === 'offline') throw new TypeError('Failed to fetch');
     return answer;
   };
@@ -111,12 +132,25 @@ function newWorkout() {
 
 let server: FakeServer;
 let factory: IDBFactory;
+let marks: Map<string, string>;
+
+const markStorage: Storage = {
+  get length() {
+    return marks.size;
+  },
+  key: (index) => [...marks.keys()][index] ?? null,
+  getItem: (key) => marks.get(key) ?? null,
+  setItem: (key, value) => void marks.set(key, value),
+  removeItem: (key) => void marks.delete(key),
+  clear: () => marks.clear(),
+};
 
 function openStore(): ClientStore {
   return new ClientStore({
     openDatabase: () => LocalDatabase.open(factory),
     api: new ClientApi(server.fetch),
     channel: { notify: () => undefined, onChange: () => undefined },
+    exitMark: createExitMark(() => markStorage),
     now: () => NOW,
   });
 }
@@ -134,6 +168,8 @@ async function readDisk() {
   database.close();
   return data;
 }
+
+const openTransaction = IDBDatabase.prototype.transaction;
 
 type PutArguments = Parameters<IDBObjectStore['put']>;
 
@@ -159,6 +195,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   server = new FakeServer();
   factory = new IDBFactory();
+  marks = new Map();
 });
 
 afterEach(() => {
@@ -416,6 +453,7 @@ describe('sesión terminada y aislamiento entre clientes', () => {
     await store.signOut();
     expect(await readDisk()).toEqual({
       sessionId: null,
+      spaceId: null,
       isSignOutPending: true,
       saved: null,
       deletionRequest: null,
@@ -431,13 +469,10 @@ describe('sesión terminada y aislamiento entre clientes', () => {
     expect((await readDisk()).isSignOutPending).toBe(false);
   });
 
-  test('sin programas para comparar, lo retenido espera sin borrarse', async () => {
+  test('sin programas publicados reconoce igual a la misma persona', async () => {
     const store = await revokedWithPending();
     server.hasPrograms = false;
     await store.enter('F1CT1C1A0001AAAA');
-    expect(store.getState()).toMatchObject({ heldRecords: 1, unmatchedRecords: 0 });
-    server.hasPrograms = true;
-    await store.resumeSync();
     expect(server.received.map(({ id }) => id)).toEqual([fakeId(1)]);
     expect(store.getState().heldRecords).toBe(0);
   });
@@ -456,7 +491,155 @@ describe('sesión terminada y aislamiento entre clientes', () => {
   });
 });
 
+describe('la cookie pasó a otro espacio', () => {
+  async function enteredSecondWithoutAnswer(): Promise<ClientStore> {
+    const store = await enteredStore();
+    await store.record(mealCheck(1));
+    await store.sync();
+    server.isOffline = true;
+    await store.record(mealCheck(2));
+    await store.sync();
+    server.isOffline = false;
+    server.received = [];
+    server.client = 'second';
+    server.losesRedeemAnswer = true;
+    expect(await store.enter('F1CT1C1A0002BBBB')).toMatchObject({ ok: false });
+    server.losesRedeemAnswer = false;
+    return store;
+  }
+
+  test('si se pierde la respuesta del canje no se mezcla ni se envía nada', async () => {
+    const store = await enteredSecondWithoutAnswer();
+    expect(server.received).toEqual([]);
+    expect(store.getState()).toMatchObject({
+      phase: 'ready',
+      events: [],
+      queue: [],
+      unmatchedRecords: 1,
+    });
+    expect(store.getState().space?.published?.snapshot.clientName).toBe('Hugo Ficticio');
+    const disk = await readDisk();
+    expect(disk).toMatchObject({ spaceId: SPACE_IDS.second, queue: [] });
+    expect(disk.held).toMatchObject([{ spaceId: SPACE_IDS.first, events: [{ id: fakeId(2) }] }]);
+  });
+
+  test('al volver la primera persona se envía lo suyo', async () => {
+    const store = await enteredSecondWithoutAnswer();
+    server.client = 'first';
+    await store.enter('F1CT1C1A0001AAAA');
+    await store.sync();
+    expect(server.received.map(({ id }) => id)).toEqual([fakeId(2)]);
+    expect(store.getState()).toMatchObject({ phase: 'ready', heldRecords: 0, queue: [] });
+  });
+
+  test('sin nada en cola tampoco queda el historial anterior', async () => {
+    const store = await enteredStore();
+    await store.record(mealCheck(1));
+    await store.sync();
+    server.client = 'second';
+    await store.resumeSync();
+    expect(store.getState()).toMatchObject({ phase: 'ready', events: [], heldRecords: 0 });
+    expect((await readDisk()).saved?.space.events).toEqual([]);
+  });
+
+  test('con el almacenamiento lleno tampoco muestra ni envía lo anterior', async () => {
+    const store = await enteredStore();
+    server.isOffline = true;
+    await store.record(mealCheck(1));
+    await store.sync();
+    server.isOffline = false;
+    server.client = 'second';
+    fillStorage();
+    await store.resumeSync();
+    expect(server.received).toEqual([]);
+    expect(store.getState()).toMatchObject({ phase: 'ready', events: [], unmatchedRecords: 1 });
+    expect(await readDisk()).toMatchObject({ sessionId: null, saved: null, queue: [] });
+  });
+
+  test('la aceptación de una persona no vale para otra', async () => {
+    server.hasConsent = false;
+    const store = await enteredStore();
+    server.client = 'second';
+    expect(await store.acceptConsent()).toMatchObject({ ok: false });
+    expect(server.hasConsent).toBe(false);
+    expect(store.getState().phase).toBe('consent');
+    expect((await readDisk()).spaceId).toBe(SPACE_IDS.second);
+  });
+});
+
 describe('cierre de sesión', () => {
+  function blockDisk(): () => void {
+    const transaction = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+      this: IDBDatabase,
+      stores,
+      mode,
+    ) {
+      if (mode === 'readwrite') throw new DOMException('Sin espacio', 'QuotaExceededError');
+      return openTransaction.call(this, stores, mode);
+    });
+    return () => transaction.mockRestore();
+  }
+
+  test('si no se pudo borrar ni anotar, al reabrir no muestra datos y cierra igual', async () => {
+    const store = await enteredStore();
+    const unblock = blockDisk();
+    server.isOffline = true;
+    await store.signOut();
+    expect((await readDisk()).saved).not.toBeNull();
+    const blocked = openStore();
+    const names: unknown[] = [];
+    blocked.subscribe(() => names.push(blocked.getState().space));
+    await blocked.start();
+    expect(blocked.getState()).toMatchObject({ phase: 'entry', space: null });
+    expect(names.every((space) => space === null)).toBe(true);
+    unblock();
+    server.isOffline = false;
+    const reopened = openStore();
+    await reopened.start();
+    expect(reopened.getState()).toMatchObject({ phase: 'entry', isSignOutPending: false });
+    expect(server.sessionIsValid).toBe(false);
+    expect(await readDisk()).toMatchObject({ sessionId: null, saved: null });
+    expect(marks.size).toBe(0);
+  });
+
+  test('si se borró pero no se anotó, al reabrir no vuelve a entrar sola', async () => {
+    const store = await enteredStore();
+    const freeStorage = fillStorage();
+    server.isOffline = true;
+    await store.signOut();
+    freeStorage();
+    server.isOffline = false;
+    const reopened = openStore();
+    await reopened.start();
+    expect(reopened.getState()).toMatchObject({ phase: 'entry', space: null });
+    expect(server.sessionIsValid).toBe(false);
+  });
+
+  test('entrar de nuevo quita la marca del cierre', async () => {
+    const store = await enteredStore();
+    const freeStorage = fillStorage();
+    server.isOffline = true;
+    await store.signOut();
+    expect(marks.size).toBe(1);
+    freeStorage();
+    server.isOffline = false;
+    await store.enter('F1CT1C1A0001AAAA');
+    expect(marks.size).toBe(0);
+    const reopened = openStore();
+    await reopened.start();
+    expect(reopened.getState().phase).toBe('ready');
+  });
+
+  test('sin localStorage el cierre normal funciona igual', async () => {
+    const store = await enteredStore();
+    vi.spyOn(markStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Bloqueado', 'SecurityError');
+    });
+    await store.signOut();
+    expect(store.getState()).toMatchObject({ phase: 'entry', isSignOutPending: false });
+    expect(server.sessionIsValid).toBe(false);
+  });
+
   test.each([
     ['una página que no es del servidor', { status: 200, body: '<html></html>' }],
     ['otra respuesta', { status: 200, body: '{"ok":true}' }],
@@ -601,8 +784,8 @@ describe('almacenamiento lleno', () => {
     await store.start();
     fillStorage();
     const redeem = server.answer.bind(server);
-    vi.spyOn(server, 'answer').mockImplementation((path, body) =>
-      path === CLIENT_API.redeem ? redeem(path, body) : 'offline',
+    vi.spyOn(server, 'answer').mockImplementation((path, body, declared) =>
+      path === CLIENT_API.redeem ? redeem(path, body, declared) : 'offline',
     );
     await store.enter('F1CT1C1A0001AAAA');
     expect(store.getState()).toMatchObject({ phase: 'unreachable', isUnsaved: true });

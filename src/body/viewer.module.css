@@ -111,11 +111,10 @@
 }
 
 .labelDot {
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
+  width: 0;
+  height: 0;
   border-radius: 50%;
-  background: var(--color-texto);
+  box-shadow: 0 0 0 3.5px var(--color-texto);
 }
 
 .labelLine {

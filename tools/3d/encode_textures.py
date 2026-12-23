@@ -25,10 +25,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('textures', type=Path)
     arguments = parser.parse_args()
-    atlas = np.load(arguments.textures / 'atlas.npz')
-    normal = atlas['normal'].astype(np.float32) / 32767
-    color = grade(atlas['color'].astype(np.float32) / 65535)
     for level, (size, normal_quality, color_quality) in LEVELS.items():
+        atlas = np.load(arguments.textures / f'atlas-{level}.npz')
+        normal = atlas['normal'].astype(np.float32) / 32767
+        color = grade(atlas['color'].astype(np.float32) / 65535)
         relief = shrink(normal, size)
         relief /= np.linalg.norm(relief, axis=2, keepdims=True)
         for label, values, quality in (('normal', relief * 0.5 + 0.5, normal_quality),

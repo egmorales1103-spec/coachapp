@@ -4,6 +4,7 @@ import { RECENT_EVENTS_BYTES, RECENT_EVENTS_SIZE } from '../shared/platform/api'
 import type { ClientEvent } from '../shared/platform/client-events';
 import type { ClientSnapshot, VersionedSnapshot } from '../shared/platform/snapshot';
 import type { ServerDatabase } from './database';
+import { spaceIdOf } from './space-id';
 import { takeWithin } from './take-within';
 
 const EXPORT_CHUNK = { maxItems: 200, maxBytes: 250_000 };
@@ -12,6 +13,7 @@ export interface ClientSession {
   id: number;
   clientId: number;
   workspaceId: number;
+  spaceId: string;
   consentVersion: number | null;
   expiresAt: string;
 }
@@ -79,8 +81,12 @@ export function createClientStore(db: ServerDatabase): ClientStore {
   const markJoined = db.prepare<[string, number]>(
     'UPDATE clients SET joined_at = ? WHERE id = ? AND joined_at IS NULL',
   );
-  const selectSession = db.prepare<[string, string], ClientSession>(
-    `SELECT sessions.id, sessions.client_id AS clientId, clients.workspace_id AS workspaceId,
+  const selectSession = db.prepare<
+    [string, string],
+    Omit<ClientSession, 'spaceId'> & { clientUid: string }
+  >(
+    `SELECT sessions.id, sessions.client_id AS clientId, clients.uid AS clientUid,
+       clients.workspace_id AS workspaceId,
        clients.consent_version AS consentVersion, sessions.expires_at AS expiresAt
      FROM sessions JOIN clients ON clients.id = sessions.client_id
      WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
@@ -222,7 +228,12 @@ export function createClientStore(db: ServerDatabase): ClientStore {
 
   return {
     redeem: (...input) => redeem.immediate(...input),
-    findSession: (tokenHash, now) => selectSession.get(tokenHash, now),
+    findSession: (tokenHash, now) => {
+      const row = selectSession.get(tokenHash, now);
+      if (!row) return undefined;
+      const { clientUid, ...session } = row;
+      return { ...session, spaceId: spaceIdOf(session.workspaceId, clientUid) };
+    },
     renewSession: (sessionId, expiresAt) => {
       updateSession.run(expiresAt, sessionId);
     },

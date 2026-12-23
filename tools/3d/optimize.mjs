@@ -2,10 +2,10 @@ import { mkdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
-import { prune, quantize, reorder, simplify, weld } from '@gltf-transform/functions';
-import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { prune, quantize, reorder } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
-await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
 export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder,
   'meshopt.encoder': MeshoptEncoder,
@@ -35,24 +35,14 @@ const compress = async (document) => {
 
 const [, , build, output] = process.argv;
 if (import.meta.main) {
-  const levels = [
-    { name: 'high', ratio: 1, error: 0, textures: 'high' },
-    { name: 'medium', ratio: 0.32, error: 0.02, textures: 'medium' },
-    { name: 'low', ratio: 0.1, error: 0.08, textures: 'low' },
-  ];
   mkdirSync(output, { recursive: true });
-  for (const level of levels) {
-    const document = await io.read(join(build, `body-${level.textures}-source.glb`));
-    if (level.ratio < 1) {
-      await document.transform(
-        weld(),
-        simplify({ simplifier: MeshoptSimplifier, ratio: level.ratio, error: level.error, lockBorder: false }),
-      );
-    }
+  for (const level of ['high', 'medium', 'low']) {
+    const document = await io.read(join(build, `body-${level}-source.glb`));
     await compress(document);
-    const file = resolve(output, `body-${level.name}.glb`);
+    const file = resolve(output, `body-${level}.glb`);
     await io.write(file, document);
-    console.log(level.name, triangles(document), `${(statSync(file).size / 1e6).toFixed(2)} MB`);
+    console.log(level, triangles(document), `${(statSync(file).size / 1e6).toFixed(2)} MB`);
   }
 }
+
 export { compress, pack };

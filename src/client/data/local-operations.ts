@@ -7,14 +7,20 @@ import {
   type HeldRecords,
   knownEventsOf,
   type LocalData,
-  matchHeld,
   mergeEvents,
-  programIdsOf,
   type QueuedRecord,
   unmatchedHeld,
 } from './local-records';
 
 export type LocalOperation = (data: LocalData) => LocalData;
+
+export class SessionChangedError extends Error {
+  override readonly name = 'SessionChangedError';
+
+  constructor() {
+    super('La sesión cambió en otra ventana');
+  }
+}
 
 export class StaleWorkoutError extends Error {
   override readonly name = 'StaleWorkoutError';
@@ -41,16 +47,16 @@ function withRecord(queue: readonly QueuedRecord[], record: QueuedRecord): Queue
 }
 
 function withUnsent(data: LocalData): HeldRecords[] {
-  const { saved, workout, queue, held } = data;
+  const { spaceId, workout, queue, held } = data;
   const events = queue.map(({ event }) => event);
   if (events.length === 0 && !workout) return held;
   if (asksDeletion([...events, ...knownEventsOf(data)])) return held;
-  return [...held, { programIds: programIdsOf(saved?.space), events, workout }];
+  return [...held, { spaceId, events, workout }];
 }
 
 export const sessionStarted =
-  (sessionId: string): LocalOperation =>
-  (data) => ({ ...EMPTY_DATA, sessionId, held: withUnsent(data) });
+  (sessionId: string, spaceId: string | null): LocalOperation =>
+  (data) => ({ ...EMPTY_DATA, sessionId, spaceId, held: withUnsent(data) });
 
 export const sessionExpired: LocalOperation = (data) => ({
   ...EMPTY_DATA,
@@ -63,8 +69,19 @@ export const signOutConfirmed: LocalOperation = (data) => ({ ...data, isSignOutP
 
 export const everythingErased: LocalOperation = () => EMPTY_DATA;
 
+function assertSameSpace(data: LocalData, spaceId: string): void {
+  if (data.spaceId !== null && data.spaceId !== spaceId) throw new SessionChangedError();
+}
+
+export const spaceRecognized =
+  (spaceId: string): LocalOperation =>
+  (data) => {
+    assertSameSpace(data, spaceId);
+    return { ...data, spaceId };
+  };
+
 export const heldDiscarded: LocalOperation = (data) => {
-  if (!data.saved) return { ...data, held: [] };
+  if (data.spaceId === null) return { ...data, held: [] };
   const discarded = new Set(unmatchedHeld(data));
   return { ...data, held: data.held.filter((records) => !discarded.has(records)) };
 };
@@ -89,13 +106,15 @@ function restoreHeld(data: LocalData, held: HeldRecords, now: string): LocalData
 export const spaceReceived =
   (space: ClientSpace, receivedAt: string): LocalOperation =>
   (data) => {
+    assertSameSpace(data, space.spaceId);
     const received = new Set(space.events.map(({ id }) => id));
     const older = knownEventsOf(data).filter(({ id }) => !received.has(id));
     const updated: LocalData = {
       ...data,
+      spaceId: space.spaceId,
       saved: { space: { ...space, events: [...older, ...space.events] }, receivedAt },
     };
-    const isOurs = (held: HeldRecords) => matchHeld(held, space) === 'same-client';
+    const isOurs = (held: HeldRecords) => held.spaceId === space.spaceId;
     return data.held
       .filter(isOurs)
       .reduce((current, held) => restoreHeld(current, held, receivedAt), {
@@ -156,6 +175,7 @@ export function reconcile(
   diskWorkoutId: string | null,
 ): LocalData {
   if (disk.sessionId !== memory.sessionId) return memory;
+  if (disk.spaceId !== null && memory.spaceId !== null) assertSameSpace(disk, memory.spaceId);
   const known = new Set([
     ...memory.queue.map(({ id }) => id),
     ...knownEventsOf(memory).map(({ id }) => id),
@@ -163,6 +183,7 @@ export function reconcile(
   const hasNewerWorkout = disk.workout !== null && disk.workout.id !== diskWorkoutId;
   return {
     ...memory,
+    spaceId: memory.spaceId ?? disk.spaceId,
     queue: [...memory.queue, ...disk.queue.filter(({ id }) => !known.has(id))],
     workout: hasNewerWorkout ? disk.workout : memory.workout,
   };

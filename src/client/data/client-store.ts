@@ -11,7 +11,8 @@ import {
   type WorkoutSession,
 } from '../workout/workout-session';
 import type { ApiFailureOutcome, ClientApi } from './client-api';
-import { type LocalDatabase, SessionChangedError } from './local-database';
+import type { ExitMark } from './exit-mark';
+import type { LocalDatabase } from './local-database';
 import {
   everythingErased,
   heldDiscarded,
@@ -21,12 +22,14 @@ import {
   recordRejected,
   recordRetried,
   recordsAcknowledged,
+  SessionChangedError,
   StaleWorkoutError,
   sessionClosed,
   sessionExpired,
   sessionStarted,
   signOutConfirmed,
   spaceReceived,
+  spaceRecognized,
   workoutFinished,
 } from './local-operations';
 import {
@@ -72,6 +75,7 @@ interface StoreOptions {
   openDatabase: () => Promise<LocalDatabase>;
   api: ClientApi;
   channel: SessionChannel;
+  exitMark: ExitMark;
   now?: () => Date;
   isNetworkUp?: () => boolean;
 }
@@ -106,6 +110,8 @@ export function failureMessage(outcome: ApiFailureOutcome): string {
       return 'Tu sesión terminó. Volvé a entrar con un código de tu coach.';
     case 'consent-required':
       return 'Falta que aceptés cómo se usan tus datos.';
+    case 'space-mismatch':
+      return 'En este dispositivo se abrió otro espacio. Revisá de quién es antes de seguir.';
     case 'unavailable':
       if (outcome.cause === 'network') return NO_CONNECTION_MESSAGE;
       return outcome.cause === 'busy' ? TOO_MANY_ATTEMPTS_MESSAGE : SERVER_DOWN_MESSAGE;
@@ -237,6 +243,11 @@ export class ClientStore {
   }
 
   async #resume(data: LocalData): Promise<void> {
+    if (this.#options.exitMark.isSet()) {
+      this.#data = data;
+      await this.signOut();
+      return;
+    }
     if (data.isSignOutPending) {
       this.#adopt(data, { phase: 'entry', entryReason: 'signed-out' });
       await this.sync();
@@ -254,9 +265,9 @@ export class ClientStore {
   }
 
   async #findServerSession(): Promise<void> {
-    const outcome = await this.#options.api.loadSpace();
+    const outcome = await this.#options.api.loadSpace(null);
     if (outcome.kind === 'ok' || outcome.kind === 'consent-required') {
-      await this.#beginSession();
+      await this.#beginSession(outcome.kind === 'ok' ? outcome.value.spaceId : outcome.spaceId);
       await this.sync();
       return;
     }
@@ -426,6 +437,7 @@ export class ClientStore {
       }
       const wasWarned = this.#state.isUnsaved;
       this.#forgetUnsaved();
+      this.#options.exitMark.clear();
       this.#adopt(saved);
       this.#options.channel.notify();
       if (wasWarned) this.announce(SAVED_AGAIN_MESSAGE);
@@ -437,12 +449,39 @@ export class ClientStore {
     if (this.#unsaved) await this.#saveMemory();
   }
 
-  #beginSession(): Promise<void> {
-    return this.#replaceSession(
-      sessionStarted(crypto.randomUUID()),
+  async #beginSession(spaceId: string): Promise<void> {
+    await this.#replaceSession(
+      sessionStarted(crypto.randomUUID(), spaceId),
       { phase: 'starting', isSpaceFull: false },
       true,
     );
+    this.#clearExitMark();
+  }
+
+  #clearExitMark(): void {
+    const isDiskClean = this.#unsaved === null || this.#unsaved.sessionId === null;
+    if (isDiskClean) this.#options.exitMark.clear();
+  }
+
+  async #restartSession(): Promise<void> {
+    await this.#replaceSession(sessionStarted(crypto.randomUUID(), null), {
+      phase: 'starting',
+      isSpaceFull: false,
+      isOffline: false,
+    });
+    this.#needsAnotherSync = true;
+  }
+
+  async #askConsent(spaceId: string): Promise<void> {
+    if (this.#data.spaceId !== null && this.#data.spaceId !== spaceId) {
+      await this.#restartSession();
+      return;
+    }
+    if (this.#data.spaceId === spaceId) {
+      this.#update({ phase: 'consent', isOffline: false });
+      return;
+    }
+    await this.#change(spaceRecognized(spaceId), { phase: 'consent', isOffline: false });
   }
 
   async enter(code: string): Promise<Result<null>> {
@@ -451,7 +490,7 @@ export class ClientStore {
       await this.#syncing;
       const outcome = await this.#options.api.redeem(code);
       if (outcome.kind !== 'ok') return fail('redeem-failed', failureMessage(outcome));
-      await this.#beginSession();
+      await this.#beginSession(outcome.value.spaceId);
       return ok(null);
     } finally {
       this.#isEntering = false;
@@ -460,7 +499,16 @@ export class ClientStore {
   }
 
   async acceptConsent(): Promise<Result<null>> {
-    const outcome = await this.#options.api.consent();
+    const { spaceId } = this.#data;
+    if (spaceId === null) {
+      await this.sync();
+      return fail('space-unknown', NO_CONNECTION_MESSAGE);
+    }
+    const outcome = await this.#options.api.consent(spaceId);
+    if (outcome.kind === 'space-mismatch') {
+      await this.sync();
+      return fail('space-mismatch', failureMessage(outcome));
+    }
     if (outcome.kind === 'unauthorized') {
       await this.#expire();
       return fail('unauthorized', failureMessage(outcome));
@@ -472,11 +520,14 @@ export class ClientStore {
   }
 
   async signOut(): Promise<void> {
+    const isMarked = this.#options.exitMark.set();
     await this.#replaceSession(sessionClosed, {
       phase: 'entry',
       entryReason: 'signed-out',
       isSpaceFull: false,
     });
+    if (!this.#unsaved) this.#options.exitMark.clear();
+    else if (!isMarked) this.#update({ storageProblem: NOT_ERASED_MESSAGE });
     await this.sync();
   }
 
@@ -485,9 +536,10 @@ export class ClientStore {
   }
 
   async exportData(): Promise<Result<Blob>> {
-    const outcome = await this.#options.api.exportData();
+    const outcome = await this.#options.api.exportData(this.#data.spaceId);
     if (outcome.kind === 'ok') return ok(outcome.value);
     if (outcome.kind === 'unauthorized') await this.#expire();
+    if (outcome.kind === 'space-mismatch') await this.sync();
     return fail('export-failed', failureMessage(outcome));
   }
 
@@ -608,6 +660,10 @@ export class ClientStore {
       await this.#expire();
       return;
     }
+    if (sent === 'space-mismatch') {
+      await this.#restartSession();
+      return;
+    }
     if (sent === 'consent-required') {
       this.#update({ phase: 'consent', isOffline: false });
       return;
@@ -625,16 +681,19 @@ export class ClientStore {
 
   async #sendPending(sessionId: string): Promise<SendResult> {
     await this.#reload();
+    const { spaceId } = this.#data;
     if (this.#data.sessionId !== sessionId) return 'incomplete';
     const pending = this.#data.queue
       .filter(({ status }) => status === 'pending')
       .map(({ event }) => event);
     if (pending.length === 0) return 'sent';
+    if (spaceId === null) return 'incomplete';
     const changeIfCurrent = async (operation: LocalOperation) => {
       if (this.#data.sessionId === sessionId) await this.#change(operation);
     };
     return sendQueue({
       events: pending,
+      spaceId,
       api: this.#options.api,
       acknowledge: (ids) => changeIfCurrent(recordsAcknowledged(ids)),
       reject: (id, reason) => changeIfCurrent(recordRejected(id, reason)),
@@ -642,8 +701,16 @@ export class ClientStore {
   }
 
   async #refreshSpace(sessionId: string): Promise<void> {
-    const outcome = await this.#options.api.loadSpace();
+    const outcome = await this.#options.api.loadSpace(this.#data.spaceId);
     if (this.#data.sessionId !== sessionId) return;
+    const isOtherSpace =
+      outcome.kind === 'ok' &&
+      this.#data.spaceId !== null &&
+      this.#data.spaceId !== outcome.value.spaceId;
+    if (isOtherSpace || outcome.kind === 'space-mismatch') {
+      await this.#restartSession();
+      return;
+    }
     if (outcome.kind === 'ok') {
       await this.#receiveSpace(outcome.value);
       return;
@@ -653,7 +720,7 @@ export class ClientStore {
       return;
     }
     if (outcome.kind === 'consent-required') {
-      this.#update({ phase: 'consent', isOffline: false });
+      await this.#askConsent(outcome.spaceId);
       return;
     }
     if (outcome.kind === 'unavailable') {

@@ -16,6 +16,8 @@ import {
   CLIENT_API,
   COACH_API,
   CONSENT_VERSION,
+  type RedeemAccepted,
+  SPACE_HEADER,
 } from '../../src/shared/platform/api';
 
 export const ENROLLMENT_KEY = 'clave-ficticia-de-inscripcion-1234';
@@ -232,6 +234,7 @@ export class TestCoach {
 
 export class TestDevice {
   cookie = '';
+  spaceId = '';
 
   constructor(readonly platform: TestPlatform) {}
 
@@ -241,6 +244,7 @@ export class TestDevice {
       headers: {
         Origin: this.platform.origin,
         ...(this.cookie ? { Cookie: this.cookie } : {}),
+        ...(this.spaceId ? { [SPACE_HEADER]: this.spaceId } : {}),
         ...options.headers,
       },
     });
@@ -253,8 +257,10 @@ export class TestDevice {
     return this.call(path, { method: 'POST', body, headers });
   }
 
-  redeem(code: string): Promise<Answer> {
-    return this.post(CLIENT_API.redeem, { code });
+  async redeem(code: string): Promise<Answer> {
+    const answer = await this.post(CLIENT_API.redeem, { code });
+    if (answer.status === 200) this.spaceId = (answer.json as RedeemAccepted).spaceId;
+    return answer;
   }
 
   consent(): Promise<Answer> {
