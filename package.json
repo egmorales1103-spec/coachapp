@@ -18,7 +18,10 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "e2e:cliente": "npm run build:cliente && playwright test --config e2e/client/playwright.config.ts",
-    "build": "electron-vite build",
+    "humo": "npm run build && node e2e/humo.mjs",
+    "plataforma": "node scripts/plataforma.mjs",
+    "build": "electron-vite build && npm run build:servidor && npm run build:cliente",
+    "build:servidor": "vite build --config vite.server.config.ts",
     "build:cliente": "vite build --config vite.client.config.ts",
     "verificar": "npm run typecheck && npm run lint && npm test && npm run build",
     "instalador": "npm run build && electron-builder --config electron-builder.config.ts --win --publish never"

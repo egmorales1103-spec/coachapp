@@ -64,3 +64,13 @@ El acceso de clientes está **apagado por defecto**. Se enciende solo con `COACH
 - `platform_settings.server_token` viaja en los respaldos del coach, que están cifrados.
 - Si el coach revoca y vuelve a invitar, el cliente empieza sin historial en el servidor. El historial del coach se conserva.
 - La migración 5 agrega seis tablas y no toca las existentes. No siembra filas, porque el arranque cifrado decide si una base tiene datos contando filas.
+
+## Precisiones después de la primera verificación
+
+- `GET /api/coach/status` devuelve hasta dónde acusó el servidor y, por cada acceso vigente, el identificador, el nombre publicado, la revisión publicada y la fecha del primer ingreso. El escritorio lo consulta al empezar cada sincronización.
+- Si la revisión del servidor no coincide con la local, se publica de nuevo con una revisión mayor. Así un respaldo restaurado vuelve a mandar.
+- Si el servidor recuerda un acuse menor que el del escritorio, volvió a una copia anterior: el cursor retrocede hasta ese acuse y los repetidos se descartan por su identificador.
+- Un acceso que está en el servidor y no en la base se muestra al coach para que decida. No se retira solo, porque abrir un respaldo viejo en otra computadora dejaría afuera a clientes reales.
+- `DELETE …/access?through=N` retira el acceso si el coach ya bajó los registros de esa persona hasta N. Si hay otros más nuevos responde 409 `events-pending`; el escritorio los baja y repite.
+- El escritorio solo da por hecha una operación con la respuesta exacta del contrato. Un 404, un 410 sin `access-revoked` o una página HTML son fallos y se reintentan.
+- Pedir el borrado y descargar la copia propia exigen sesión, pero no la aceptación del texto: nadie tiene que aceptar para poder irse.

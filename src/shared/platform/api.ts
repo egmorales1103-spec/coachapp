@@ -17,6 +17,8 @@ export const COACH_API = {
   access: (clientId: string) => `/api/coach/clients/${clientId}/access`,
 } as const;
 
+export const ACCESS_THROUGH_PARAMETER = 'through';
+
 export const CLIENT_API = {
   redeem: '/api/client/redeem',
   me: '/api/client/me',
@@ -50,6 +52,28 @@ export interface InvitationRequest {
   id: string;
   codeHash: string;
   expiresAt: string;
+}
+
+export interface CoachStatusClient {
+  clientId: string;
+  name: string | null;
+  publishedRevision: number | null;
+  joinedAt: string | null;
+}
+
+export interface CoachStatusResponse {
+  apiVersion: number;
+  acknowledgedThrough: number;
+  clients: CoachStatusClient[];
+}
+
+export interface AccessRemoved {
+  clientId: string;
+  removed: true;
+}
+
+export interface EventsPendingFailure extends ApiFailure {
+  pendingThrough: number;
 }
 
 export interface EventsPage {

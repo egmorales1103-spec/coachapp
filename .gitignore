@@ -16,6 +16,7 @@ playwright-report/
 *.db-wal
 *.sqlite
 *.sqlite3
+datos-servidor/
 
 # Registros
 *.log
