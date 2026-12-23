@@ -156,6 +156,7 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
     await coach.createClient(CLIENT);
     await coach.goTo('Rutinas');
     await button(coach.page, 'Asignar Fuerza inicial').click();
+    await expect(coach.page.getByRole('dialog').getByText(CLIENT)).toBeVisible();
     await coachShot('03-asignar');
     await coach.page.getByRole('dialog').getByText(CLIENT).click();
     await assignTemplate(coach, 'Dietas', CLIENT);
@@ -192,6 +193,7 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
     await shot('02-consentimiento');
     await page.getByRole('button', { name: 'Acepto y quiero entrar' }).click();
     await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toBeVisible();
+    await expect(page.getByText('Entrená cuando querás')).toBeVisible();
     await shot('03-hoy');
     await openSection(page, 'Rutinas');
     await expect(page.getByText('Fuerza inicial')).toBeVisible();

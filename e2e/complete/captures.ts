@@ -12,5 +12,6 @@ export function captureFolder(...parts: string[]): string {
 }
 
 export async function capture(page: Page, project: string, name: string): Promise<void> {
+  await page.waitForTimeout(400);
   await page.screenshot({ path: join(captureFolder(project), `${name}.png`) });
 }

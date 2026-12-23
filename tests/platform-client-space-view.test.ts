@@ -252,6 +252,9 @@ describe('publicar', () => {
   test('dice en qué estado está lo publicado', () => {
     const stateOf = (changes: object) => publishView({ ...base, ...changes }, 'sending', NOW).state;
     expect(stateOf({ publishedAt: null })).toBe('nothing');
+    expect(
+      publishView({ ...base, publishedAt: null, access: 'revoked' }, 'sending', NOW).title,
+    ).toBe('No hay nada publicado');
     expect(stateOf({ hasUnpublishedChanges: true })).toBe('changes');
     expect(stateOf({ isUploaded: false })).toBe('waiting');
     expect(publishView(base, 'sending', NOW)).toMatchObject({

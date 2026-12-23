@@ -19,7 +19,7 @@ async function addContact({ page }: DesktopApp, name: string, phone: string): Pr
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 test('contactos, pipeline, seguimientos, planes, cobros, respaldo y restauración', async ({
-  world: { coach, folder },
+  world: { coach, folder, server },
 }, { project }) => {
   test.skip(project.name === 'celular', 'La app del coach es de escritorio');
   const shot = (name: string) => capture(coach.page, project.name, `negocio-${name}`);
@@ -112,7 +112,7 @@ test('contactos, pipeline, seguimientos, planes, cobros, respaldo y restauració
       .first()
       .click();
     await shot('08-restaurar');
-    await coach.restoreAndReopen(() => button(coach.page, 'Restaurar y reiniciar').click());
+    await coach.restoreAndReopen(server, () => button(coach.page, 'Restaurar y reiniciar').click());
     await coach.goTo('Contactos');
     await expect(button(coach.page, LEAD)).toBeVisible();
     await expect(button(coach.page, LATE_CONTACT)).toBeHidden();
@@ -120,5 +120,7 @@ test('contactos, pipeline, seguimientos, planes, cobros, respaldo y restauració
     await button(coach.page, 'Pagados').click();
     await expect(coach.page.getByText('1 cobro · ₡25 000')).toBeVisible();
     await shot('09-restaurado');
+    await coach.synchronize();
+    await expect(coach.page.getByText('Al día')).toBeVisible();
   });
 });

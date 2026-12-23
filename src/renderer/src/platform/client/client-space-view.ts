@@ -307,8 +307,11 @@ export function publishView(space: PublishedSpace, cause: UploadCause, now: Date
     return {
       state: 'nothing',
       icon: 'cloud-upload',
-      title: 'Todavía no publicaste nada',
-      detail: 'Tu cliente ve su rutina y su dieta cuando las publicás.',
+      title: space.access === 'revoked' ? 'No hay nada publicado' : 'Todavía no publicaste nada',
+      detail:
+        space.access === 'revoked'
+          ? 'Al revocar el acceso se retira lo publicado.'
+          : 'Tu cliente ve su rutina y su dieta cuando las publicás.',
       actionLabel: 'Publicar',
     };
   }

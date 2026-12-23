@@ -175,7 +175,10 @@ export class DesktopApp {
     }, path);
   }
 
-  async restoreAndReopen(confirm: () => Promise<void>): Promise<void> {
+  async restoreAndReopen(
+    server: PlatformServerProcess | null,
+    confirm: () => Promise<void>,
+  ): Promise<void> {
     const app = this.#app;
     if (app === null) throw new Error('La app no está abierta');
     await app.evaluate(({ app: electronApp }) => {
@@ -186,7 +189,7 @@ export class DesktopApp {
     await closed;
     this.#app = null;
     this.#page = null;
-    await this.open(null);
+    await this.open(server);
     await this.unlock();
   }
 
