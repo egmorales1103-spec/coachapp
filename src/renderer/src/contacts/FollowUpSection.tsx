@@ -189,7 +189,7 @@ export function FollowUpSection({ contactId }: FollowUpSectionProps) {
               label="Nota"
               placeholder="Ej.: Llamar para hablar del plan"
               autoComplete="off"
-              maxLength={NOTE_MAX_LENGTH}
+              maxCharacters={NOTE_MAX_LENGTH}
               error={feedback.fieldErrors.note}
               value={form.note}
               onChange={(event) => updateField('note', event.target.value)}

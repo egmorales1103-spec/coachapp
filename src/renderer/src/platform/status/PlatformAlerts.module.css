@@ -1,0 +1,6 @@
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  margin-bottom: var(--esp-5);
+}

@@ -1,0 +1,9 @@
+.area {
+  height: auto;
+  min-height: 64px;
+  max-height: 320px;
+  padding: var(--esp-2) var(--esp-3);
+  line-height: 1.5;
+  resize: vertical;
+  field-sizing: content;
+}

@@ -1,4 +1,12 @@
-import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Contact } from '../../../shared/contact';
 import type { ContactDraft } from '../../../shared/ipc';
 import type { Result } from '../../../shared/result';
@@ -7,6 +15,7 @@ import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
+import { useUnsavedWork } from '../platform/shared/LeaveGuard';
 import styles from './ContactForm.module.css';
 import {
   type ContactField,
@@ -30,6 +39,7 @@ type ContactFormProps = {
   submitIcon?: IconName;
   onCancel?: () => void;
   focusNameOnMount?: boolean;
+  guardsChanges?: boolean;
 };
 
 export function ContactForm({
@@ -39,11 +49,12 @@ export function ContactForm({
   submitIcon,
   onCancel,
   focusNameOnMount = false,
+  guardsChanges = false,
 }: ContactFormProps) {
   const [form, setForm] = useState<ContactFormValues>(initialValues);
   const [feedback, setFeedback] = useState<ContactFormFeedback>(NO_FEEDBACK);
   const [isSaving, setIsSaving] = useState(false);
-  const isSavingRef = useRef(false);
+  const inFlight = useRef<Promise<boolean> | null>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const originSelectRef = useRef<HTMLSelectElement>(null);
@@ -67,15 +78,15 @@ export function ContactForm({
     }
   }
 
-  async function saveContact(confirmDuplicate: boolean) {
-    if (isSavingRef.current) return;
-    isSavingRef.current = true;
+  async function submitForm(confirmDuplicate: boolean): Promise<boolean> {
+    let isSaved = false;
     setIsSaving(true);
     let nextFeedback = NO_FEEDBACK;
     setFeedback(nextFeedback);
     try {
       const result = await submit(contactDraftFrom(form, confirmDuplicate));
       if (result.ok) {
+        isSaved = true;
         setForm(initialValues);
         await onSaved(result.value);
       } else {
@@ -85,11 +96,33 @@ export function ContactForm({
       nextFeedback = { ...NO_FEEDBACK, formError: SAVE_UNEXPECTED_MESSAGE };
     } finally {
       setFeedback(nextFeedback);
-      isSavingRef.current = false;
       setIsSaving(false);
       fieldRefs[fieldToFocusAfterSave(nextFeedback)].current?.focus();
     }
+    return isSaved;
   }
+
+  async function saveContact(confirmDuplicate: boolean): Promise<boolean> {
+    if (inFlight.current) return inFlight.current;
+    inFlight.current = submitForm(confirmDuplicate);
+    try {
+      return await inFlight.current;
+    } finally {
+      inFlight.current = null;
+    }
+  }
+
+  const hasChanges = guardsChanges && JSON.stringify(form) !== JSON.stringify(initialValues);
+  const latest = useRef({ hasChanges, saveContact });
+  useLayoutEffect(() => {
+    latest.current = { hasChanges, saveContact };
+  });
+  const hasUnsavedChanges = useCallback(() => latest.current.hasChanges, []);
+  const settle = useCallback(async () => {
+    await inFlight.current;
+  }, []);
+  const save = useCallback(() => latest.current.saveContact(false), []);
+  useUnsavedWork({ hasUnsavedChanges, settle, save });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

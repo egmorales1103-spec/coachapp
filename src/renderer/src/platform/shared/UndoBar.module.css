@@ -1,0 +1,24 @@
+.region {
+  position: fixed;
+  z-index: 3;
+  right: 0;
+  bottom: var(--esp-5);
+  left: 232px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-4);
+  pointer-events: auto;
+}
+
+.bar button:hover:enabled {
+  background: var(--color-superficie-2);
+}

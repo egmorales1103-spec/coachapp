@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDatabase } from '../src/main/db/open';
 import { createPlatform, type Platform } from '../src/main/platform/service';
 import {
+  type ClientSpaceStatus,
   type Invitation,
   PLATFORM_IPC,
   type PlatformStatus,
@@ -18,6 +19,7 @@ import {
   type Clients,
   clientUid,
   codeOf,
+  deletionEvent,
   dietDraft,
   ENABLED,
   ManualTimers,
@@ -120,9 +122,29 @@ describe('canales', () => {
       outcome: 'synced',
       message: null,
       unknownAccesses: [],
+      deletionRequests: [],
       blockedServerChange: null,
     });
     expect(statuses).toHaveLength(2);
+  });
+
+  it('un pedido de borrado llega con el estado y se va al revocar', async () => {
+    start(SIGNAL);
+    await call(PLATFORM_IPC.platformInvite, { contactId: clients.ana });
+    server.addEvent(clientUid(db, clients.ana), deletionEvent());
+    const asked = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
+    expect(asked.deletionRequests).toMatchObject([{ contactId: clients.ana }]);
+    expect(
+      unwrap(
+        await call<ClientSpaceStatus>(PLATFORM_IPC.platformClient, { contactId: clients.ana }),
+      ),
+    ).toMatchObject({
+      asksDeletion: true,
+      deletionRequestedAt: asked.deletionRequests[0]?.requestedAt,
+    });
+    await call(PLATFORM_IPC.platformRevoke, { contactId: clients.ana });
+    const revoked = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
+    expect(revoked.deletionRequests).toEqual([]);
   });
 
   it('cambia el nombre del coach y rechaza uno vacío', async () => {
@@ -196,7 +218,7 @@ describe('cambio de servidor', () => {
         currentAccesses: 0,
       },
     });
-    expect(blocked.message).toContain('Volvé a la dirección anterior');
+    expect(blocked.message).toContain('Volvé a la conexión anterior');
     expect(server.log).toEqual([]);
     expect(codeOf(await call(PLATFORM_IPC.platformChangeServer, {}))).toBe(
       'server-change-unconfirmed',

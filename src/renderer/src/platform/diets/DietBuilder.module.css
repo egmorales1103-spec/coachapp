@@ -1,0 +1,125 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 266px;
+  gap: var(--esp-4);
+  align-items: start;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  min-width: 0;
+  padding-bottom: var(--esp-7);
+}
+
+.mealsTitle {
+  margin-top: var(--esp-2);
+}
+
+.meals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+}
+
+.item[data-dragging] {
+  opacity: 0.45;
+}
+
+.item[data-drop]::before {
+  position: absolute;
+  top: -8px;
+  right: var(--esp-2);
+  left: var(--esp-2);
+  height: 3px;
+  border-radius: var(--radio-pildora);
+  background: var(--color-acento);
+  content: "";
+}
+
+.item[data-drop="after"]::before {
+  top: auto;
+  bottom: -8px;
+}
+
+.preview {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  max-height: calc(100vh - 116px);
+  padding: var(--esp-4);
+  overflow-y: auto;
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+  scrollbar-color: var(--color-superficie-4) transparent;
+  scrollbar-width: thin;
+}
+
+.previewTitle {
+  font-size: var(--texto-m);
+}
+
+.previewEmpty {
+  margin: 0;
+  padding: var(--esp-4) 0;
+  color: var(--color-texto-2);
+}
+
+.previewList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  margin: var(--esp-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.previewList li {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: var(--esp-2);
+}
+
+.previewTime {
+  font-size: var(--texto-xs);
+  line-height: 21px;
+  color: var(--color-texto-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.previewText {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.previewText strong {
+  font-weight: 600;
+}
+
+.previewText span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--texto-xs);
+  color: var(--color-texto-2);
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+@media (min-width: 1240px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: var(--esp-5);
+  }
+}

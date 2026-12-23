@@ -19,11 +19,20 @@ export interface UnknownAccess {
   joinedAt: string | null;
 }
 
+export interface DeletionRequest {
+  contactId: number;
+  contactName: string;
+  requestedAt: string;
+}
+
 export interface BlockedServerChange {
   previousUrl: string;
   pendingRemovals: number;
   currentAccesses: number;
 }
+
+export const COACH_NAME_MISSING_MESSAGE =
+  'Falta tu nombre de coach y no se pudo actualizar lo que ve una persona. Escribí tu nombre en Actividad y se envía solo.';
 
 export interface PlatformStatus {
   isEnabled: boolean;
@@ -34,6 +43,7 @@ export interface PlatformStatus {
   outcome: SyncOutcome;
   message: string | null;
   unknownAccesses: UnknownAccess[];
+  deletionRequests: DeletionRequest[];
   blockedServerChange: BlockedServerChange | null;
 }
 
@@ -75,12 +85,15 @@ export interface PlanRequest {
 export interface ClientSpaceStatus {
   contactId: number;
   access: AccessStatus;
+  hasPendingRevocation: boolean;
   invitationExpiresAt: string | null;
+  isInvitationUploaded: boolean;
   sharesBilling: boolean;
   publishedAt: string | null;
   isUploaded: boolean;
   hasUnpublishedChanges: boolean;
   asksDeletion: boolean;
+  deletionRequestedAt: string | null;
   routines: Program[];
   diet: Program | null;
   workouts: WorkoutResult[];

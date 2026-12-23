@@ -1,0 +1,41 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--esp-4);
+}
+
+.subtitle {
+  margin: var(--esp-1) 0 0;
+  color: var(--color-texto-2);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  padding: var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.group h3 {
+  margin-bottom: var(--esp-1);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--color-texto-3);
+}
+
+.group ul {
+  margin: 0 calc(-1 * var(--esp-2));
+  padding: 0;
+  list-style: none;
+}

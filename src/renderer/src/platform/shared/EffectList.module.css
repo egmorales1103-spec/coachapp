@@ -1,0 +1,8 @@
+.effects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding-left: var(--esp-4);
+  overflow-wrap: anywhere;
+}

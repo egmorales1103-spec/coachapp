@@ -97,7 +97,7 @@ export function PlanForm({
           label="Nombre del plan"
           placeholder="Ej.: Mensual"
           autoComplete="off"
-          maxLength={PLAN_NAME_MAX_LENGTH}
+          maxCharacters={PLAN_NAME_MAX_LENGTH}
           hint={PLAN_NAME_HINT}
           error={feedback.fieldErrors.name}
           value={form.name}
