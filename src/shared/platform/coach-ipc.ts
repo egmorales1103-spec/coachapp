@@ -23,6 +23,7 @@ export interface DeletionRequest {
   contactId: number;
   contactName: string;
   requestedAt: string;
+  isBeingRemoved: boolean;
 }
 
 export interface BlockedServerChange {
@@ -86,6 +87,7 @@ export interface ClientSpaceStatus {
   contactId: number;
   access: AccessStatus;
   hasPendingRevocation: boolean;
+  wasInvited: boolean;
   invitationExpiresAt: string | null;
   isInvitationUploaded: boolean;
   sharesBilling: boolean;

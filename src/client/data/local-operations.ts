@@ -50,7 +50,7 @@ function withUnsent(data: LocalData): HeldRecords[] {
   const { spaceId, workout, queue, held } = data;
   const events = queue.map(({ event }) => event);
   if (events.length === 0 && !workout) return held;
-  if (asksDeletion([...events, ...knownEventsOf(data)])) return held;
+  if (asksDeletion(knownEventsOf(data))) return held;
   return [...held, { spaceId, events, workout }];
 }
 

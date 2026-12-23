@@ -37,6 +37,12 @@ export const REVOKE_EFFECTS: readonly string[] = [
   'Si lo volvés a invitar, su celular empieza de cero.',
 ];
 
+export const WITHDRAW_EFFECTS: readonly string[] = [
+  'Se borra de internet la rutina, la dieta y los datos que publicaste para esta persona.',
+  'Si no hay internet, el retiro queda pendiente hasta que se envíe.',
+  'Acá conservás sus rutinas, su dieta, sus cobros y su historial.',
+];
+
 export type UploadCause = 'offline' | 'paused' | 'rejected' | 'sending';
 
 export type UploadStatus = Pick<PlatformStatus, 'outcome' | 'blockedServerChange'>;
@@ -111,6 +117,15 @@ function invitedView(
   };
 }
 
+const WITHDRAWN_DETAIL = 'Se borró de internet lo que le habías publicado.';
+
+const CODE_WAITING_DETAILS: Record<UploadCause, string> = {
+  offline: 'se sube solo cuando haya internet.',
+  paused: 'la sincronización está en pausa.',
+  rejected: 'hubo un problema al subirlo y se vuelve a intentar solo.',
+  sending: 'se está subiendo.',
+};
+
 const FIXED_ACCESS_VIEWS: Record<Exclude<AccessStatus, 'invited'>, AccessView> = {
   'not-invited': {
     tag: 'Sin invitar',
@@ -138,35 +153,73 @@ const FIXED_ACCESS_VIEWS: Record<Exclude<AccessStatus, 'invited'>, AccessView> =
   },
 };
 
-type AccessState = InvitationState & Pick<ClientSpaceStatus, 'access' | 'hasPendingRevocation'>;
+type AccessState = InvitationState &
+  Pick<ClientSpaceStatus, 'access' | 'hasPendingRevocation' | 'wasInvited'>;
+
+const isNewCodeWaiting = (space: AccessState, now: Date): boolean =>
+  space.invitationExpiresAt !== null &&
+  !space.isInvitationUploaded &&
+  !isPast(space.invitationExpiresAt, now);
 
 export function accessView(space: AccessState, cause: UploadCause, now: Date): AccessView {
   if (space.access === 'invited') return invitedView(space, now);
   const view = FIXED_ACCESS_VIEWS[space.access];
-  if (space.access !== 'revoked' || !space.hasPendingRevocation) return view;
+  if (space.access === 'active' && isNewCodeWaiting(space, now)) {
+    return {
+      ...view,
+      detail: `${view.detail} El código nuevo todavía no sirve: ${CODE_WAITING_DETAILS[cause]}`,
+    };
+  }
+  if (space.access !== 'revoked') return view;
+  if (!space.hasPendingRevocation) {
+    return space.wasInvited ? view : { ...view, tag: 'Retirado', detail: WITHDRAWN_DETAIL };
+  }
   return {
     ...view,
     tag: 'Retiro pendiente',
     tone: 'info',
     icon: 'clock-3',
-    detail: pendingRemovalDetail(cause),
+    detail: space.wasInvited
+      ? pendingRemovalDetail(cause)
+      : `${REMOVAL_DETAILS[cause]} Mientras tanto sigue guardado en internet.`,
   };
 }
 
 export const hasOpenAccess = ({
   access,
+  publishedAt,
   hasPendingRevocation,
   asksDeletion,
-}: Pick<ClientSpaceStatus, 'access' | 'hasPendingRevocation' | 'asksDeletion'>): boolean =>
-  access === 'invited' || access === 'active' || hasPendingRevocation || asksDeletion;
+}: Pick<
+  ClientSpaceStatus,
+  'access' | 'publishedAt' | 'hasPendingRevocation' | 'asksDeletion'
+>): boolean =>
+  access === 'invited' ||
+  access === 'active' ||
+  publishedAt !== null ||
+  hasPendingRevocation ||
+  asksDeletion;
+
+export const hasUnseenPublication = ({
+  access,
+  publishedAt,
+}: Pick<ClientSpaceStatus, 'access' | 'publishedAt'>): boolean =>
+  access === 'not-invited' && publishedAt !== null;
 
 export type FormerClientNotice = { title: string; detail: string };
 
 export function formerClientNotice(
   name: string,
-  { access, invitationExpiresAt }: Pick<ClientSpaceStatus, 'access' | 'invitationExpiresAt'>,
+  space: Pick<ClientSpaceStatus, 'access' | 'invitationExpiresAt' | 'publishedAt'>,
   now: Date,
 ): FormerClientNotice | null {
+  const { access, invitationExpiresAt } = space;
+  if (hasUnseenPublication(space)) {
+    return {
+      title: `${name} ya no es cliente, pero lo que le publicaste sigue en internet`,
+      detail: 'Nunca lo invitaste, así que no lo puede ver. Si ya no hace falta, retiralo.',
+    };
+  }
   const decision = 'Si ya no corresponde, revocalo; no se retira solo.';
   if (access === 'active') {
     return {
@@ -228,8 +281,8 @@ export type PublishView = {
   actionLabel: string;
 };
 
-type PublishedSpace = AccessState &
-  Pick<ClientSpaceStatus, 'publishedAt' | 'hasUnpublishedChanges' | 'isUploaded'>;
+type PublishedSpace = InvitationState &
+  Pick<ClientSpaceStatus, 'access' | 'publishedAt' | 'hasUnpublishedChanges' | 'isUploaded'>;
 
 function readyDetail(space: PublishedSpace, now: Date): string {
   if (space.access === 'active') return 'Tu cliente ya puede ver la última versión.';

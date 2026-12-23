@@ -14,7 +14,7 @@ import { usePlatform } from '../shared/PlatformProvider';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
 import { dayLabel, localDate } from '../shared/time-view';
-import { deletionRequestView } from '../status/platform-alerts-view';
+import { DELETION_WAITING_DETAIL, deletionRequestView } from '../status/platform-alerts-view';
 import type { ProgramEditing } from '../templates/ProgramBuilder';
 import { TemplatePickerDialog } from '../templates/TemplatePickerDialog';
 import { AssignedPrograms } from './AssignedPrograms';
@@ -29,6 +29,7 @@ import {
   COACH_NAME_EMPTY_CODE,
   formerClientNotice,
   hasOpenAccess,
+  hasUnseenPublication,
   newestFirst,
   pendingRemovalDetail,
   planRequestKey,
@@ -36,6 +37,7 @@ import {
   publishView,
   REVOKE_EFFECTS,
   uploadCause,
+  WITHDRAW_EFFECTS,
 } from './client-space-view';
 import { InvitationDialog } from './InvitationDialog';
 import { MealStrip } from './MealStrip';
@@ -73,6 +75,7 @@ export function ClientSpaceSection({
   const [load, setLoad] = useState<Load<ClientSpaceStatus>>({ status: 'loading' });
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [hasLoadProblem, setHasLoadProblem] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [showsAllWorkouts, setShowsAllWorkouts] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -92,7 +95,7 @@ export function ClientSpaceSection({
     setLoad((current) =>
       !outcome.ok && current.status === 'loaded' ? current : loadFrom(outcome),
     );
-    if (!outcome.ok) setFeedback({ tone: 'error', title: CLIENT_SPACE_LOAD_ERROR });
+    setHasLoadProblem(!outcome.ok);
   }, [contactId]);
 
   useEffect(() => {
@@ -127,6 +130,7 @@ export function ClientSpaceSection({
     if (!outcome) return;
     if (outcome.ok) {
       latestLoad.current++;
+      setHasLoadProblem(false);
       setLoad({ status: 'loaded', value: outcome.value });
       setDialog(null);
     } else if (outcome.code === COACH_NAME_EMPTY_CODE) {
@@ -208,8 +212,11 @@ export function ClientSpaceSection({
     space.deletionRequestedAt === null
       ? null
       : deletionRequestView(contact.name, space.deletionRequestedAt, now);
-  const revokeButton = access.canRevoke && (
-    <Button onClick={() => setDialog({ kind: 'revoke' })}>Revocar acceso</Button>
+  const isOnlyPublished = !isClient && hasUnseenPublication(space);
+  const canRevoke = access.canRevoke || isOnlyPublished;
+  const revokeLabel = isOnlyPublished ? 'Retirar lo publicado' : 'Revocar acceso';
+  const revokeButton = canRevoke && (
+    <Button onClick={() => setDialog({ kind: 'revoke' })}>{revokeLabel}</Button>
   );
   const blocker = publishBlocker(space);
   const canPublish = publication.state === 'nothing' || publication.state === 'changes';
@@ -229,7 +236,11 @@ export function ClientSpaceSection({
         <Notice
           tone="warning"
           title={deletion.title}
-          detail={`${deletion.detail} Al revocar el acceso se borra de internet todo lo suyo. Tus registros de esta computadora se conservan.`}
+          detail={
+            space.hasPendingRevocation
+              ? `${deletion.detail} ${DELETION_WAITING_DETAIL}`
+              : `${deletion.detail} Al revocar el acceso se borra de internet todo lo suyo. Tus registros de esta computadora se conservan.`
+          }
           action={revokeButton}
         />
       )}
@@ -246,6 +257,18 @@ export function ClientSpaceSection({
           tone="warning"
           title="Su acceso anterior todavía no se retiró"
           detail={pendingRemovalDetail(cause)}
+        />
+      )}
+      {hasLoadProblem && (
+        <Notice
+          tone="error"
+          title={CLIENT_SPACE_LOAD_ERROR}
+          detail="Lo que ves puede estar desactualizado."
+          action={
+            <Button icon="refresh-cw" onClick={() => void reload()}>
+              Reintentar
+            </Button>
+          }
         />
       )}
       {feedback && <Notice tone={feedback.tone} title={feedback.title} />}
@@ -306,9 +329,9 @@ export function ClientSpaceSection({
                 {access.inviteLabel}
               </Button>
             )}
-            {access.canRevoke && (
+            {canRevoke && !formerNotice && (
               <Button variant="danger" onClick={() => setDialog({ kind: 'revoke' })}>
-                Revocar acceso
+                {revokeLabel}
               </Button>
             )}
           </div>
@@ -456,15 +479,19 @@ export function ClientSpaceSection({
       )}
       {dialog?.kind === 'revoke' && (
         <ConfirmDialog
-          title={`¿Revocar el acceso de ${contact.name}?`}
-          confirmLabel="Revocar y borrar lo publicado"
+          title={
+            isOnlyPublished
+              ? `¿Retirar lo publicado para ${contact.name}?`
+              : `¿Revocar el acceso de ${contact.name}?`
+          }
+          confirmLabel={isOnlyPublished ? revokeLabel : 'Revocar y borrar lo publicado'}
           isBusy={busy === 'revoke'}
           onCancel={() => setDialog(null)}
           onConfirm={() =>
             void changeSpace('revoke', () => platformApi.revokeClient({ contactId }))
           }
         >
-          <EffectList effects={REVOKE_EFFECTS} />
+          <EffectList effects={isOnlyPublished ? WITHDRAW_EFFECTS : REVOKE_EFFECTS} />
         </ConfirmDialog>
       )}
     </section>

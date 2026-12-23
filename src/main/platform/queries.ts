@@ -14,6 +14,7 @@ import {
   findAccess,
   findLatestInvitation,
   hasPendingRevocation,
+  wasEverInvited,
 } from './access-repository';
 import {
   accessDisabled,
@@ -65,6 +66,7 @@ export function readClientSpace(
     contactId,
     access: accessStatusOf(access, invitation !== undefined),
     hasPendingRevocation: hasPendingRevocation(db, contactId),
+    wasInvited: wasEverInvited(db, contactId),
     invitationExpiresAt: invitation?.expires_at ?? null,
     isInvitationUploaded: (invitation?.uploaded_at ?? null) !== null,
     sharesBilling: access?.shares_billing === 1,

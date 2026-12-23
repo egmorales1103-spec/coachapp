@@ -5,6 +5,7 @@ import {
   billingDetail,
   formerClientNotice,
   hasOpenAccess,
+  hasUnseenPublication,
   invitationUpload,
   mealStrip,
   mealTotalLabel,
@@ -94,6 +95,7 @@ const OPEN = {
   hasPendingRevocation: false,
   invitationExpiresAt: null,
   isInvitationUploaded: false,
+  wasInvited: true,
 } as const;
 
 describe('acceso del cliente', () => {
@@ -168,15 +170,52 @@ describe('acceso del cliente', () => {
 
   test('a un ex cliente se le ofrece revocar solo si el acceso sigue abierto', () => {
     const noticeFor = (access: 'not-invited' | 'invited' | 'active' | 'revoked') =>
-      formerClientNotice('Ana', { access, invitationExpiresAt: hoursFromNow(5) }, NOW);
+      formerClientNotice(
+        'Ana',
+        { access, invitationExpiresAt: hoursFromNow(5), publishedAt: null },
+        NOW,
+      );
     expect(noticeFor('active')?.title).toBe('Ana ya no es cliente, pero todavía puede entrar');
     expect(noticeFor('invited')?.detail).toContain('invitación sin usar');
     expect(noticeFor('revoked')).toBeNull();
     expect(noticeFor('not-invited')).toBeNull();
-    const closed = { access: 'revoked', hasPendingRevocation: false, asksDeletion: false } as const;
+    const closed = {
+      access: 'revoked',
+      publishedAt: null,
+      hasPendingRevocation: false,
+      asksDeletion: false,
+    } as const;
     expect(hasOpenAccess(closed)).toBe(false);
     expect(hasOpenAccess({ ...closed, hasPendingRevocation: true })).toBe(true);
     expect(hasOpenAccess({ ...closed, asksDeletion: true })).toBe(true);
+  });
+
+  test('a un ex cliente sin invitar se le ofrece retirar lo publicado', () => {
+    const published = { access: 'not-invited', publishedAt: hoursFromNow(-2) } as const;
+    expect(
+      formerClientNotice('Ana', { ...published, invitationExpiresAt: null }, NOW)?.title,
+    ).toContain('lo que le publicaste sigue en internet');
+    expect(hasUnseenPublication(published)).toBe(true);
+    expect(hasUnseenPublication({ ...published, publishedAt: null })).toBe(false);
+    expect(hasOpenAccess({ ...published, hasPendingRevocation: false, asksDeletion: false })).toBe(
+      true,
+    );
+    const withdrawn = { ...OPEN, access: 'revoked', wasInvited: false } as const;
+    expect(accessView(withdrawn, 'offline', NOW).tag).toBe('Retirado');
+    const pending = accessView({ ...withdrawn, hasPendingRevocation: true }, 'offline', NOW);
+    expect(pending.detail).toBe(
+      'Se retira cuando haya internet. Mientras tanto sigue guardado en internet.',
+    );
+  });
+
+  test('un código nuevo sin subir se avisa aunque el cliente ya haya entrado', () => {
+    const waiting = { ...OPEN, invitationExpiresAt: hoursFromNow(5) };
+    expect(accessView(waiting, 'offline', NOW).detail).toContain(
+      'El código nuevo todavía no sirve: se sube solo cuando haya internet.',
+    );
+    expect(accessView({ ...waiting, isInvitationUploaded: true }, 'offline', NOW).detail).toBe(
+      'Ya entró a su espacio desde el celular.',
+    );
   });
 
   test('dejar de compartir cobros queda pendiente hasta que sube', () => {

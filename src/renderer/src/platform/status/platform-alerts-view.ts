@@ -1,6 +1,7 @@
 import {
   type BlockedServerChange,
   COACH_NAME_MISSING_MESSAGE,
+  type DeletionRequest,
   type PlatformStatus,
   type UnknownAccess,
 } from '../../../../shared/platform/coach-ipc';
@@ -94,6 +95,17 @@ export function deletionRequestView(
         ? `El plazo de ${term} venció ${when}.`
         : `Lo pidió ${elapsedLabel(requestedAt, now)}. El plazo de ${term} vence ${when}.`,
   };
+}
+
+export const DELETION_WAITING_DETAIL =
+  'Ya pediste el retiro; se cumple cuando se confirme en internet.';
+
+export function pendingDeletionView(
+  { contactName, requestedAt, isBeingRemoved }: DeletionRequest,
+  now: Date,
+): DeletionRequestView {
+  const view = deletionRequestView(contactName, requestedAt, now);
+  return isBeingRemoved ? { ...view, detail: `${view.detail} ${DELETION_WAITING_DETAIL}` } : view;
 }
 
 export const deletionRequestsNotice = (count: number): string =>

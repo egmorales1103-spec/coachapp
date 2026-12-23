@@ -33,6 +33,7 @@ import {
   workoutFinished,
 } from './local-operations';
 import {
+  asksDeletion,
   EMPTY_DATA,
   heldCount,
   knownEventsOf,
@@ -56,6 +57,7 @@ export interface ClientState {
   workout: WorkoutSession | null;
   heldRecords: number;
   unmatchedRecords: number;
+  hasUnmatchedDeletion: boolean;
   isSignOutPending: boolean;
   isSpaceFull: boolean;
   isUnsaved: boolean;
@@ -79,6 +81,8 @@ interface StoreOptions {
   now?: () => Date;
   isNetworkUp?: () => boolean;
 }
+
+export type DeletionResult = 'confirmed' | 'waiting' | 'at-risk';
 
 export type ChangeResult = 'saved' | 'unsaved' | 'replaced';
 
@@ -142,6 +146,7 @@ export class ClientStore {
     workout: null,
     heldRecords: 0,
     unmatchedRecords: 0,
+    hasUnmatchedDeletion: false,
     isSignOutPending: false,
     isSpaceFull: false,
     isUnsaved: false,
@@ -183,6 +188,7 @@ export class ClientStore {
       workout: data.workout,
       heldRecords: heldCount(data.held),
       unmatchedRecords: heldCount(unmatchedHeld(data)),
+      hasUnmatchedDeletion: asksDeletion(unmatchedHeld(data).flatMap(({ events }) => events)),
       isSignOutPending: data.isSignOutPending,
       ...changes,
     });
@@ -550,7 +556,7 @@ export class ClientStore {
     return result;
   }
 
-  async requestDeletion(): Promise<boolean> {
+  async requestDeletion(): Promise<DeletionResult> {
     const isAsked = () => this.#data.queue.some(({ event }) => event.type === 'deletion-request');
     if (!isAsked()) {
       await this.record({
@@ -559,8 +565,9 @@ export class ClientStore {
         requestedAt: this.#now().toISOString(),
       });
     }
-    if (this.#unsaved) await this.resumeSync();
-    return !this.#unsaved || !isAsked();
+    await this.resumeSync();
+    if (!isAsked()) return 'confirmed';
+    return this.#unsaved ? 'at-risk' : 'waiting';
   }
 
   async #changeWorkout(next: WorkoutSession | null, isCheckpoint: boolean): Promise<void> {

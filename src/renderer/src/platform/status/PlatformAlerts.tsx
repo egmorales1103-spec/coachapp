@@ -8,8 +8,8 @@ import { usePlatform } from '../shared/PlatformProvider';
 import styles from './PlatformAlerts.module.css';
 import {
   deletionRequestsNotice,
-  deletionRequestView,
   isCoachNameMissing,
+  pendingDeletionView,
   SERVER_CHANGE_LABEL,
   serverChangeView,
   unknownAccessesNotice,
@@ -67,7 +67,7 @@ export function PlatformAlerts({ showsReminders, onReview, onOpenContact }: Plat
       {deletion && otherDeletions.length === 0 && (
         <Notice
           tone="warning"
-          {...deletionRequestView(deletion.contactName, deletion.requestedAt, new Date())}
+          {...pendingDeletionView(deletion, new Date())}
           action={<Button onClick={() => onOpenContact(deletion.contactId)}>Ver ficha</Button>}
         />
       )}
@@ -75,9 +75,7 @@ export function PlatformAlerts({ showsReminders, onReview, onOpenContact }: Plat
         <Notice
           tone="warning"
           title={deletionRequestsNotice(deletionRequests.length)}
-          detail={
-            deletionRequestView(deletion.contactName, deletion.requestedAt, new Date()).detail
-          }
+          detail={pendingDeletionView(deletion, new Date()).detail}
           action={<Button onClick={onReview}>Revisar</Button>}
         />
       )}

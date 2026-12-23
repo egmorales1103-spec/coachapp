@@ -50,7 +50,11 @@ export function ensureAccess(db: AppDatabase, contactId: number, uid: string): A
 export function renewRevokedAccess(db: AppDatabase, contactId: number, uid: string): void {
   db.prepare<[string, number]>(
     `UPDATE client_access SET uid = ?, revision = 0, uploaded_revision = 0, snapshot = NULL,
-       published_at = NULL, joined_at = NULL, revoked_at = NULL, deletion_requested_at = NULL
+       published_at = NULL, joined_at = NULL, revoked_at = NULL,
+       deletion_requested_at = CASE WHEN EXISTS (
+         SELECT 1 FROM client_revocations r
+         WHERE r.contact_id = client_access.contact_id AND r.uploaded_at IS NULL
+       ) THEN deletion_requested_at END
      WHERE contact_id = ? AND revoked_at IS NOT NULL`,
   ).run(uid, contactId);
 }
@@ -63,13 +67,14 @@ export interface Revocation {
 
 export function revokeAccess(db: AppDatabase, { uid, at, uploadedAt }: Revocation): void {
   const contactId = db
-    .prepare<[string, string], number>(
+    .prepare<[string, string | null, string], number>(
       `UPDATE client_access SET revoked_at = ?, snapshot = NULL, published_at = NULL,
-         shares_billing = 0, joined_at = NULL, deletion_requested_at = NULL
+         shares_billing = 0, joined_at = NULL,
+         deletion_requested_at = CASE WHEN ? IS NULL THEN deletion_requested_at END
        WHERE uid = ? AND revoked_at IS NULL RETURNING contact_id`,
     )
     .pluck()
-    .get(at, uid);
+    .get(at, uploadedAt, uid);
   if (contactId === undefined) return;
   db.prepare<[string, number, string, string | null]>(
     `INSERT INTO client_revocations (uid, contact_id, revoked_at, uploaded_at) VALUES (?, ?, ?, ?)
@@ -182,14 +187,27 @@ export function hasPendingRevocation(db: AppDatabase, contactId: number): boolea
   );
 }
 
+export function wasEverInvited(db: AppDatabase, contactId: number): boolean {
+  return (
+    db
+      .prepare<[number], number>('SELECT 1 FROM client_invitations WHERE contact_id = ? LIMIT 1')
+      .pluck()
+      .get(contactId) !== undefined
+  );
+}
+
 export function listDeletionRequests(db: AppDatabase): DeletionRequest[] {
   return db
-    .prepare<[], DeletionRequest>(
+    .prepare<[], Omit<DeletionRequest, 'isBeingRemoved'>>(
       `SELECT a.contact_id AS contactId, c.name AS contactName, a.deletion_requested_at AS requestedAt
        FROM client_access a JOIN contacts c ON c.id = a.contact_id
        WHERE a.deletion_requested_at IS NOT NULL ORDER BY a.deletion_requested_at, a.contact_id`,
     )
-    .all();
+    .all()
+    .map((request) => ({
+      ...request,
+      isBeingRemoved: hasPendingRevocation(db, request.contactId),
+    }));
 }
 
 export function countAccessesOnServer(db: AppDatabase): number {
@@ -206,10 +224,18 @@ export function countAccessesOnServer(db: AppDatabase): number {
 }
 
 export function markRevocationSent(db: AppDatabase, id: number, at: string): void {
-  db.prepare<[string, number]>('UPDATE client_revocations SET uploaded_at = ? WHERE id = ?').run(
-    at,
-    id,
-  );
+  db.transaction(() => {
+    const contactId = db
+      .prepare<[string, number], number | null>(
+        'UPDATE client_revocations SET uploaded_at = ? WHERE id = ? RETURNING contact_id',
+      )
+      .pluck()
+      .get(at, id);
+    if (typeof contactId !== 'number' || hasPendingRevocation(db, contactId)) return;
+    db.prepare<[number]>(
+      'UPDATE client_access SET deletion_requested_at = NULL WHERE contact_id = ?',
+    ).run(contactId);
+  }).immediate();
 }
 
 const PENDING_INVITATIONS = `
