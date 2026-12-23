@@ -34,6 +34,19 @@ const anaSkipped: SkippedMembershipSummary = {
   reasons: [{ code: 'date-invalid', message: 'La fecha no existe en el calendario.' }],
 };
 
+const oldStartSkipped: SkippedMembershipSummary = {
+  membershipId: 7,
+  contactName: 'Carla',
+  planName: 'Plan mensual',
+  reasons: [
+    {
+      code: 'date-out-of-range',
+      message:
+        'La fecha está fuera del rango que acepta la app: el año tiene que estar entre 2000 y 2100.',
+    },
+  ],
+};
+
 const luisSkipped: SkippedMembershipSummary = {
   membershipId: 9,
   contactName: 'Luis',
@@ -63,6 +76,14 @@ describe('generationNoticeView, membresías omitidas', () => {
       detail: SKIPPED_DETAIL,
       items: [{ membershipId: 4, text: 'Ana (Plan mensual): fecha de inicio no válida' }],
     });
+  });
+
+  it('una fecha de inicio fuera de rango usa su propia etiqueta, no el código', () => {
+    expect(generationNoticeView(ok({ ...cleanSummary, skipped: [oldStartSkipped] }))).toMatchObject(
+      {
+        items: [{ membershipId: 7, text: 'Carla (Plan mensual): fecha de inicio fuera de rango' }],
+      },
+    );
   });
 
   it('varias omitidas aparecen todas, sin repetir motivos', () => {
