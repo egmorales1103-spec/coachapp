@@ -1,0 +1,76 @@
+import type { ClientEvent, SequencedEvent } from './client-events';
+import type { VersionedSnapshot } from './snapshot';
+
+export const API_VERSION = 1;
+export const CONSENT_VERSION = 1;
+export const EVENTS_PAGE_SIZE = 100;
+export const MAX_REQUEST_BYTES = 1_500_000;
+export const EVENTS_BATCH_BYTES = 500_000;
+
+export const COACH_API = {
+  enroll: '/api/coach/enroll',
+  status: '/api/coach/status',
+  events: '/api/coach/events',
+  acknowledge: '/api/coach/events/ack',
+  snapshot: (clientId: string) => `/api/coach/clients/${clientId}/snapshot`,
+  invitation: (clientId: string) => `/api/coach/clients/${clientId}/invitation`,
+  access: (clientId: string) => `/api/coach/clients/${clientId}/access`,
+} as const;
+
+export const CLIENT_API = {
+  redeem: '/api/client/redeem',
+  me: '/api/client/me',
+  consent: '/api/client/consent',
+  events: '/api/client/events',
+  export: '/api/client/export',
+  logout: '/api/client/logout',
+} as const;
+
+export interface ApiFailure {
+  error: { code: string; message: string };
+}
+
+export interface EnrollRequest {
+  enrollmentKey: string;
+}
+
+export interface EnrollResponse {
+  token: string;
+}
+
+export interface SnapshotAccepted {
+  revision: number;
+}
+
+export interface StaleRevisionFailure extends ApiFailure {
+  currentRevision: number;
+}
+
+export interface InvitationRequest {
+  id: string;
+  codeHash: string;
+  expiresAt: string;
+}
+
+export interface EventsPage {
+  events: SequencedEvent[];
+  hasMore: boolean;
+}
+
+export interface AcknowledgeRequest {
+  through: number;
+}
+
+export interface RedeemRequest {
+  code: string;
+}
+
+export interface ClientSpace {
+  consentVersion: number | null;
+  published: VersionedSnapshot | null;
+  events: ClientEvent[];
+}
+
+export interface EventsAccepted {
+  accepted: string[];
+}

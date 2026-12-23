@@ -1,0 +1,124 @@
+import type { Result } from '../result';
+import type { LoggedSet } from './client-events';
+import type { ProgramContent, ProgramKind } from './programs';
+
+export type Program = ProgramContent & {
+  id: number;
+  uid: string;
+  name: string;
+  contactId: number | null;
+  updatedAt: string;
+};
+
+export type AccessStatus = 'not-invited' | 'invited' | 'active' | 'revoked';
+export type SyncOutcome = 'never' | 'synced' | 'offline' | 'rejected';
+
+export interface PlatformStatus {
+  isEnabled: boolean;
+  serverUrl: string | null;
+  coachName: string;
+  pendingUploads: number;
+  lastSyncedAt: string | null;
+  outcome: SyncOutcome;
+  message: string | null;
+}
+
+export interface Invitation {
+  code: string;
+  link: string;
+  expiresAt: string;
+  isUploaded: boolean;
+}
+
+export interface WorkoutResult {
+  uid: string;
+  contactId: number;
+  contactName: string;
+  routineName: string;
+  dayName: string;
+  performedOn: string;
+  startedAt: string;
+  finishedAt: string;
+  plannedSets: number;
+  sets: LoggedSet[];
+}
+
+export interface MealCompliance {
+  date: string;
+  done: number;
+  planned: number;
+}
+
+export interface PlanRequest {
+  uid: string;
+  contactId: number;
+  contactName: string;
+  planName: string;
+  requestedAt: string;
+  resolvedAt: string | null;
+}
+
+export interface ClientSpaceStatus {
+  contactId: number;
+  access: AccessStatus;
+  invitationExpiresAt: string | null;
+  sharesBilling: boolean;
+  publishedAt: string | null;
+  isUploaded: boolean;
+  hasUnpublishedChanges: boolean;
+  asksDeletion: boolean;
+  routines: Program[];
+  diet: Program | null;
+  workouts: WorkoutResult[];
+  meals: MealCompliance[];
+  planRequests: PlanRequest[];
+}
+
+export interface PlatformActivity {
+  workouts: WorkoutResult[];
+  planRequests: PlanRequest[];
+}
+
+export const PLATFORM_IPC = {
+  programsList: 'programs:list',
+  programsCreate: 'programs:create',
+  programsUpdate: 'programs:update',
+  programsArchive: 'programs:archive',
+  programsAssign: 'programs:assign',
+  programsSaveAsTemplate: 'programs:saveAsTemplate',
+  platformStatus: 'platform:status',
+  platformSync: 'platform:sync',
+  platformRename: 'platform:rename',
+  platformActivity: 'platform:activity',
+  platformClient: 'platform:client',
+  platformInvite: 'platform:invite',
+  platformRevoke: 'platform:revoke',
+  platformPublish: 'platform:publish',
+  platformShareBilling: 'platform:shareBilling',
+  platformResolveRequest: 'platform:resolveRequest',
+} as const;
+
+export const PLATFORM_EVENTS = { statusChanged: 'platform:statusChanged' } as const;
+
+export interface PlatformApi {
+  listPrograms(input: { kind: ProgramKind }): Promise<Result<Program[]>>;
+  createProgram(input: unknown): Promise<Result<Program>>;
+  updateProgram(input: unknown): Promise<Result<Program>>;
+  archiveProgram(input: { id: number }): Promise<Result<null>>;
+  assignProgram(input: { id: number; contactId: number }): Promise<Result<Program>>;
+  saveProgramAsTemplate(input: { id: number; name: string }): Promise<Result<Program>>;
+  getPlatformStatus(): Promise<Result<PlatformStatus>>;
+  syncPlatform(): Promise<Result<PlatformStatus>>;
+  renameCoach(input: { name: string }): Promise<Result<PlatformStatus>>;
+  getPlatformActivity(): Promise<Result<PlatformActivity>>;
+  getClientSpace(input: { contactId: number }): Promise<Result<ClientSpaceStatus>>;
+  inviteClient(input: { contactId: number }): Promise<Result<Invitation>>;
+  revokeClient(input: { contactId: number }): Promise<Result<ClientSpaceStatus>>;
+  publishClient(input: { contactId: number }): Promise<Result<ClientSpaceStatus>>;
+  setBillingShared(input: {
+    contactId: number;
+    isShared: boolean;
+  }): Promise<Result<ClientSpaceStatus>>;
+  resolvePlanRequest(input: { uid: string }): Promise<Result<ClientSpaceStatus>>;
+  onPlatformStatus(listener: (status: Result<PlatformStatus>) => void): () => void;
+}
