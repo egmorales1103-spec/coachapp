@@ -17,7 +17,7 @@ export type ProgramKind = (typeof PROGRAM_KINDS)[number];
 
 export const PROGRAM_LIMITS = {
   name: 80,
-  days: 14,
+  days: 7,
   exercisesPerDay: 30,
   sets: 20,
   reps: 100,

@@ -791,9 +791,10 @@ describe('removing the plain copies only when the open database holds data', () 
     expect(unencryptedCopiesIn()).toEqual([]);
   });
 
-  it('does not count the seeded app_state row as data', async () => {
+  it('does not count the app_state and platform_settings rows as data', async () => {
     const unlocked = await protectExisting({ contacts: 0, plans: 0 });
     expect(unlocked.db.prepare('SELECT COUNT(*) FROM app_state').pluck().get()).toBe(1);
+    unlocked.db.prepare('INSERT INTO platform_settings (id) VALUES (1)').run();
     unlocked.db.close();
     track(await newSession().unlock({ password: PASSWORD })).db.close();
     expect(unencryptedCopiesIn()).toEqual([COPY_NAME]);

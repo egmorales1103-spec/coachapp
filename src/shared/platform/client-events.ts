@@ -19,7 +19,7 @@ import { PROGRAM_LIMITS } from './programs';
 
 export const EVENT_LIMITS = {
   batch: 50,
-  setsPerWorkout: 600,
+  setsPerWorkout: 300,
   loadGrams: 1_000_000,
   reps: 1000,
 } as const;
