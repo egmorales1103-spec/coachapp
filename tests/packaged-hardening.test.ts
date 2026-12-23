@@ -70,6 +70,24 @@ describe('parámetros que abren la depuración', () => {
     '--remote-debugging-pipe',
     '--remote-debugging-pipe=cbor',
     '/Remote-Debugging-Pipe',
+    '--gpu-launcher=malware.exe',
+    '--gpu-launcher',
+    '-gpu-launcher=malware.exe',
+    '/GPU-Launcher=malware.exe',
+    '  --gpu-launcher=malware.exe ',
+    '--renderer-cmd-prefix=malware.exe',
+    '-renderer-cmd-prefix=malware.exe',
+    '/Renderer-Cmd-Prefix=malware.exe',
+    '--utility-cmd-prefix=malware.exe',
+    '-utility-cmd-prefix=malware.exe',
+    '/Utility-Cmd-Prefix=malware.exe',
+    '--browser-subprocess-path=malware.exe',
+    '-browser-subprocess-path=malware.exe',
+    '/Browser-Subprocess-Path=malware.exe',
+    '--no-sandbox',
+    '-no-sandbox',
+    '/No-Sandbox',
+    '--NO-SANDBOX',
   ])('rechaza %j en la app instalada', (argument) => {
     expect(launch(argument)).toBe(true);
   });
@@ -81,6 +99,9 @@ describe('parámetros que abren la depuración', () => {
     'C:\\datos\\remote-debugging-port',
     '--remote-debugging-portal',
     '--x-remote-debugging-port=1',
+    'C:\\datos\\gpu-launcher\\app.exe',
+    '--carpeta=C:\\datos\\gpu-launcher',
+    '--no-sandboxed',
     '',
   ])('deja abrir con %j', (argument) => {
     expect(launch(argument)).toBe(false);
