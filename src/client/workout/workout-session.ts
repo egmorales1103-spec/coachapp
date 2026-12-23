@@ -24,8 +24,19 @@ export type WorkoutStep =
   | { type: 'set'; entryId: string; setNumber: number }
   | { type: 'skip'; entryId: string };
 
+export interface WorkoutRevision {
+  version: number;
+  writer: string;
+}
+
+export const isSameRevision = (
+  first: WorkoutRevision | null,
+  second: WorkoutRevision | null,
+): boolean => first?.version === second?.version && first?.writer === second?.writer;
+
 export interface WorkoutSession {
   id: string;
+  revision: WorkoutRevision;
   routineId: string;
   routineName: string;
   dayId: string;
@@ -99,10 +110,14 @@ export function stageOf(session: WorkoutSession): WorkoutStage {
   return session.rest ? 'rest' : 'set';
 }
 
+const EXACT_LOAD =
+  /^(?:(?:empez[aá]|empieza|empezar|comenz[aá]) con )?(\d{1,3}(?:[.,]\d{1,2})?) ?(?:kg|kilos?)\.?$/i;
+
 export function loadFromHint(hint: string): number | null {
-  const match = /(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg|kilos?)\b/i.exec(hint);
-  if (!match?.[1]) return null;
-  return Math.round(Number(match[1].replace(',', '.')) * 1000);
+  const [, kilos] = EXACT_LOAD.exec(hint.trim().replace(/\s+/g, ' ')) ?? [];
+  if (!kilos) return null;
+  const grams = Math.round(Number(kilos.replace(',', '.')) * 1000);
+  return grams > 0 ? grams : null;
 }
 
 export const referenceSet = (
@@ -142,6 +157,7 @@ export function startWorkout(options: StartOptions): WorkoutSession {
   if (!first) throw new Error('El día no tiene ejercicios');
   const session: WorkoutSession = {
     id: options.id,
+    revision: { version: 0, writer: '' },
     routineId: routine.id,
     routineName: routine.name,
     dayId: day.id,

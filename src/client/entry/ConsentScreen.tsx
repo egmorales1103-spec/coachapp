@@ -45,8 +45,7 @@ function WithoutAccepting({ isDisabled }: { isDisabled: boolean }) {
   const { store } = useServices();
   const { events, queue } = useClientState();
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null);
-  const [hasJustAsked, setHasJustAsked] = useState(false);
-  const hasAskedDeletion = hasJustAsked || deletionRequestedOn(events) !== null;
+  const hasAskedDeletion = deletionRequestedOn(events) !== null;
   const isWaitingToSend = queue.some(({ event }) => event.type === 'deletion-request');
   const close = () => setOpenSheet(null);
   return (
@@ -79,9 +78,7 @@ function WithoutAccepting({ isDisabled }: { isDisabled: boolean }) {
         No acepto, salir
       </Button>
       {openSheet === 'export' && <ExportSheet onClose={close} />}
-      {openSheet === 'deletion' && (
-        <DeletionSheet onClose={close} onRequested={() => setHasJustAsked(true)} />
-      )}
+      {openSheet === 'deletion' && <DeletionSheet onClose={close} />}
       {openSheet === 'sign-out' && <SignOutSheet onClose={close} />}
     </section>
   );
@@ -95,10 +92,12 @@ export function ConsentScreen() {
   const accept = async () => {
     setIsAccepting(true);
     setError(null);
-    const result = await store.acceptConsent();
-    if (result.ok) return;
-    setIsAccepting(false);
-    setError(result.errors[0]?.message ?? null);
+    try {
+      const result = await store.acceptConsent();
+      if (!result.ok) setError(result.errors[0]?.message ?? null);
+    } finally {
+      setIsAccepting(false);
+    }
   };
 
   return (

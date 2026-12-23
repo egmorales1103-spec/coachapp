@@ -28,7 +28,7 @@ interface EntryScreenProps {
 
 export function EntryScreen({ initialCode, onEntering }: EntryScreenProps) {
   const { store } = useServices();
-  const { entryReason, heldRecords, isOffline } = useClientState();
+  const { entryReason, heldRecords, isOffline, isSignOutPending } = useClientState();
   const [code, setCode] = useState(initialCode);
   const [error, setError] = useState<string | null>(null);
   const [isEntering, setIsEntering] = useState(false);
@@ -44,13 +44,13 @@ export function EntryScreen({ initialCode, onEntering }: EntryScreenProps) {
     }
     setError(null);
     setIsEntering(true);
-    const result = await store.enter(parsed.value);
-    if (result.ok) {
-      onEntering();
-      return;
+    try {
+      const result = await store.enter(parsed.value);
+      if (result.ok) onEntering();
+      else setError(result.errors[0]?.message ?? null);
+    } finally {
+      setIsEntering(false);
     }
-    setIsEntering(false);
-    setError(result.errors[0]?.message ?? null);
   };
 
   return (
@@ -62,12 +62,20 @@ export function EntryScreen({ initialCode, onEntering }: EntryScreenProps) {
           : LEADS[entryReason]
       }
     >
+      {isSignOutPending && (
+        <div className={styles.held}>
+          <Message
+            title="Falta avisarle al servidor"
+            detail="Tu sesión se cierra también allá en cuanto haya conexión. Dejá la app abierta o volvé a abrirla con internet."
+          />
+        </div>
+      )}
       {heldRecords > 0 && (
         <div className={styles.held}>
           <Message
             tone="warning"
             title={`${countOf(heldRecords, 'registro quedó', 'registros quedaron')} sin enviar`}
-            detail="Se envían cuando volvás a entrar. Si entra otra persona, se borran."
+            detail="Se envían cuando volvás a entrar a tu espacio. Si el espacio es otro, te avisamos antes de borrarlos."
           >
             <Button onClick={() => void store.discardHeld()}>Borrar ahora</Button>
           </Message>

@@ -21,6 +21,17 @@ export function doneMealsOn(events: readonly ClientEvent[], date: IsoDate): Read
   return new Set([...latest].filter(([, { isDone }]) => isDone).map(([mealId]) => mealId));
 }
 
+export function nextChangeAt(
+  events: readonly ClientEvent[],
+  { mealId, date, now }: { mealId: string; date: IsoDate; now: Date },
+): string {
+  const known = events
+    .filter((event) => event.type === 'meal-check')
+    .filter((event) => event.mealId === mealId && event.checkedOn === date)
+    .map(({ changedAt }) => Date.parse(changedAt) + 1);
+  return new Date(Math.max(now.getTime(), ...known)).toISOString();
+}
+
 export function weekOf(today: IsoDate): IsoDate[] {
   const monday = addDays(today, 1 - weekdayOf(today));
   return Array.from({ length: 7 }, (_, offset) => addDays(monday, offset));

@@ -56,19 +56,20 @@ function RequestSheet({ plan, onClose }: { plan: PublishedPlan; onClose: () => v
   const request = async () => {
     setIsSending(true);
     try {
-      await store.record({
+      const result = await store.record({
         type: 'plan-request',
         id: crypto.randomUUID(),
         planId: plan.id,
         planName: plan.name,
         requestedAt: new Date().toISOString(),
       });
+      onClose();
+      if (result !== 'saved') return;
       store.announce(
         isOffline
           ? 'Pedido guardado. Se envía cuando vuelva la conexión.'
           : `Pedido registrado: ${plan.name}.`,
       );
-      onClose();
     } finally {
       setIsSending(false);
     }

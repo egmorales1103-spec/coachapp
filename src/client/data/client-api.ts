@@ -9,6 +9,7 @@ import {
 import { type ClientEvent, parseClientEvent } from '../../shared/platform/client-events';
 import {
   field,
+  InputError,
   readInteger,
   readList,
   readRecord,
@@ -96,7 +97,13 @@ const readJsonWith =
     return toResult(() => read(input));
   };
 
-const ignoreBody = async (): Promise<Result<null>> => ({ ok: true, value: null });
+function readDone(input: unknown): null {
+  const reply = readRecord(input, 'Respuesta');
+  if (Object.keys(reply).length > 0) {
+    throw new InputError('reply-invalid', 'La respuesta no es la esperada.');
+  }
+  return null;
+}
 
 export class ClientApi {
   readonly #fetch: typeof fetch;
@@ -153,7 +160,7 @@ export class ClientApi {
 
   redeem(code: string): Promise<ApiOutcome<null>> {
     const body: RedeemRequest = { code };
-    return this.#request({ path: CLIENT_API.redeem, body, read: ignoreBody });
+    return this.#request({ path: CLIENT_API.redeem, body, read: readJsonWith(readDone) });
   }
 
   loadSpace(): Promise<ApiOutcome<ClientSpace>> {
@@ -162,7 +169,7 @@ export class ClientApi {
 
   consent(): Promise<ApiOutcome<null>> {
     const body: ConsentRequest = { version: CONSENT_VERSION };
-    return this.#request({ path: CLIENT_API.consent, body, read: ignoreBody });
+    return this.#request({ path: CLIENT_API.consent, body, read: readJsonWith(readDone) });
   }
 
   sendEvents(events: readonly ClientEvent[]): Promise<ApiOutcome<EventsAccepted>> {
@@ -181,6 +188,6 @@ export class ClientApi {
   }
 
   logout(): Promise<ApiOutcome<null>> {
-    return this.#request({ path: CLIENT_API.logout, body: {}, read: ignoreBody });
+    return this.#request({ path: CLIENT_API.logout, body: {}, read: readJsonWith(readDone) });
   }
 }

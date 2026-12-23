@@ -5,6 +5,7 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 export class AppUpdate {
   #registration: ServiceWorkerRegistration | null = null;
   #isReady = false;
+  #isApplying = false;
   readonly #listeners = new Set<() => void>();
 
   readonly isReady = (): boolean => this.#isReady;
@@ -29,10 +30,12 @@ export class AppUpdate {
 
   async register(): Promise<void> {
     if (!('serviceWorker' in navigator)) return;
-    const hadController = navigator.serviceWorker.controller !== null;
+    let isControlled = navigator.serviceWorker.controller !== null;
     let isReloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || isReloading) return;
+      const isFirstControl = !isControlled && !this.#isApplying;
+      isControlled = true;
+      if (isFirstControl || isReloading) return;
       isReloading = true;
       window.location.reload();
     });
@@ -49,6 +52,7 @@ export class AppUpdate {
   }
 
   apply(): void {
+    this.#isApplying = true;
     this.#registration?.waiting?.postMessage(ACTIVATE_MESSAGE);
   }
 }

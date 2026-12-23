@@ -31,6 +31,7 @@ install.listen();
 window.addEventListener('online', () => void store.resumeSync());
 window.addEventListener('offline', () => void store.sync());
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void store.retrySaving();
   const isTraining = window.location.hash.startsWith('#/entrenar');
   if (document.visibilityState === 'visible' && !isTraining) void store.resumeSync();
 });

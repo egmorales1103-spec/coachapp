@@ -3,6 +3,7 @@ import type { PublishedDiet } from '../../shared/platform/snapshot';
 import type { IsoDate } from '../../shared/rules/date';
 import { useServices } from '../shell/client-context';
 import { Icon } from '../ui/Icon';
+import { nextChangeAt } from './diet-view';
 import styles from './MealCheck.module.css';
 
 interface MealCheckProps {
@@ -23,7 +24,11 @@ export function MealCheck({ diet, meal, date, isDone }: MealCheckProps) {
       mealName: meal.name,
       checkedOn: date,
       isDone: !isDone,
-      changedAt: new Date().toISOString(),
+      changedAt: nextChangeAt(store.getState().events, {
+        mealId: meal.id,
+        date,
+        now: new Date(),
+      }),
     });
   return (
     <button

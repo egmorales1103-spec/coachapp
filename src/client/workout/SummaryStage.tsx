@@ -24,7 +24,8 @@ export function SummaryStage({ session }: { session: WorkoutSession }) {
   const save = async () => {
     setIsSaving(true);
     try {
-      await store.finishWorkout();
+      const result = await store.finishWorkout();
+      if (result !== 'saved') return;
       store.announce(
         isOffline
           ? 'Entrenamiento guardado. Se envía cuando vuelva la conexión.'

@@ -25,13 +25,13 @@ export function AlreadyInside({ code, onResolved }: AlreadyInsideProps) {
     }
     setIsEntering(true);
     setError(null);
-    const result = await store.enter(parsed.value);
-    if (result.ok) {
-      onResolved();
-      return;
+    try {
+      const result = await store.enter(parsed.value);
+      if (result.ok) onResolved();
+      else setError(result.errors[0]?.message ?? null);
+    } finally {
+      setIsEntering(false);
     }
-    setIsEntering(false);
-    setError(result.errors[0]?.message ?? null);
   };
 
   return (
