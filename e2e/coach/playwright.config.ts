@@ -15,6 +15,6 @@ export default defineConfig({
     command: 'npx vite --config e2e/coach/vite.config.ts',
     cwd: '../..',
     url: 'http://127.0.0.1:5199',
-    reuseExistingServer: true,
+    reuseExistingServer: false,
   },
 });
