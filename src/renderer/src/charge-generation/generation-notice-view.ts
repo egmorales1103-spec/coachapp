@@ -22,6 +22,7 @@ export const REPORT_UNREACHABLE_MESSAGE = 'Cerrá y volvé a abrir la app.';
 const REASON_LABELS: Record<string, string> = {
   'date-format': 'fecha de inicio no válida',
   'date-invalid': 'fecha de inicio no válida',
+  'date-out-of-range': 'fecha de inicio fuera de rango',
   'day-invalid': 'día de cobro no válido',
   'price-not-integer': 'precio no válido',
   'price-not-positive': 'precio no válido',

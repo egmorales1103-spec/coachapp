@@ -152,10 +152,10 @@ describe('followUps:listPending', () => {
     expect(listPendingFollowUpsHandler.length).toBe(1);
   });
 
-  it('con la fecha de la computadora inválida responde clock-invalid', () => {
+  it('con la fecha de la computadora inválida responde today-invalid', () => {
     const db = open();
     const result = listPendingFollowUpsHandler(db, () => '1970-01-01');
-    expect(result.ok ? null : result.errors[0]?.code).toBe('clock-invalid');
+    expect(result.ok ? null : result.errors[0]?.code).toBe('today-invalid');
   });
 
   it('con la base cerrada responde ok: false con un mensaje claro', () => {

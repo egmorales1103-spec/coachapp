@@ -5,6 +5,9 @@ export type Period = string & { readonly __brand: 'Period' };
 
 const DATE_FORMAT = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+export const MIN_YEAR = 2000;
+export const MAX_YEAR = 2100;
+
 export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
@@ -13,14 +16,13 @@ export function parseIsoDate(input: unknown): Result<IsoDate> {
   const match = typeof input === 'string' ? DATE_FORMAT.exec(input) : null;
   if (!match) return fail('date-format', 'La fecha debe tener el formato AAAA-MM-DD.');
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  if (
-    year < 2000 ||
-    year > 2100 ||
-    month < 1 ||
-    month > 12 ||
-    day < 1 ||
-    day > daysInMonth(year, month)
-  ) {
+  if (year < MIN_YEAR || year > MAX_YEAR) {
+    return fail(
+      'date-out-of-range',
+      `La fecha está fuera del rango que acepta la app: el año tiene que estar entre ${MIN_YEAR} y ${MAX_YEAR}.`,
+    );
+  }
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
     return fail('date-invalid', 'La fecha no existe en el calendario.');
   }
   return ok(input as IsoDate);

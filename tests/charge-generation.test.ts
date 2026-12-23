@@ -276,7 +276,7 @@ describe('generateMissingCharges, dato inválido o faltante', () => {
       badCurrency,
     ]);
     expect(report.skipped.map(({ reasons }) => reasons.map(({ code }) => code))).toEqual([
-      ['date-invalid'],
+      ['date-out-of-range'],
       ['day-invalid'],
       [expect.any(String)],
     ]);

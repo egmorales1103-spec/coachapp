@@ -87,6 +87,7 @@ describe('incompleteDueOnError', () => {
 describe('followUpFieldOfErrorCode', () => {
   it.each([
     ['follow-up-date-invalid', 'dueOn'],
+    ['follow-up-date-out-of-range', 'dueOn'],
     ['follow-up-note-empty', 'note'],
     ['follow-up-note-not-text', 'note'],
     ['follow-up-note-too-long', 'note'],
@@ -96,7 +97,7 @@ describe('followUpFieldOfErrorCode', () => {
     ['follow-up-not-object', null],
     ['contact-not-found', null],
     ['contact-id-invalid', null],
-    ['clock-invalid', null],
+    ['today-invalid', null],
   ])('%s va a %s', (code, field) => {
     expect(followUpFieldOfErrorCode(code)).toBe(field);
   });

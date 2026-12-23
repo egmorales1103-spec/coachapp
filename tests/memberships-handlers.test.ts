@@ -414,8 +414,8 @@ describe('dato inválido o faltante', () => {
       ['fecha 2026-02-30', (ids) => ({ ...ids, startOn: '2026-02-30' }), 'date-invalid'],
       ['fecha 2025-02-29', (ids) => ({ ...ids, startOn: '2025-02-29' }), 'date-invalid'],
       ['fecha 2026-13-01', (ids) => ({ ...ids, startOn: '2026-13-01' }), 'date-invalid'],
-      ['fecha 1999-12-31', (ids) => ({ ...ids, startOn: '1999-12-31' }), 'date-invalid'],
-      ['fecha 2101-01-01', (ids) => ({ ...ids, startOn: '2101-01-01' }), 'date-invalid'],
+      ['fecha 1999-12-31', (ids) => ({ ...ids, startOn: '1999-12-31' }), 'date-out-of-range'],
+      ['fecha 2101-01-01', (ids) => ({ ...ids, startOn: '2101-01-01' }), 'date-out-of-range'],
       ['entrada null', () => null, 'contact-id-invalid'],
     ];
 

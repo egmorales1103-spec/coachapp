@@ -386,7 +386,7 @@ describe('followUps:complete', () => {
     setNextFollowUpHandler(db, { contactId, note: 'Llamar' }, today);
     const before = followUpRows(db);
     const result = completeFollowUpHandler(db, { contactId }, () => '1970-01-01');
-    expect(errorCodeOf(result)).toBe('clock-invalid');
+    expect(errorCodeOf(result)).toBe('today-invalid');
     expect(followUpRows(db)).toEqual(before);
   });
 });

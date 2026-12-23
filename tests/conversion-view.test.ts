@@ -287,6 +287,7 @@ describe('errores al convertir', () => {
     'plan-required',
     'start-date-required',
     'date-invalid',
+    'date-out-of-range',
     'expected-charge-count-invalid',
     'stage-reentry-required',
   ])('%s se muestra con su mensaje y el formulario sigue abierto', (code) => {
