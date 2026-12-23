@@ -10,9 +10,11 @@ from trimesh.ray.ray_pyembree import RayMeshIntersector
 
 import mesh_ops as ops
 
-EXTRUSION = 0.0025
-REACH = 0.0075
-ATLAS_SIZE = 4096
+LEVELS = {
+    'high': {'size': 4096, 'extrusion': 0.0025, 'reach': 0.0075},
+    'medium': {'size': 4096, 'extrusion': 0.0035, 'reach': 0.0095},
+    'low': {'size': 2048, 'extrusion': 0.0060, 'reach': 0.0150},
+}
 
 
 def rasterize(uvs, size):
@@ -72,53 +74,71 @@ def tangent_coordinates(points, triangles, uvs, owners, normals, target):
     return unit(np.linalg.solve(frame, target[:, :, None])[:, :, 0])
 
 
-def cast(high, faces, starts, directions):
-    intersector = RayMeshIntersector(trimesh.Trimesh(high, faces, process=False))
+def cast(intersector, starts, directions, reach):
     hits, rays, hit_faces = intersector.intersects_location(starts, directions, multiple_hits=False)
-    near = np.linalg.norm(hits - starts[rays], axis=1) < REACH
+    near = np.linalg.norm(hits - starts[rays], axis=1) < reach
     return hits[near], rays[near], hit_faces[near]
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('high', type=Path)
-    parser.add_argument('low', type=Path)
-    parser.add_argument('output', type=Path)
-    arguments = parser.parse_args()
-    size = ATLAS_SIZE
-    normal = np.zeros((size, size, 3), dtype=np.float32)
-    normal[..., 2] = 1
-    color = np.zeros((size, size, 3), dtype=np.float32)
-    filled = np.zeros((size, size), dtype=bool)
-    for part in read_parts(arguments.low):
-        data = np.load(arguments.high / f"{part['node']}__{part['name'].replace(' ', '_')}.npz")
-        high, faces, tint = data['points'].astype(np.float64), data['triangles'].astype(np.int64), data['colors']
-        high_normals = ops.vertex_normals(high, faces)
+class Atlas:
+    def __init__(self, size, extrusion, reach):
+        self.size, self.extrusion, self.reach = size, extrusion, reach
+        self.normal = np.zeros((size, size, 3), dtype=np.float32)
+        self.normal[..., 2] = 1
+        self.color = np.zeros((size, size, 3), dtype=np.float32)
+        self.filled = np.zeros((size, size), dtype=bool)
+
+    def paint(self, part, sculpture):
+        high, faces, tint, high_normals, intersector = sculpture
         uvs = part['uvs'].reshape(-1, 3, 2).astype(np.float64)
-        texels, owners, weights = rasterize(uvs, size)
+        texels, owners, weights = rasterize(uvs, self.size)
+        if len(texels) == 0:
+            return 0.0
         positions = interpolate(part['points'], part['triangles'], owners, weights)
         normals = unit(interpolate(part['normals'].astype(np.float64), part['triangles'], owners, weights))
-        hits, rays, hit_faces = cast(high, faces, positions + normals * EXTRUSION, -normals)
-        corners = high[faces[hit_faces]]
-        shares = trimesh.triangles.points_to_barycentric(corners, hits)
+        hits, rays, hit_faces = cast(intersector, positions + normals * self.extrusion, -normals, self.reach)
+        shares = trimesh.triangles.points_to_barycentric(high[faces[hit_faces]], hits)
         sculpted = unit(interpolate(high_normals, faces, hit_faces, np.clip(shares, 0, 1)))
         aligned = np.einsum('ij,ij->i', sculpted, normals[rays]) > 0.15
         columns, rows = texels[rays[aligned]].T
         coordinates = tangent_coordinates(
             part['points'], part['triangles'], uvs, owners[rays[aligned]], normals[rays[aligned]], sculpted[aligned])
         coordinates[:, 2] = np.maximum(coordinates[:, 2], 0.2)
-        normal[rows, columns] = unit(coordinates)
-        color[rows, columns] = interpolate(tint, faces, hit_faces[aligned], np.clip(shares[aligned], 0, 1))
-        filled[rows, columns] = True
-        print(part['node'], part['name'], len(texels), round(float(aligned.sum() / len(texels)), 3), flush=True)
-    distance, nearest = distance_transform_edt(~filled, return_indices=True)
-    margin = distance < 24
-    normal[margin] = normal[nearest[0][margin], nearest[1][margin]]
-    color[margin] = color[nearest[0][margin], nearest[1][margin]]
-    color[~margin] = color[filled].mean(axis=0)
-    arguments.output.mkdir(parents=True, exist_ok=True)
-    np.savez(arguments.output / 'atlas.npz', normal=(normal * 32767).astype(np.int16),
-             color=(np.clip(color, 0, 1) * 65535).astype(np.uint16))
+        self.normal[rows, columns] = unit(coordinates)
+        self.color[rows, columns] = interpolate(tint, faces, hit_faces[aligned], np.clip(shares[aligned], 0, 1))
+        self.filled[rows, columns] = True
+        return round(float(aligned.sum() / len(texels)), 3)
+
+    def save(self, path):
+        distance, nearest = distance_transform_edt(~self.filled, return_indices=True)
+        margin = distance < 24
+        self.normal[margin] = self.normal[nearest[0][margin], nearest[1][margin]]
+        self.color[margin] = self.color[nearest[0][margin], nearest[1][margin]]
+        self.color[~margin] = self.color[self.filled].mean(axis=0)
+        np.savez(path, normal=(self.normal * 32767).astype(np.int16),
+                 color=(np.clip(self.color, 0, 1) * 65535).astype(np.uint16))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('high', type=Path)
+    parser.add_argument('build', type=Path)
+    arguments = parser.parse_args()
+    atlases = {name: Atlas(**level) for name, level in LEVELS.items()}
+    parts = {}
+    for name in LEVELS:
+        for part in read_parts(arguments.build / f'low-{name}.blend'):
+            parts.setdefault((part['node'], part['name']), {})[name] = part
+    for (node, name), versions in parts.items():
+        data = np.load(arguments.high / f"{node}__{name.replace(' ', '_')}.npz")
+        high, faces = data['points'].astype(np.float64), data['triangles'].astype(np.int64)
+        intersector = RayMeshIntersector(trimesh.Trimesh(high, faces, process=False))
+        sculpture = high, faces, data['colors'], ops.vertex_normals(high, faces), intersector
+        print(node, name, {level: atlases[level].paint(part, sculpture) for level, part in versions.items()}, flush=True)
+    folder = arguments.build / 'textures'
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, atlas in atlases.items():
+        atlas.save(folder / f'atlas-{name}.npz')
 
 
 if __name__ == '__main__':

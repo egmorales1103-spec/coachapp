@@ -19,8 +19,8 @@ Con `P=.cache-3d/venv/Scripts/python`, desde la raíz del repositorio:
 $P tools/3d/download_sources.py .cache-3d/src
 $P tools/3d/convert_sources.py .cache-3d/src/v3
 $P tools/3d/build_geometry.py .cache-3d/src/v3 .cache-3d/build/high
-$P tools/3d/build_lowpoly.py .cache-3d/build/high .cache-3d/build/low.blend
-$P tools/3d/bake_textures.py .cache-3d/build/high .cache-3d/build/low.blend .cache-3d/build/textures
+$P tools/3d/build_lowpoly.py .cache-3d/build/high .cache-3d/build
+$P tools/3d/bake_textures.py .cache-3d/build/high .cache-3d/build
 $P tools/3d/encode_textures.py .cache-3d/build/textures
 $P tools/3d/build_weights.py .cache-3d/src/v3 .cache-3d/build/weights.npz
 $P tools/3d/export_body.py .cache-3d/src/v3 .cache-3d/build
@@ -52,7 +52,7 @@ El primero sirve el visor de estudio; el segundo guarda capturas. Usa el Chrome 
 |---|---|
 | `anatomy.py` | A qué músculo o grupo pertenece cada pieza de BodyParts3D |
 | `build_geometry.py` | Limpia y corta las piezas, pinta fibra y tendón, y simplifica cara, manos y pies |
-| `build_lowpoly.py` | Reduce triángulos y arma el atlas |
+| `build_lowpoly.py` | Reduce triángulos y arma el atlas de cada nivel |
 | `bake_textures.py`, `encode_textures.py` | Pasan el relieve de la malla densa a la textura y ajustan el color |
 | `rig.py`, `build_weights.py` | Articulaciones y pesos, calculados con un campo armónico dentro del volumen |
 | `kinematics.py`, `animate.py` | Cinemática inversa y ejercicios a partir de los JSON |
