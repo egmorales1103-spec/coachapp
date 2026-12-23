@@ -11,7 +11,7 @@ import { usePlatform } from '../shared/PlatformProvider';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
 import { localDate } from '../shared/time-view';
-import { pendingDeletionView } from '../status/platform-alerts-view';
+import { pendingDeletionView, unconfirmedRemovalView } from '../status/platform-alerts-view';
 import styles from './ActivityScreen.module.css';
 import {
   ACTIVITY_LOAD_ERROR,
@@ -63,7 +63,9 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
   const groups = workoutsByDate(activity?.workouts ?? [], localDate(new Date()));
   const unknownAccesses = status?.unknownAccesses ?? [];
   const deletionRequests = status?.deletionRequests ?? [];
+  const unconfirmedRemovals = status?.unconfirmedRemovals ?? [];
   const isEmpty =
+    unconfirmedRemovals.length === 0 &&
     deletionRequests.length === 0 &&
     unknownAccesses.length === 0 &&
     activity !== null &&
@@ -120,6 +122,23 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
             >
               Ver ficha
             </Button>
+          }
+        />
+      ))}
+      {unconfirmedRemovals.map((removal) => (
+        <Notice
+          key={`${removal.uid}/${removal.serverUrl}`}
+          tone="warning"
+          {...unconfirmedRemovalView(removal, new Date())}
+          action={
+            removal.contactId !== null && (
+              <Button
+                onClick={() => removal.contactId !== null && onOpenContact(removal.contactId)}
+                aria-label={`Ver ficha de ${removal.contactName}`}
+              >
+                Ver ficha
+              </Button>
+            )
           }
         />
       ))}

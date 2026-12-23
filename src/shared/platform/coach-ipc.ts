@@ -24,6 +24,15 @@ export interface DeletionRequest {
   contactName: string;
   requestedAt: string;
   isBeingRemoved: boolean;
+  unconfirmedRemovalAt: string | null;
+}
+
+export interface UnconfirmedRemoval {
+  uid: string;
+  contactId: number | null;
+  contactName: string | null;
+  revokedAt: string;
+  serverUrl: string;
 }
 
 export interface BlockedServerChange {
@@ -45,6 +54,7 @@ export interface PlatformStatus {
   message: string | null;
   unknownAccesses: UnknownAccess[];
   deletionRequests: DeletionRequest[];
+  unconfirmedRemovals: UnconfirmedRemoval[];
   blockedServerChange: BlockedServerChange | null;
 }
 
@@ -87,6 +97,7 @@ export interface ClientSpaceStatus {
   contactId: number;
   access: AccessStatus;
   hasPendingRevocation: boolean;
+  unconfirmedRemovalAt: string | null;
   wasInvited: boolean;
   invitationExpiresAt: string | null;
   isInvitationUploaded: boolean;

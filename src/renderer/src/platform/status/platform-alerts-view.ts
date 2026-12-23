@@ -3,6 +3,7 @@ import {
   COACH_NAME_MISSING_MESSAGE,
   type DeletionRequest,
   type PlatformStatus,
+  type UnconfirmedRemoval,
   type UnknownAccess,
 } from '../../../../shared/platform/coach-ipc';
 import { addDays } from '../../../../shared/rules/date';
@@ -56,6 +57,9 @@ export type ServerChangeView = {
 const remainingAccesses = ({ currentAccesses, pendingRemovals }: BlockedServerChange): string =>
   `Accesos vigentes ahí: ${currentAccesses}. Retiros sin enviar: ${pendingRemovals}.`;
 
+const PENDING_REMOVALS_EFFECT =
+  'Los retiros sin enviar no se cumplen: quedan anotados como sin confirmar y se envían si esta computadora vuelve a la conexión anterior.';
+
 export const SERVER_CHANGE_LABEL = 'Usar la conexión nueva';
 
 export function serverChangeView(change: BlockedServerChange): ServerChangeView {
@@ -64,6 +68,7 @@ export function serverChangeView(change: BlockedServerChange): ServerChangeView 
     title: 'La sincronización está en pausa',
     detail: `Esta computadora se conecta ahora a otro lugar, y en el anterior tus clientes todavía pueden entrar. ${remaining} Para retirarlos antes de seguir, pedile al soporte volver a la conexión anterior.`,
     effects: [
+      ...(change.pendingRemovals > 0 ? [PENDING_REMOVALS_EFFECT] : []),
       `Los accesos de la conexión anterior siguen vigentes ahí: esas personas pueden ver lo último que publicaste. ${remaining}`,
       'Lo que registraron ahí y todavía no bajó a esta computadora no llega.',
       'Para entrar a la conexión nueva necesitan una invitación nueva.',
@@ -100,12 +105,41 @@ export function deletionRequestView(
 export const DELETION_WAITING_DETAIL =
   'Ya pediste el retiro; se cumple cuando se confirme en internet.';
 
+export const DELETION_UNCONFIRMED_DETAIL =
+  'El retiro quedó sin confirmar en la conexión anterior: sus datos pueden seguir ahí.';
+
+export function deletionProgressDetail(
+  isBeingRemoved: boolean,
+  unconfirmedRemovalAt: string | null,
+): string | null {
+  if (unconfirmedRemovalAt !== null) return DELETION_UNCONFIRMED_DETAIL;
+  return isBeingRemoved ? DELETION_WAITING_DETAIL : null;
+}
+
+export function unconfirmedRemovalView(
+  { contactName, revokedAt, serverUrl }: Omit<UnconfirmedRemoval, 'uid' | 'contactId'>,
+  now: Date,
+): DeletionRequestView {
+  const owner = contactName ?? 'una persona sin ficha';
+  return {
+    title: `El retiro de ${owner} quedó sin confirmar`,
+    detail: `Lo pediste ${elapsedLabel(revokedAt, now)}, antes de cambiar de conexión. En la anterior todavía puede entrar y ver lo último que publicaste. Para retirarlo, pedile al soporte volver a ${serverUrl}: se envía solo.`,
+  };
+}
+
+export const unconfirmedRemovalsNotice = (count: number): string =>
+  `${count} retiros quedaron sin confirmar en una conexión anterior`;
+
+export const UNCONFIRMED_REMOVALS_DETAIL =
+  'Esas personas todavía pueden entrar ahí. Se retiran si esta computadora vuelve a esa conexión.';
+
 export function pendingDeletionView(
-  { contactName, requestedAt, isBeingRemoved }: DeletionRequest,
+  { contactName, requestedAt, isBeingRemoved, unconfirmedRemovalAt }: DeletionRequest,
   now: Date,
 ): DeletionRequestView {
   const view = deletionRequestView(contactName, requestedAt, now);
-  return isBeingRemoved ? { ...view, detail: `${view.detail} ${DELETION_WAITING_DETAIL}` } : view;
+  const progress = deletionProgressDetail(isBeingRemoved, unconfirmedRemovalAt);
+  return progress === null ? view : { ...view, detail: `${view.detail} ${progress}` };
 }
 
 export const deletionRequestsNotice = (count: number): string =>

@@ -14,7 +14,11 @@ import { usePlatform } from '../shared/PlatformProvider';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
 import { dayLabel, localDate } from '../shared/time-view';
-import { DELETION_WAITING_DETAIL, deletionRequestView } from '../status/platform-alerts-view';
+import {
+  deletionProgressDetail,
+  deletionRequestView,
+  unconfirmedRemovalView,
+} from '../status/platform-alerts-view';
 import type { ProgramEditing } from '../templates/ProgramBuilder';
 import { TemplatePickerDialog } from '../templates/TemplatePickerDialog';
 import { AssignedPrograms } from './AssignedPrograms';
@@ -212,6 +216,12 @@ export function ClientSpaceSection({
     space.deletionRequestedAt === null
       ? null
       : deletionRequestView(contact.name, space.deletionRequestedAt, now);
+  const deletionProgress = deletionProgressDetail(
+    space.hasPendingRevocation,
+    space.unconfirmedRemovalAt,
+  );
+  const unconfirmedRemovals =
+    status?.unconfirmedRemovals.filter((removal) => removal.contactId === contactId) ?? [];
   const isOnlyPublished = !isClient && hasUnseenPublication(space);
   const canRevoke = access.canRevoke || isOnlyPublished;
   const revokeLabel = isOnlyPublished ? 'Retirar lo publicado' : 'Revocar acceso';
@@ -236,11 +246,7 @@ export function ClientSpaceSection({
         <Notice
           tone="warning"
           title={deletion.title}
-          detail={
-            space.hasPendingRevocation
-              ? `${deletion.detail} ${DELETION_WAITING_DETAIL}`
-              : `${deletion.detail} Al revocar el acceso se borra de internet todo lo suyo. Tus registros de esta computadora se conservan.`
-          }
+          detail={`${deletion.detail} ${deletionProgress ?? 'Al revocar el acceso se borra de internet todo lo suyo. Tus registros de esta computadora se conservan.'}`}
           action={revokeButton}
         />
       )}
@@ -259,6 +265,13 @@ export function ClientSpaceSection({
           detail={pendingRemovalDetail(cause)}
         />
       )}
+      {unconfirmedRemovals.map((removal) => (
+        <Notice
+          key={`${removal.uid}/${removal.serverUrl}`}
+          tone="warning"
+          {...unconfirmedRemovalView(removal, now)}
+        />
+      ))}
       {hasLoadProblem && (
         <Notice
           tone="error"

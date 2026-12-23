@@ -33,7 +33,13 @@ import {
   ServerUnavailableError,
   type Timers,
 } from './server-client';
-import { readSettings, saveEnrollment, saveLastSync } from './settings';
+import {
+  findPreviousServer,
+  readSettings,
+  type ServerConnection,
+  saveConnection,
+  saveLastSync,
+} from './settings';
 
 export const SYNC_INTERVAL_MS = 30_000;
 export const FIRST_RETRY_MS = 5_000;
@@ -69,7 +75,7 @@ export interface SyncReport {
 }
 
 const serverChangeMessage = ({ pendingRemovals, currentAccesses }: BlockedServerChange): string =>
-  `Cambió la conexión con el espacio en línea. En la anterior quedan accesos vigentes: ${currentAccesses}, y retiros sin enviar: ${pendingRemovals}. Volvé a la conexión anterior y sincronizá para retirarlos, o confirmá el cambio si querés seguir con la nueva.`;
+  `Cambió la conexión con el espacio en línea. En la anterior quedan accesos vigentes: ${currentAccesses}, y retiros sin enviar: ${pendingRemovals}. Volvé a la conexión anterior y sincronizá para retirarlos, o confirmá el cambio si querés seguir con la nueva: los retiros quedan sin confirmar.`;
 
 export interface SynchronizerOptions {
   context: PlatformContext;
@@ -162,14 +168,23 @@ export function createSynchronizer({
     }
   }
 
+  function adoptConnection(connection: ServerConnection): ServerClient {
+    saveConnection(db, connection);
+    serverClients = [];
+    isServerChangeAllowed = false;
+    return connect(connection.token, connection.serverUrl);
+  }
+
+  function connectTo(serverUrl: string): ServerClient | Promise<ServerClient> {
+    const previous = findPreviousServer(db, serverUrl);
+    return previous ? adoptConnection(previous) : enroll(serverUrl);
+  }
+
   async function enroll(serverUrl: string): Promise<ServerClient> {
     if (!enrollmentKey) throw new SyncFailure(rejected(MESSAGES.enrollmentKeyMissing));
     try {
       const token = await whileOpen(connect(null, serverUrl).enroll({ enrollmentKey }));
-      saveEnrollment(db, serverUrl, token);
-      serverClients = [];
-      isServerChangeAllowed = false;
-      return connect(token, serverUrl);
+      return adoptConnection({ serverUrl, token, eventsCursor: 0 });
     } catch (error) {
       if (!(error instanceof ServerRejectionError)) throw error;
       logError('platform:sync', 'enrollment-rejected', error);
@@ -361,7 +376,7 @@ export function createSynchronizer({
     refreshBillingIfChanged();
     const { server_url, server_token } = readSettings(db);
     const isEnrolled = server_url === serverUrl && server_token !== null;
-    const server = isEnrolled ? connect(server_token, serverUrl) : await enroll(serverUrl);
+    const server = isEnrolled ? connect(server_token, serverUrl) : await connectTo(serverUrl);
     try {
       await exchange(server);
     } catch (error) {

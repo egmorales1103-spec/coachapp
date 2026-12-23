@@ -13,6 +13,7 @@ import {
   type AccessRow,
   findAccess,
   findLatestInvitation,
+  findUnconfirmedRemovalDate,
   hasPendingRevocation,
   wasEverInvited,
 } from './access-repository';
@@ -66,6 +67,7 @@ export function readClientSpace(
     contactId,
     access: accessStatusOf(access, invitation !== undefined),
     hasPendingRevocation: hasPendingRevocation(db, contactId),
+    unconfirmedRemovalAt: findUnconfirmedRemovalDate(db, contactId),
     wasInvited: wasEverInvited(db, contactId),
     invitationExpiresAt: invitation?.expires_at ?? null,
     isInvitationUploaded: (invitation?.uploaded_at ?? null) !== null,

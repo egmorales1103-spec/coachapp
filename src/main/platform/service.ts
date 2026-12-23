@@ -13,6 +13,7 @@ import {
   findLatestInvitation,
   insertUnknownRevocation,
   listDeletionRequests,
+  listUnconfirmedRemovals,
 } from './access-repository';
 import {
   accessDisabled,
@@ -114,6 +115,7 @@ function readStatus(
     message: report.message,
     unknownAccesses: listUnknownAccesses(context, serverClients),
     deletionRequests: context.isEnabled ? listDeletionRequests(context.db) : [],
+    unconfirmedRemovals: context.isEnabled ? listUnconfirmedRemovals(context.db) : [],
     blockedServerChange: findBlockedServerChange(context),
   });
 }

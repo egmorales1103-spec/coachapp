@@ -42,6 +42,7 @@ type SpaceState = Omit<
 const emptySpace = (): SpaceState => ({
   access: 'not-invited',
   hasPendingRevocation: false,
+  unconfirmedRemovalAt: null,
   wasInvited: false,
   invitationExpiresAt: null,
   isInvitationUploaded: false,
@@ -203,9 +204,11 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
               contactName: nameOf(1),
               requestedAt: daysAgo(1, 9),
               isBeingRemoved: false,
+              unconfirmedRemovalAt: null,
             },
           ]
         : [],
+    unconfirmedRemovals: [],
     blockedServerChange: null,
   };
   if (scenario === 'cambio-servidor') {

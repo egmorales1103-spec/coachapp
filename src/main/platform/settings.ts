@@ -1,5 +1,9 @@
 import type { AppDatabase } from '../db/open';
-import { forgetUploads } from './access-repository';
+import {
+  assignRevocationsWithoutServer,
+  forgetUploads,
+  rememberAccessesOn,
+} from './access-repository';
 
 export interface PlatformSettings {
   coach_name: string;
@@ -30,16 +34,54 @@ export function saveCoachName(db: AppDatabase, name: string): void {
   ).run(name);
 }
 
-export function saveEnrollment(db: AppDatabase, serverUrl: string, token: string): void {
+export interface ServerConnection {
+  serverUrl: string;
+  token: string;
+  eventsCursor: number;
+}
+
+export const findPreviousServer = (
+  db: AppDatabase,
+  serverUrl: string,
+): ServerConnection | undefined =>
+  db
+    .prepare<[string], ServerConnection>(
+      `SELECT server_url AS serverUrl, server_token AS token, events_cursor AS eventsCursor
+       FROM previous_servers WHERE server_url = ?`,
+    )
+    .get(serverUrl);
+
+function rememberServer(db: AppDatabase, nextUrl: string): void {
+  const { server_url, server_token, events_cursor } = readSettings(db);
+  if (server_url === null || server_token === null || server_url === nextUrl) return;
+  db.prepare<[string, string, number]>(
+    `INSERT INTO previous_servers (server_url, server_token, events_cursor) VALUES (?, ?, ?)
+     ON CONFLICT (server_url) DO UPDATE SET server_token = excluded.server_token,
+       events_cursor = excluded.events_cursor`,
+  ).run(server_url, server_token, events_cursor);
+  rememberAccessesOn(db, server_url);
+}
+
+export function saveConnection(
+  db: AppDatabase,
+  { serverUrl, token, eventsCursor }: ServerConnection,
+): void {
   db.transaction(() => {
-    db.prepare<[string, string]>(
-      `INSERT INTO platform_settings (id, server_url, server_token) VALUES (1, ?, ?)
+    rememberServer(db, serverUrl);
+    db.prepare<[string]>('DELETE FROM previous_servers WHERE server_url = ?').run(serverUrl);
+    db.prepare<[string, string, number]>(
+      `INSERT INTO platform_settings (id, server_url, server_token, events_cursor)
+       VALUES (1, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET server_url = excluded.server_url,
-         server_token = excluded.server_token, events_cursor = 0`,
-    ).run(serverUrl, token);
+         server_token = excluded.server_token, events_cursor = excluded.events_cursor`,
+    ).run(serverUrl, token, eventsCursor);
+    assignRevocationsWithoutServer(db, serverUrl);
     forgetUploads(db);
   }).immediate();
 }
+
+export const saveEnrollment = (db: AppDatabase, serverUrl: string, token: string): void =>
+  saveConnection(db, { serverUrl, token, eventsCursor: 0 });
 
 export function saveEventsCursor(db: AppDatabase, cursor: number): void {
   db.prepare<[number]>('UPDATE platform_settings SET events_cursor = ? WHERE id = 1').run(cursor);

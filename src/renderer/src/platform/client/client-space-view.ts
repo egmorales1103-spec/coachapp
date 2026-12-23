@@ -117,6 +117,9 @@ function invitedView(
   };
 }
 
+const UNCONFIRMED_ACCESS_DETAIL =
+  'En la conexión actual no tiene acceso. En la anterior falta confirmar el retiro.';
+
 const WITHDRAWN_DETAIL = 'Se borró de internet lo que le habías publicado.';
 
 const CODE_WAITING_DETAILS: Record<UploadCause, string> = {
@@ -154,7 +157,10 @@ const FIXED_ACCESS_VIEWS: Record<Exclude<AccessStatus, 'invited'>, AccessView> =
 };
 
 type AccessState = InvitationState &
-  Pick<ClientSpaceStatus, 'access' | 'hasPendingRevocation' | 'wasInvited'>;
+  Pick<
+    ClientSpaceStatus,
+    'access' | 'hasPendingRevocation' | 'unconfirmedRemovalAt' | 'wasInvited'
+  >;
 
 const isNewCodeWaiting = (space: AccessState, now: Date): boolean =>
   space.invitationExpiresAt !== null &&
@@ -171,6 +177,14 @@ export function accessView(space: AccessState, cause: UploadCause, now: Date): A
     };
   }
   if (space.access !== 'revoked') return view;
+  if (!space.hasPendingRevocation && space.unconfirmedRemovalAt !== null) {
+    return {
+      ...view,
+      tag: 'Retiro sin confirmar',
+      tone: 'info',
+      detail: UNCONFIRMED_ACCESS_DETAIL,
+    };
+  }
   if (!space.hasPendingRevocation) {
     return space.wasInvited ? view : { ...view, tag: 'Retirado', detail: WITHDRAWN_DETAIL };
   }
@@ -189,15 +203,17 @@ export const hasOpenAccess = ({
   access,
   publishedAt,
   hasPendingRevocation,
+  unconfirmedRemovalAt,
   asksDeletion,
 }: Pick<
   ClientSpaceStatus,
-  'access' | 'publishedAt' | 'hasPendingRevocation' | 'asksDeletion'
+  'access' | 'publishedAt' | 'hasPendingRevocation' | 'unconfirmedRemovalAt' | 'asksDeletion'
 >): boolean =>
   access === 'invited' ||
   access === 'active' ||
   publishedAt !== null ||
   hasPendingRevocation ||
+  unconfirmedRemovalAt !== null ||
   asksDeletion;
 
 export const hasUnseenPublication = ({
@@ -282,7 +298,15 @@ export type PublishView = {
 };
 
 type PublishedSpace = InvitationState &
-  Pick<ClientSpaceStatus, 'access' | 'publishedAt' | 'hasUnpublishedChanges' | 'isUploaded'>;
+  Pick<
+    ClientSpaceStatus,
+    'access' | 'publishedAt' | 'hasUnpublishedChanges' | 'isUploaded' | 'unconfirmedRemovalAt'
+  >;
+
+const revokedPublicationDetail = ({ unconfirmedRemovalAt }: PublishedSpace): string =>
+  unconfirmedRemovalAt === null
+    ? 'Al revocar el acceso se retira lo publicado.'
+    : 'En la conexión anterior puede seguir lo último que publicaste.';
 
 function readyDetail(space: PublishedSpace, now: Date): string {
   if (space.access === 'active') return 'Tu cliente ya puede ver la última versión.';
@@ -310,7 +334,7 @@ export function publishView(space: PublishedSpace, cause: UploadCause, now: Date
       title: space.access === 'revoked' ? 'No hay nada publicado' : 'Todavía no publicaste nada',
       detail:
         space.access === 'revoked'
-          ? 'Al revocar el acceso se retira lo publicado.'
+          ? revokedPublicationDetail(space)
           : 'Tu cliente ve su rutina y su dieta cuando las publicás.',
       actionLabel: 'Publicar',
     };

@@ -122,6 +122,7 @@ describe('canales', () => {
       outcome: 'synced',
       message: null,
       unknownAccesses: [],
+      unconfirmedRemovals: [],
       deletionRequests: [],
       blockedServerChange: null,
     });
