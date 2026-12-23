@@ -1,4 +1,5 @@
 .dialog {
+  overflow-wrap: anywhere;
   width: min(480px, calc(100vw - var(--esp-7)));
   max-height: calc(100vh - var(--esp-7));
   padding: var(--esp-5);

@@ -10,10 +10,12 @@ import {
   type FieldErrors,
   FORM_ERROR_KEY,
   fieldKey,
+  GUIDANCE_ERROR_KEY,
   insertAt,
   moveItem,
   NAME_ERROR_KEY,
   newId,
+  textProblem,
 } from '../shared/form-view';
 import { readClock } from '../shared/time-view';
 
@@ -100,17 +102,48 @@ export const restoreMeal = (form: DietForm, { meal, index }: MealRemoval): DietF
 
 export function checkDiet(form: DietForm): DietCheck {
   const errors: Record<string, string> = {};
-  if (form.name.trim() === '') errors[NAME_ERROR_KEY] = 'Escribí un nombre para la dieta.';
+  const check = (key: string, problem: string | null) => {
+    if (problem) errors[key] = problem;
+  };
+  check(
+    NAME_ERROR_KEY,
+    form.name.trim() === ''
+      ? 'Escribí un nombre para la dieta.'
+      : textProblem(form.name, {
+          label: 'Nombre de la dieta',
+          max: PROGRAM_LIMITS.name,
+          required: true,
+        }),
+  );
+  check(
+    GUIDANCE_ERROR_KEY,
+    textProblem(form.guidance, {
+      label: 'Indicaciones generales',
+      max: PROGRAM_LIMITS.guidance,
+      multiline: true,
+    }),
+  );
   for (const meal of form.meals) {
-    if (meal.name.trim() === '') {
-      errors[fieldKey(meal.id, 'name')] = 'Escribí un nombre para la comida.';
-    }
+    check(
+      fieldKey(meal.id, 'name'),
+      meal.name.trim() === ''
+        ? 'Escribí un nombre para la comida.'
+        : textProblem(meal.name, { label: 'Comida', max: PROGRAM_LIMITS.name, required: true }),
+    );
     if (meal.time.trim() !== '' && readClock(meal.time) === null) {
       errors[fieldKey(meal.id, 'time')] = 'Usá una hora de 00:00 a 23:59.';
     }
-    if (meal.description.trim() === '') {
-      errors[fieldKey(meal.id, 'description')] = 'Escribí las indicaciones de esta comida.';
-    }
+    check(
+      fieldKey(meal.id, 'description'),
+      meal.description.trim() === ''
+        ? 'Escribí las indicaciones de esta comida.'
+        : textProblem(meal.description, {
+            label: 'Indicaciones',
+            max: PROGRAM_LIMITS.mealDescription,
+            multiline: true,
+            required: true,
+          }),
+    );
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   const parsed = parseProgramDraft({

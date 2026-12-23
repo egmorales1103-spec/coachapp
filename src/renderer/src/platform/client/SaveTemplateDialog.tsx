@@ -68,7 +68,7 @@ export function SaveTemplateDialog({
         <TextField
           label="Nombre de la plantilla"
           autoComplete="off"
-          maxLength={maxLength}
+          maxCharacters={maxLength}
           value={name}
           error={error}
           onChange={(event) => {

@@ -11,6 +11,7 @@ import { usePlatform } from '../shared/PlatformProvider';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
 import { localDate } from '../shared/time-view';
+import { deletionRequestView } from '../status/platform-alerts-view';
 import styles from './ActivityScreen.module.css';
 import {
   ACTIVITY_LOAD_ERROR,
@@ -39,11 +40,9 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
     if (ticket === latestLoad.current) setLoad(loadFrom(outcome));
   }, []);
 
-  const lastSyncedAt = status?.lastSyncedAt;
-
   useEffect(() => {
-    if (lastSyncedAt !== undefined) void reload();
-  }, [reload, lastSyncedAt]);
+    if (status !== null) void reload();
+  }, [reload, status]);
 
   async function resolve(planRequest: PlanRequest) {
     if (busyKey !== null) return;
@@ -63,7 +62,9 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
   const pending = activity?.planRequests.filter(({ resolvedAt }) => resolvedAt === null) ?? [];
   const groups = workoutsByDate(activity?.workouts ?? [], localDate(new Date()));
   const unknownAccesses = status?.unknownAccesses ?? [];
+  const deletionRequests = status?.deletionRequests ?? [];
   const isEmpty =
+    deletionRequests.length === 0 &&
     unknownAccesses.length === 0 &&
     activity !== null &&
     pending.length === 0 &&
@@ -107,6 +108,21 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
           description="Acá aparecen los entrenamientos que terminan tus clientes y los planes que te piden."
         />
       )}
+      {deletionRequests.map(({ contactId, contactName, requestedAt }) => (
+        <Notice
+          key={contactId}
+          tone="warning"
+          {...deletionRequestView(contactName, requestedAt, new Date())}
+          action={
+            <Button
+              onClick={() => onOpenContact(contactId)}
+              aria-label={`Ver ficha de ${contactName}`}
+            >
+              Ver ficha
+            </Button>
+          }
+        />
+      ))}
       <UnknownAccesses accesses={unknownAccesses} />
       {pending.length > 0 && (
         <section className={styles.card} aria-labelledby="activity-requests">

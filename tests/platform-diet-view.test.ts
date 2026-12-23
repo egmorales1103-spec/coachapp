@@ -52,6 +52,23 @@ describe('armar una dieta', () => {
     expect(dietFormFrom(checked.draft.name, checked.draft.body)).toEqual(form);
   });
 
+  test('marca en su campo los caracteres que no se permiten, con el nombre de la pantalla', () => {
+    const [meal] = form.meals;
+    if (!meal) throw new Error('Falta la comida de prueba');
+    const checked = checkDiet({
+      name: 'Se\u0007mana',
+      guidance: 'Agua\u202Efría',
+      meals: [{ ...meal, name: 'Ce\u0007na', description: 'So\u0007pa' }],
+    });
+    if (checked.ok) throw new Error('Debió tener errores');
+    expect(checked.errors).toEqual({
+      name: 'Nombre de la dieta: tiene caracteres que no se permiten.',
+      guidance: 'Indicaciones generales: tiene caracteres que no se permiten.',
+      [`${meal.id}.name`]: 'Comida: tiene caracteres que no se permiten.',
+      [`${meal.id}.description`]: 'Indicaciones: tiene caracteres que no se permiten.',
+    });
+  });
+
   test('señala el nombre y las indicaciones que faltan', () => {
     const [dinner, breakfast] = form.meals;
     if (!dinner || !breakfast) throw new Error('Faltan comidas de prueba');

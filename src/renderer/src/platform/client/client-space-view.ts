@@ -31,10 +31,41 @@ export const MEAL_STRIP_DAYS = 14;
 
 export const REVOKE_EFFECTS: readonly string[] = [
   'Primero se baja a esta computadora lo último que registró tu cliente.',
-  'Después se cierran sus sesiones y se borra del servidor todo lo suyo: lo publicado y sus registros.',
+  'Después se cierran sus sesiones y se borra de internet todo lo suyo: lo publicado y sus registros.',
+  'Si no hay internet, el retiro queda pendiente y todavía puede entrar hasta que se envíe.',
   'Acá conservás sus rutinas, su dieta, sus cobros y su historial.',
   'Si lo volvés a invitar, su celular empieza de cero.',
 ];
+
+export type UploadCause = 'offline' | 'paused' | 'rejected' | 'sending';
+
+export type UploadStatus = Pick<PlatformStatus, 'outcome' | 'blockedServerChange'>;
+
+export function uploadCause(status: UploadStatus | null): UploadCause {
+  if (status === null) return 'sending';
+  if (status.blockedServerChange !== null) return 'paused';
+  return status.outcome === 'offline' || status.outcome === 'rejected' ? status.outcome : 'sending';
+}
+
+const PAUSED_DETAIL = 'La sincronización está en pausa: revisá el aviso de arriba.';
+const RETRY_DETAIL = 'Se vuelve a intentar solo; si sigue pasando, avisá al soporte.';
+
+const UPLOAD_DETAILS: Record<UploadCause, string> = {
+  offline: 'Se sube solo cuando haya internet.',
+  paused: PAUSED_DETAIL,
+  rejected: `Hubo un problema y no se pudo subir. ${RETRY_DETAIL}`,
+  sending: 'Se está subiendo.',
+};
+
+const REMOVAL_DETAILS: Record<UploadCause, string> = {
+  offline: 'Se retira cuando haya internet.',
+  paused: PAUSED_DETAIL,
+  rejected: `Hubo un problema y no se pudo retirar. ${RETRY_DETAIL}`,
+  sending: 'Se está retirando.',
+};
+
+export const pendingRemovalDetail = (cause: UploadCause): string =>
+  `${REMOVAL_DETAILS[cause]} Mientras tanto todavía puede entrar.`;
 
 export type AccessView = {
   tag: string;
@@ -45,10 +76,17 @@ export type AccessView = {
   canRevoke: boolean;
 };
 
-function invitedView(expiresAt: string | null, now: Date): AccessView {
-  const isExpired = expiresAt !== null && Date.parse(expiresAt) <= now.getTime();
+type InvitationState = Pick<ClientSpaceStatus, 'invitationExpiresAt' | 'isInvitationUploaded'>;
+
+const isPast = (instant: string | null, now: Date): boolean =>
+  instant !== null && Date.parse(instant) <= now.getTime();
+
+function invitedView(
+  { invitationExpiresAt, isInvitationUploaded }: InvitationState,
+  now: Date,
+): AccessView {
   const base = { icon: 'clock-3', inviteLabel: 'Generar otro código', canRevoke: true } as const;
-  if (isExpired) {
+  if (isPast(invitationExpiresAt, now)) {
     return {
       ...base,
       tag: 'Invitación vencida',
@@ -56,7 +94,15 @@ function invitedView(expiresAt: string | null, now: Date): AccessView {
       detail: 'No entró a tiempo. Generá otro código.',
     };
   }
-  const deadline = expiresAt === null ? null : deadlineLabel(expiresAt, now);
+  if (!isInvitationUploaded) {
+    return {
+      ...base,
+      tag: 'Invitación sin subir',
+      tone: 'neutral',
+      detail: 'El código todavía no sirve: falta subir la invitación.',
+    };
+  }
+  const deadline = invitationExpiresAt === null ? null : deadlineLabel(invitationExpiresAt, now);
   return {
     ...base,
     tag: 'Invitado',
@@ -92,27 +138,85 @@ const FIXED_ACCESS_VIEWS: Record<Exclude<AccessStatus, 'invited'>, AccessView> =
   },
 };
 
-export const accessView = (
+type AccessState = InvitationState & Pick<ClientSpaceStatus, 'access' | 'hasPendingRevocation'>;
+
+export function accessView(space: AccessState, cause: UploadCause, now: Date): AccessView {
+  if (space.access === 'invited') return invitedView(space, now);
+  const view = FIXED_ACCESS_VIEWS[space.access];
+  if (space.access !== 'revoked' || !space.hasPendingRevocation) return view;
+  return {
+    ...view,
+    tag: 'Retiro pendiente',
+    tone: 'info',
+    icon: 'clock-3',
+    detail: pendingRemovalDetail(cause),
+  };
+}
+
+export const hasOpenAccess = ({
+  access,
+  hasPendingRevocation,
+  asksDeletion,
+}: Pick<ClientSpaceStatus, 'access' | 'hasPendingRevocation' | 'asksDeletion'>): boolean =>
+  access === 'invited' || access === 'active' || hasPendingRevocation || asksDeletion;
+
+export type FormerClientNotice = { title: string; detail: string };
+
+export function formerClientNotice(
+  name: string,
   { access, invitationExpiresAt }: Pick<ClientSpaceStatus, 'access' | 'invitationExpiresAt'>,
   now: Date,
-): AccessView =>
-  access === 'invited' ? invitedView(invitationExpiresAt, now) : FIXED_ACCESS_VIEWS[access];
+): FormerClientNotice | null {
+  const decision = 'Si ya no corresponde, revocalo; no se retira solo.';
+  if (access === 'active') {
+    return {
+      title: `${name} ya no es cliente, pero todavía puede entrar`,
+      detail: `Sigue viendo lo último que recibió. ${decision}`,
+    };
+  }
+  if (access !== 'invited') return null;
+  return {
+    title: `${name} ya no es cliente, pero su acceso sigue abierto`,
+    detail: `${isPast(invitationExpiresAt, now) ? 'Su invitación venció sin que entrara.' : 'Tiene una invitación sin usar.'} ${decision}`,
+  };
+}
+
+export function billingDetail(
+  space: Pick<ClientSpaceStatus, 'sharesBilling' | 'publishedAt' | 'isUploaded' | 'access'>,
+  cause: UploadCause,
+): string {
+  const isPending = space.publishedAt !== null && !space.isUploaded;
+  if (!space.sharesBilling) {
+    return isPending
+      ? `Pendiente. ${UPLOAD_DETAILS[cause]} Si ya veía su plan y sus cobros, mientras tanto los sigue viendo.`
+      : 'No ve su plan ni sus cobros.';
+  }
+  if (space.publishedAt === null) return 'Su plan, sus fechas y sus cobros van cuando publiqués.';
+  if (isPending) return `Pendiente. ${UPLOAD_DETAILS[cause]}`;
+  return space.access === 'active'
+    ? 'Puede ver su plan, sus fechas y sus cobros. Se actualizan solos.'
+    : 'Su plan, sus fechas y sus cobros están listos para cuando entre.';
+}
 
 export function readableCode(code: string): string {
   const parsed = parseInvitationCode(code);
   return parsed.ok ? formatInvitationCode(parsed.value) : code;
 }
 
-export type InvitationUpload = 'uploaded' | 'uploading' | 'offline';
+export type InvitationUpload = 'uploaded' | UploadCause;
 
 export function invitationUpload(
-  { isUploaded }: Pick<Invitation, 'isUploaded'>,
-  status: Pick<PlatformStatus, 'outcome' | 'pendingUploads'> | null,
+  invitation: Pick<Invitation, 'isUploaded' | 'expiresAt'>,
+  space: InvitationState,
+  cause: UploadCause,
 ): InvitationUpload {
-  if (isUploaded) return 'uploaded';
-  if (status?.outcome === 'offline' || status?.outcome === 'rejected') return 'offline';
-  return status?.outcome === 'synced' && status.pendingUploads === 0 ? 'uploaded' : 'uploading';
+  const isSameInvitation = space.invitationExpiresAt === invitation.expiresAt;
+  const isUploaded = invitation.isUploaded || (isSameInvitation && space.isInvitationUploaded);
+  return isUploaded ? 'uploaded' : cause;
 }
+
+export const invitationPendingDetail = (cause: UploadCause): string =>
+  `${UPLOAD_DETAILS[cause]} Podés copiarlo ya, pero no abre hasta que suba la invitación.`;
 
 export type PublishState = 'nothing' | 'changes' | 'waiting' | 'published';
 
@@ -124,10 +228,28 @@ export type PublishView = {
   actionLabel: string;
 };
 
-export function publishView(
-  space: Pick<ClientSpaceStatus, 'publishedAt' | 'hasUnpublishedChanges' | 'isUploaded'>,
-  now: Date,
-): PublishView {
+type PublishedSpace = AccessState &
+  Pick<ClientSpaceStatus, 'publishedAt' | 'hasUnpublishedChanges' | 'isUploaded'>;
+
+function readyDetail(space: PublishedSpace, now: Date): string {
+  if (space.access === 'active') return 'Tu cliente ya puede ver la última versión.';
+  if (space.access !== 'invited') return 'Quedó listo. Falta invitar a tu cliente para que lo vea.';
+  if (isPast(space.invitationExpiresAt, now)) {
+    return 'Quedó listo, pero la invitación venció. Generá otro código.';
+  }
+  return space.isInvitationUploaded
+    ? 'Quedó listo. Lo ve cuando entre con su invitación.'
+    : 'Quedó listo. Falta que suba la invitación para que pueda entrar.';
+}
+
+function changesDetail(space: PublishedSpace, elapsed: string): string {
+  if (!space.isUploaded) return `Lo que publicaste ${elapsed} todavía no subió.`;
+  return space.access === 'active'
+    ? `Tu cliente sigue viendo lo que publicaste ${elapsed}.`
+    : `Publicaste por última vez ${elapsed}.`;
+}
+
+export function publishView(space: PublishedSpace, cause: UploadCause, now: Date): PublishView {
   if (space.publishedAt === null) {
     return {
       state: 'nothing',
@@ -143,7 +265,7 @@ export function publishView(
       state: 'changes',
       icon: 'pencil',
       title: 'Cambios sin publicar',
-      detail: `Tu cliente sigue viendo lo que publicaste ${elapsed}.`,
+      detail: changesDetail(space, elapsed),
       actionLabel: 'Publicar cambios',
     };
   }
@@ -152,7 +274,7 @@ export function publishView(
       state: 'waiting',
       icon: 'cloud-off',
       title: 'Pendiente de subir',
-      detail: `Publicaste ${elapsed}. Se sube solo cuando haya internet.`,
+      detail: `Publicaste ${elapsed}. ${UPLOAD_DETAILS[cause]}`,
       actionLabel: 'Publicar',
     };
   }
@@ -160,17 +282,17 @@ export function publishView(
     state: 'published',
     icon: 'cloud-check',
     title: `Publicado ${elapsed}`,
-    detail: 'Tu cliente ve la última versión.',
+    detail: readyDetail(space, now),
     actionLabel: 'Publicar',
   };
 }
 
 export function publishBlocker(
-  space: Pick<ClientSpaceStatus, 'access' | 'routines' | 'diet' | 'sharesBilling'>,
+  space: Pick<ClientSpaceStatus, 'access' | 'routines' | 'diet' | 'publishedAt'>,
 ): string | null {
   if (space.access === 'revoked') return 'Volvé a invitarlo para publicar.';
   const programs = space.diet ? [...space.routines, space.diet] : space.routines;
-  if (programs.length === 0 && !space.sharesBilling) {
+  if (programs.length === 0 && space.publishedAt === null) {
     return 'Asignale una rutina o una dieta para publicar.';
   }
   for (const program of programs) {

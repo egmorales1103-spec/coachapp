@@ -51,7 +51,7 @@ export function MealEditor({
               placeholder="Ej.: Desayuno"
               data-field={fieldKey(meal.id, 'name')}
               autoComplete="off"
-              maxLength={PROGRAM_LIMITS.name}
+              maxCharacters={PROGRAM_LIMITS.name}
               value={meal.name}
               error={errors[fieldKey(meal.id, 'name')]}
               onChange={(event) => onChange({ name: event.target.value })}
@@ -103,7 +103,7 @@ export function MealEditor({
           placeholder="Escribilas como se las dirías a tu cliente"
           data-field={fieldKey(meal.id, 'description')}
           rows={2}
-          maxLength={PROGRAM_LIMITS.mealDescription}
+          maxCharacters={PROGRAM_LIMITS.mealDescription}
           value={meal.description}
           error={errors[fieldKey(meal.id, 'description')]}
           onChange={(event) => onChange({ description: event.target.value })}

@@ -163,7 +163,7 @@ export function RoutineBuilder({ program, owner, backLabel, onBack }: RoutineBui
             placeholder="Ej.: Fuerza, cuerpo completo"
             hint={HEALTH_REMINDER}
             data-field={NAME_ERROR_KEY}
-            maxLength={PROGRAM_LIMITS.name}
+            maxCharacters={PROGRAM_LIMITS.name}
             autoComplete="off"
             value={form.name}
             error={errors[NAME_ERROR_KEY]}

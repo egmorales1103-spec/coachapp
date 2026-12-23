@@ -64,7 +64,7 @@ export function CoachNameDialog({
         <TextField
           label="Tu nombre"
           autoComplete="off"
-          maxLength={PROGRAM_LIMITS.name}
+          maxCharacters={PROGRAM_LIMITS.name}
           value={name}
           error={error}
           onChange={(event) => {

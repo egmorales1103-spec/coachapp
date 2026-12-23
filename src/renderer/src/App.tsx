@@ -142,7 +142,8 @@ function AppShell() {
       <main className={styles.main} data-wide={WIDE_SECTIONS.includes(section) || undefined}>
         <BackupNotice controller={backup} showActionMessage={section !== 'backup'} />
         <PlatformAlerts
-          showsUnknownAccesses={section === 'dashboard'}
+          showsReminders={section === 'dashboard'}
+          onOpenContact={openContact}
           onReview={() => goTo('activity')}
         />
         <GenerationNotice />

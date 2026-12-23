@@ -25,7 +25,7 @@ export function syncView(status: PlatformStatus, failure: string | null, now: Da
       icon: 'cloud-alert',
       tone: 'problem',
       title: 'Sincronización en pausa',
-      detail: 'Cambió el servidor',
+      detail: 'Cambió la conexión',
     };
   }
   if (failure !== null || outcome === 'rejected') {

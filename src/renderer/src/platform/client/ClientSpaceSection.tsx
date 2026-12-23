@@ -14,22 +14,28 @@ import { usePlatform } from '../shared/PlatformProvider';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
 import { dayLabel, localDate } from '../shared/time-view';
+import { deletionRequestView } from '../status/platform-alerts-view';
 import type { ProgramEditing } from '../templates/ProgramBuilder';
 import { TemplatePickerDialog } from '../templates/TemplatePickerDialog';
 import { AssignedPrograms } from './AssignedPrograms';
 import styles from './ClientSpaceSection.module.css';
 import {
   accessView,
+  billingDetail,
   CLIENT_ACTION_UNEXPECTED_MESSAGE,
   CLIENT_SPACE_LOAD_ERROR,
   CLIENT_SPACE_TITLE,
   CLIENT_SPACE_UNEXPECTED_MESSAGE,
   COACH_NAME_EMPTY_CODE,
+  formerClientNotice,
+  hasOpenAccess,
   newestFirst,
+  pendingRemovalDetail,
   planRequestKey,
   publishBlocker,
   publishView,
   REVOKE_EFFECTS,
+  uploadCause,
 } from './client-space-view';
 import { InvitationDialog } from './InvitationDialog';
 import { MealStrip } from './MealStrip';
@@ -41,6 +47,7 @@ const VISIBLE_WORKOUTS = 4;
 
 type ClientSpaceSectionProps = {
   contact: { id: number; name: string };
+  isClient: boolean;
   focusOnMount: boolean;
   onEditProgram: (editing: ProgramEditing) => void;
 };
@@ -57,6 +64,7 @@ type Feedback = { tone: 'success' | 'error'; title: string };
 
 export function ClientSpaceSection({
   contact,
+  isClient,
   focusOnMount,
   onEditProgram,
 }: ClientSpaceSectionProps) {
@@ -71,6 +79,8 @@ export function ClientSpaceSection({
   const latestLoad = useRef(0);
   const isBusyRef = useRef(false);
   const mustFocus = useRef(focusOnMount);
+  const wasClient = useRef(isClient);
+  const hadOpenAccess = useRef(false);
 
   const reload = useCallback(async () => {
     const ticket = ++latestLoad.current;
@@ -78,20 +88,28 @@ export function ClientSpaceSection({
       () => platformApi.getClientSpace({ contactId }),
       CLIENT_SPACE_UNEXPECTED_MESSAGE,
     );
-    if (ticket === latestLoad.current) setLoad(loadFrom(outcome));
+    if (ticket !== latestLoad.current) return;
+    setLoad((current) =>
+      !outcome.ok && current.status === 'loaded' ? current : loadFrom(outcome),
+    );
+    if (!outcome.ok) setFeedback({ tone: 'error', title: CLIENT_SPACE_LOAD_ERROR });
   }, [contactId]);
 
-  const statusSignature = status && `${status.lastSyncedAt}/${status.pendingUploads}`;
-
   useEffect(() => {
-    if (statusSignature !== null) void reload();
-  }, [reload, statusSignature]);
+    if (status !== null) void reload();
+  }, [reload, status]);
 
   useEffect(() => {
     if (load.status !== 'loaded' || !mustFocus.current) return;
     mustFocus.current = false;
     titleRef.current?.focus();
   }, [load.status]);
+
+  useEffect(() => {
+    const hasStoppedBeingClient = wasClient.current && !isClient;
+    wasClient.current = isClient;
+    if (hasStoppedBeingClient) titleRef.current?.focus();
+  }, [isClient]);
 
   async function run<T>(name: string, call: () => Promise<Result<T>>) {
     if (isBusyRef.current) return null;
@@ -104,18 +122,13 @@ export function ClientSpaceSection({
     return outcome;
   }
 
-  async function changeSpace(
-    name: string,
-    call: () => Promise<Result<ClientSpaceStatus>>,
-    success: string | null,
-  ) {
+  async function changeSpace(name: string, call: () => Promise<Result<ClientSpaceStatus>>) {
     const outcome = await run(name, call);
     if (!outcome) return;
     if (outcome.ok) {
       latestLoad.current++;
       setLoad({ status: 'loaded', value: outcome.value });
       setDialog(null);
-      if (success) setFeedback({ tone: 'success', title: success });
     } else if (outcome.code === COACH_NAME_EMPTY_CODE) {
       setDialog({ kind: 'coach-name' });
     } else {
@@ -124,8 +137,7 @@ export function ClientSpaceSection({
     }
   }
 
-  const publish = () =>
-    changeSpace('publish', () => platformApi.publishClient({ contactId }), null);
+  const publish = () => changeSpace('publish', () => platformApi.publishClient({ contactId }));
 
   function startPublishing() {
     if (status?.coachName.trim() === '') setDialog({ kind: 'coach-name' });
@@ -158,6 +170,8 @@ export function ClientSpaceSection({
     </h2>
   );
 
+  if (load.status === 'loading' && !isClient) return null;
+
   if (load.status !== 'loaded') {
     return (
       <section className={styles.space} aria-labelledby="client-space-title">
@@ -183,8 +197,20 @@ export function ClientSpaceSection({
   const space = load.value;
   const now = new Date();
   const today = localDate(now);
-  const access = accessView(space, now);
-  const publication = publishView(space, now);
+  hadOpenAccess.current ||= hasOpenAccess(space);
+  if (!isClient && !hadOpenAccess.current) return null;
+
+  const cause = uploadCause(status);
+  const access = accessView(space, cause, now);
+  const publication = publishView(space, cause, now);
+  const formerNotice = isClient ? null : formerClientNotice(contact.name, space, now);
+  const deletion =
+    space.deletionRequestedAt === null
+      ? null
+      : deletionRequestView(contact.name, space.deletionRequestedAt, now);
+  const revokeButton = access.canRevoke && (
+    <Button onClick={() => setDialog({ kind: 'revoke' })}>Revocar acceso</Button>
+  );
   const blocker = publishBlocker(space);
   const canPublish = publication.state === 'nothing' || publication.state === 'changes';
   const workouts = newestFirst(space.workouts);
@@ -199,72 +225,87 @@ export function ClientSpaceSection({
         </Tag>
       </div>
 
-      {space.asksDeletion && (
+      {deletion && (
         <Notice
           tone="warning"
-          title={`${contact.name} pidió que borrés sus datos`}
-          detail="Al revocar el acceso se borra del servidor todo lo suyo. Tus registros de esta computadora se conservan."
-          action={
-            access.canRevoke && (
-              <Button onClick={() => setDialog({ kind: 'revoke' })}>Revocar acceso</Button>
-            )
-          }
+          title={deletion.title}
+          detail={`${deletion.detail} Al revocar el acceso se borra de internet todo lo suyo. Tus registros de esta computadora se conservan.`}
+          action={revokeButton}
+        />
+      )}
+      {formerNotice && (
+        <Notice
+          tone="warning"
+          title={formerNotice.title}
+          detail={formerNotice.detail}
+          action={!deletion && revokeButton}
+        />
+      )}
+      {space.hasPendingRevocation && space.access !== 'revoked' && (
+        <Notice
+          tone="warning"
+          title="Su acceso anterior todavía no se retiró"
+          detail={pendingRemovalDetail(cause)}
         />
       )}
       {feedback && <Notice tone={feedback.tone} title={feedback.title} />}
 
       <div className={styles.grid}>
-        <div className={styles.card}>
-          <div className={styles.state}>
-            <span className={styles.stateIcon}>
-              <Icon name={publication.icon} size={18} />
-            </span>
-            <div className={styles.stateText} role="status">
-              <span className={styles.stateTitle}>{publication.title}</span>
-              <span className={styles.stateDetail}>{publication.detail}</span>
+        {isClient && (
+          <div className={styles.card}>
+            <div className={styles.state}>
+              <span className={styles.stateIcon}>
+                <Icon name={publication.icon} size={18} />
+              </span>
+              <div className={styles.stateText} role="status">
+                <span className={styles.stateTitle}>{publication.title}</span>
+                <span className={styles.stateDetail}>{publication.detail}</span>
+              </div>
             </div>
+            {canPublish && (
+              <div className={styles.actions}>
+                <Button
+                  variant="primary"
+                  icon="cloud-upload"
+                  isLoading={busy === 'publish'}
+                  loadingLabel="Publicando…"
+                  disabled={blocker !== null}
+                  onClick={startPublishing}
+                >
+                  {publication.actionLabel}
+                </Button>
+                {blocker && <span className={styles.blocker}>{blocker}</span>}
+              </div>
+            )}
+            {publication.state === 'waiting' && (
+              <div className={styles.actions}>
+                <Button icon="refresh-cw" isLoading={isSyncing} onClick={() => void sync()}>
+                  Intentar subir
+                </Button>
+              </div>
+            )}
           </div>
-          {canPublish && (
-            <div className={styles.actions}>
-              <Button
-                variant="primary"
-                icon="cloud-upload"
-                isLoading={busy === 'publish'}
-                loadingLabel="Publicando…"
-                disabled={blocker !== null}
-                onClick={startPublishing}
-              >
-                {publication.actionLabel}
-              </Button>
-              {blocker && <span className={styles.blocker}>{blocker}</span>}
-            </div>
-          )}
-          {publication.state === 'waiting' && (
-            <div className={styles.actions}>
-              <Button icon="refresh-cw" isLoading={isSyncing} onClick={() => void sync()}>
-                Intentar subir
-              </Button>
-            </div>
-          )}
-        </div>
+        )}
         <div className={styles.card}>
           <div className={styles.state}>
             <span className={styles.stateIcon}>
               <Icon name="user-round-check" size={18} />
             </span>
-            <div className={styles.stateText}>
+            <div className={styles.stateText} role="status">
               <span className={styles.stateTitle}>Acceso desde el celular</span>
               <span className={styles.stateDetail}>{access.detail}</span>
             </div>
           </div>
           <div className={styles.actions}>
-            <Button
-              isLoading={busy === 'invite'}
-              loadingLabel="Generando…"
-              onClick={() => void invite()}
-            >
-              {access.inviteLabel}
-            </Button>
+            {isClient && (
+              <Button
+                isLoading={busy === 'invite'}
+                loadingLabel="Generando…"
+                onClick={() => void invite()}
+              >
+                {access.inviteLabel}
+              </Button>
+            )}
             {access.canRevoke && (
               <Button variant="danger" onClick={() => setDialog({ kind: 'revoke' })}>
                 Revocar acceso
@@ -274,33 +315,29 @@ export function ClientSpaceSection({
         </div>
 
         <div className={styles.column}>
-          <div className={styles.card}>
-            <AssignedPrograms
-              routines={space.routines}
-              diet={space.diet}
-              onCreate={(kind) => onEditProgram({ kind, program: null })}
-              onEdit={(program) => onEditProgram({ kind: program.kind, program })}
-              onPickTemplate={(program) => setDialog({ kind: 'template', program })}
-              onSaveAsTemplate={(program) => setDialog({ kind: 'save-template', program })}
-              onRemove={(program) => setDialog({ kind: 'remove', program })}
-            />
-          </div>
+          {isClient && (
+            <div className={styles.card}>
+              <AssignedPrograms
+                routines={space.routines}
+                diet={space.diet}
+                onCreate={(kind) => onEditProgram({ kind, program: null })}
+                onEdit={(program) => onEditProgram({ kind: program.kind, program })}
+                onPickTemplate={(program) => setDialog({ kind: 'template', program })}
+                onSaveAsTemplate={(program) => setDialog({ kind: 'save-template', program })}
+                onRemove={(program) => setDialog({ kind: 'remove', program })}
+              />
+            </div>
+          )}
           {space.access !== 'revoked' && (
             <div className={styles.card}>
               <Switch
                 label="Compartir membresía y cobros"
-                detail={
-                  space.sharesBilling
-                    ? 'Ve su plan, sus fechas y sus cobros. Se actualizan solos.'
-                    : 'No ve su plan ni sus cobros.'
-                }
+                detail={billingDetail(space, cause)}
                 isOn={space.sharesBilling}
                 isBusy={busy === 'billing'}
                 onChange={(isShared) =>
-                  void changeSpace(
-                    'billing',
-                    () => platformApi.setBillingShared({ contactId, isShared }),
-                    null,
+                  void changeSpace('billing', () =>
+                    platformApi.setBillingShared({ contactId, isShared }),
                   )
                 }
               />
@@ -320,10 +357,8 @@ export function ClientSpaceSection({
                 showsClient={false}
                 busyKey={busy}
                 onResolve={(planRequest) =>
-                  void changeSpace(
-                    planRequestKey(planRequest),
-                    () => platformApi.resolvePlanRequest({ uid: planRequest.uid, contactId }),
-                    null,
+                  void changeSpace(planRequestKey(planRequest), () =>
+                    platformApi.resolvePlanRequest({ uid: planRequest.uid, contactId }),
                   )
                 }
               />
@@ -365,6 +400,7 @@ export function ClientSpaceSection({
       {dialog?.kind === 'invitation' && (
         <InvitationDialog
           invitation={dialog.invitation}
+          space={space}
           contactName={contact.name}
           onClose={() => setDialog(null)}
         />
@@ -396,7 +432,7 @@ export function ClientSpaceSection({
       {dialog?.kind === 'save-template' && (
         <SaveTemplateDialog
           program={dialog.program}
-          maxLength={PROGRAM_LIMITS.name}
+          maxCharacters={PROGRAM_LIMITS.name}
           onClose={() => setDialog(null)}
           onSaved={(name) => {
             setDialog(null);
@@ -413,23 +449,19 @@ export function ClientSpaceSection({
           onConfirm={() => void removeProgram(dialog.program)}
         >
           <p>
-            Tu cliente la deja de ver cuando publiqués los cambios. Sus entrenamientos y comidas
-            anteriores se conservan.
+            Tu cliente la deja de ver cuando publiqués los cambios y terminen de subir. Sus
+            entrenamientos y comidas anteriores se conservan.
           </p>
         </ConfirmDialog>
       )}
       {dialog?.kind === 'revoke' && (
         <ConfirmDialog
           title={`¿Revocar el acceso de ${contact.name}?`}
-          confirmLabel="Revocar y borrar del servidor"
+          confirmLabel="Revocar y borrar lo publicado"
           isBusy={busy === 'revoke'}
           onCancel={() => setDialog(null)}
           onConfirm={() =>
-            void changeSpace(
-              'revoke',
-              () => platformApi.revokeClient({ contactId }),
-              'Acceso revocado.',
-            )
+            void changeSpace('revoke', () => platformApi.revokeClient({ contactId }))
           }
         >
           <EffectList effects={REVOKE_EFFECTS} />

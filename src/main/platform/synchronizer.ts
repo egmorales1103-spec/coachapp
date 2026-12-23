@@ -45,21 +45,20 @@ const GONE = 410;
 
 const MESSAGES = {
   offline:
-    'No hay conexión con el servidor de clientes. Tus cambios quedaron guardados y se envían solos cuando vuelva.',
+    'No hay conexión con el espacio en línea. Tus cambios quedaron guardados y se envían solos cuando vuelva.',
   rejected:
-    'El servidor de clientes no aceptó una parte de los cambios. Se vuelve a intentar solo; si sigue pasando, avisá al soporte.',
+    'El espacio en línea no aceptó una parte de los cambios. Se vuelve a intentar solo; si sigue pasando, avisá al soporte.',
   serverFailure:
-    'El servidor de clientes tuvo un problema con una parte de los cambios. Quedaron guardados y se vuelve a intentar solo.',
+    'El espacio en línea tuvo un problema con una parte de los cambios. Quedaron guardados y se vuelve a intentar solo.',
   coachName: COACH_NAME_MISSING_MESSAGE,
   clock:
-    'El servidor no aceptó una invitación por la fecha. Revisá la fecha y la hora de esta computadora.',
+    'No se pudo subir una invitación por la fecha. Revisá la fecha y la hora de esta computadora.',
   enrollment:
-    'El servidor de clientes no reconoce esta computadora. Revisá la clave de inscripción o avisá al soporte.',
+    'El espacio en línea no reconoce esta computadora. Revisá la clave de inscripción o avisá al soporte.',
   enrollmentKeyMissing:
-    'Falta la clave de inscripción para conectar con el servidor de clientes. Avisá al soporte.',
-  serverUrl: 'La dirección del servidor de clientes no es válida. Avisá al soporte.',
-  local:
-    'No se pudieron guardar los datos que envió el servidor. Revisá que haya espacio en el disco.',
+    'Falta la clave de inscripción para conectar con el espacio en línea. Avisá al soporte.',
+  serverUrl: 'La dirección del espacio en línea no es válida. Avisá al soporte.',
+  local: 'No se pudieron guardar los datos que llegaron. Revisá que haya espacio en el disco.',
   revokedElsewhere:
     'Una persona ya no tenía acceso y no se volvió a publicar su información. Invitala de nuevo si querés que entre.',
 } as const;
@@ -70,7 +69,7 @@ export interface SyncReport {
 }
 
 const serverChangeMessage = ({ pendingRemovals, currentAccesses }: BlockedServerChange): string =>
-  `Cambió la dirección del servidor de clientes. En el anterior quedan accesos vigentes: ${currentAccesses}, y retiros sin enviar: ${pendingRemovals}. Volvé a la dirección anterior y sincronizá para retirarlos, o confirmá el cambio si querés seguir con el servidor nuevo.`;
+  `Cambió la conexión con el espacio en línea. En la anterior quedan accesos vigentes: ${currentAccesses}, y retiros sin enviar: ${pendingRemovals}. Volvé a la conexión anterior y sincronizá para retirarlos, o confirmá el cambio si querés seguir con la nueva.`;
 
 export interface SynchronizerOptions {
   context: PlatformContext;

@@ -123,6 +123,42 @@ describe('revisar una rutina', () => {
     expect(dayHasError(firstDay(broken), checked.errors)).toBe(true);
   });
 
+  test('marca en su campo los caracteres que no se permiten, con el nombre de la pantalla', () => {
+    const form = routineWithTwoExercises();
+    const { id, exercises } = firstDay(form);
+    const entryId = exercises[0]?.id ?? '';
+    const broken = updateExercise({ ...form, name: 'Fuer\u0007za' }, id, entryId, {
+      loadHint: '40\u0007kg',
+      note: 'Codos\u0007juntos',
+    });
+    const checked = checkRoutine(broken);
+    if (checked.ok) throw new Error('Debió tener errores');
+    expect(checked.errors).toEqual({
+      name: 'Nombre de la rutina: tiene caracteres que no se permiten.',
+      [`${entryId}.loadHint`]: 'Carga: tiene caracteres que no se permiten.',
+      [`${entryId}.note`]: 'Indicaciones: tiene caracteres que no se permiten.',
+    });
+  });
+
+  test('un ejercicio que ya no está en la biblioteca se marca en su fila', () => {
+    const form = routineWithTwoExercises();
+    const { id, exercises } = firstDay(form);
+    const entryId = exercises[0]?.id ?? '';
+    const missing = {
+      ...form,
+      days: form.days.map((day) => ({
+        ...day,
+        exercises: day.exercises.map((entry) =>
+          entry.id === entryId ? { ...entry, exerciseId: 'ya-no-existe' } : entry,
+        ),
+      })),
+    };
+    const checked = checkRoutine(missing);
+    if (checked.ok) throw new Error('Debió tener errores');
+    expect(Object.keys(checked.errors)).toEqual([`${entryId}.exercise`]);
+    expect(dayOfError(missing, `${entryId}.exercise`)).toBe(id);
+  });
+
   test('el máximo vacío usa el mínimo y no puede ser menor', () => {
     expect(checkPrescription({ ...FILLED, repsMax: '' })).toMatchObject({ repsMax: 8, errors: {} });
     expect(checkPrescription({ ...FILLED, repsMax: '5' }).errors.repsMax).toContain('menor');

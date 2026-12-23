@@ -51,7 +51,7 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
     function holdWindow(event: BeforeUnloadEvent) {
       if (!workRef.current?.hasUnsavedChanges()) return;
       event.preventDefault();
-      requestLeave(() => window.close());
+      requestLeave(() => void window.api.leaveWindow());
     }
     window.addEventListener('beforeunload', holdWindow);
     return () => window.removeEventListener('beforeunload', holdWindow);

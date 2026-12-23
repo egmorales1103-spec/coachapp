@@ -73,7 +73,7 @@ export function DayEditor({
           <TextField
             label="Nombre del día"
             data-field={fieldKey(day.id, 'name')}
-            maxLength={PROGRAM_LIMITS.name}
+            maxCharacters={PROGRAM_LIMITS.name}
             autoComplete="off"
             value={day.name}
             error={errors[fieldKey(day.id, 'name')]}

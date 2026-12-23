@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { TextAreaField } from '../../components/TextAreaField';
 import { TextField } from '../../components/TextField';
-import { fieldKey, HEALTH_REMINDER, NAME_ERROR_KEY } from '../shared/form-view';
+import { fieldKey, GUIDANCE_ERROR_KEY, HEALTH_REMINDER, NAME_ERROR_KEY } from '../shared/form-view';
 import { ProgramEditorFrame } from '../shared/ProgramEditorFrame';
 import { localDate, readClock } from '../shared/time-view';
 import { UndoBar } from '../shared/UndoBar';
@@ -108,7 +108,7 @@ export function DietBuilder({ program, owner, backLabel, onBack }: DietBuilderPr
             label="Nombre de la dieta"
             placeholder="Ej.: Semana laboral"
             data-field={NAME_ERROR_KEY}
-            maxLength={PROGRAM_LIMITS.name}
+            maxCharacters={PROGRAM_LIMITS.name}
             autoComplete="off"
             value={form.name}
             error={errors[NAME_ERROR_KEY]}
@@ -117,8 +117,10 @@ export function DietBuilder({ program, owner, backLabel, onBack }: DietBuilderPr
           <TextAreaField
             label="Indicaciones generales (opcional)"
             hint={HEALTH_REMINDER}
+            data-field={GUIDANCE_ERROR_KEY}
+            error={errors[GUIDANCE_ERROR_KEY]}
             rows={2}
-            maxLength={PROGRAM_LIMITS.guidance}
+            maxCharacters={PROGRAM_LIMITS.guidance}
             value={form.guidance}
             onChange={(event) => setForm({ ...form, guidance: event.target.value })}
           />

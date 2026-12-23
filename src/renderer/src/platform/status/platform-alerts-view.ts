@@ -4,14 +4,15 @@ import {
   type PlatformStatus,
   type UnknownAccess,
 } from '../../../../shared/platform/coach-ipc';
-import { elapsedLabel } from '../shared/time-view';
+import { addDays } from '../../../../shared/rules/date';
+import { addBusinessDays, dayLabel, elapsedLabel, localDate } from '../shared/time-view';
 
 export const UNKNOWN_ACCESSES_TITLE = 'Accesos sin dueño';
 export const UNKNOWN_ACCESSES_EXPLANATION =
-  'Estas personas tienen un espacio en el servidor que no corresponde a ningún contacto de esta computadora. Suele pasar al restaurar una copia anterior. Mientras sigan así, sus entrenamientos no se guardan en esta computadora.';
+  'Estas personas tienen un espacio en internet que no corresponde a ningún contacto de esta computadora. Suele pasar al restaurar una copia anterior. Mientras sigan así, sus entrenamientos no se guardan en esta computadora.';
 
 export const UNKNOWN_ACCESS_REMOVAL_EFFECTS: readonly string[] = [
-  'Se cierran sus sesiones y se borra del servidor todo lo suyo: lo publicado y sus registros.',
+  'Se cierran sus sesiones y se borra de internet todo lo suyo: lo publicado y sus registros.',
   'Sus entrenamientos y comidas no se guardaron en esta computadora, así que no se pueden recuperar.',
   'Si sigue siendo tu cliente, invitalo de nuevo desde su ficha.',
 ];
@@ -36,7 +37,7 @@ export function unknownAccessView(
     detail: joinedAt === null ? 'Todavía no ingresó' : `Ingresó ${elapsedLabel(joinedAt, now)}`,
     removeLabel: `Retirar el acceso de ${owner}`,
     confirmTitle: `¿Retirar el acceso de ${owner}?`,
-    removedMessage: `Retiraste el acceso de ${owner}. Se borra del servidor al sincronizar.`,
+    removedMessage: `Pediste retirar el acceso de ${owner}. Se retira al sincronizar; hasta entonces todavía puede entrar.`,
   };
 }
 
@@ -54,20 +55,49 @@ export type ServerChangeView = {
 const remainingAccesses = ({ currentAccesses, pendingRemovals }: BlockedServerChange): string =>
   `Accesos vigentes ahí: ${currentAccesses}. Retiros sin enviar: ${pendingRemovals}.`;
 
+export const SERVER_CHANGE_LABEL = 'Usar la conexión nueva';
+
 export function serverChangeView(change: BlockedServerChange): ServerChangeView {
-  const { previousUrl } = change;
   const remaining = remainingAccesses(change);
   return {
     title: 'La sincronización está en pausa',
-    detail: `Cambió la dirección del servidor y el anterior (${previousUrl}) todavía da acceso. ${remaining} Para retirarlos, volvé a esa dirección y sincronizá.`,
+    detail: `Esta computadora se conecta ahora a otro lugar, y en el anterior tus clientes todavía pueden entrar. ${remaining} Para retirarlos antes de seguir, pedile al soporte volver a la conexión anterior.`,
     effects: [
-      `Los accesos de ${previousUrl} siguen vigentes ahí: mientras ese servidor esté encendido, esas personas pueden ver lo último que publicaste. ${remaining}`,
+      `Los accesos de la conexión anterior siguen vigentes ahí: esas personas pueden ver lo último que publicaste. ${remaining}`,
       'Lo que registraron ahí y todavía no bajó a esta computadora no llega.',
-      'Para entrar al servidor nuevo necesitan una invitación nueva.',
+      'Para entrar a la conexión nueva necesitan una invitación nueva.',
       'Acá conservás tus contactos, rutinas, dietas e historial.',
+      `Si llamás al soporte, la conexión anterior es ${change.previousUrl}.`,
     ],
   };
 }
+
+const DELETION_BUSINESS_DAYS = 5;
+
+export type DeletionRequestView = { title: string; detail: string };
+
+export function deletionRequestView(
+  name: string,
+  requestedAt: string,
+  now: Date,
+): DeletionRequestView {
+  const today = localDate(now);
+  const deadline = addBusinessDays(localDate(new Date(requestedAt)), DELETION_BUSINESS_DAYS);
+  const day = dayLabel(deadline, today).toLocaleLowerCase('es-CR');
+  const isWeekdayName = deadline !== today && deadline !== addDays(today, -1);
+  const when = isWeekdayName ? `el ${day}` : day;
+  const term = `${DELETION_BUSINESS_DAYS} días hábiles`;
+  return {
+    title: `${name} pidió que borrés sus datos`,
+    detail:
+      deadline < today
+        ? `El plazo de ${term} venció ${when}.`
+        : `Lo pidió ${elapsedLabel(requestedAt, now)}. El plazo de ${term} vence ${when}.`,
+  };
+}
+
+export const deletionRequestsNotice = (count: number): string =>
+  `${count} personas pidieron que borrés sus datos`;
 
 export const isCoachNameMissing = ({ message }: Pick<PlatformStatus, 'message'>): boolean =>
   message === COACH_NAME_MISSING_MESSAGE;

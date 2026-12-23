@@ -16,6 +16,7 @@ const SCENARIOS: readonly Scenario[] = [
   'sin-nombre',
   'pide-borrado',
   'sin-dueno',
+  'ex-cliente',
   'cambio-servidor',
 ];
 
@@ -33,10 +34,11 @@ const contact = (id: number, name: string, stage: Contact['stage']): Contact => 
 });
 
 const contacts: Contact[] = [
-  contact(1, 'Gabriela Ficticia Núñez', 'cliente'),
+  contact(1, 'Gabriela Ficticia Núñez', scenario === 'ex-cliente' ? 'ex_cliente' : 'cliente'),
   contact(2, 'Marco Inventado Solís', 'cliente'),
   contact(3, 'Lucía de Prueba', 'cliente'),
   contact(4, 'Andrés Imaginario', 'lead'),
+  contact(5, 'N'.repeat(80), 'cliente'),
 ];
 
 const charge = (id: number, monthsAgo: number, paid: boolean): ContactCharge => {
@@ -74,6 +76,7 @@ const colones = { totalCents: 2_500_000, currency: 'CRC' } as const;
 const appApi: Partial<AppApi> = {
   getSecurityState: async () => ok({ status: 'fictitious', waitSeconds: 0 }),
   getSystemStatus: async () => ({ sqliteVersion: 'simulada', isDevelopment: true }),
+  leaveWindow: async () => window.location.reload(),
   listContacts: async () => ok(contacts),
   getContact: async ({ id }) => {
     const found = contacts.find((candidate) => candidate.id === id);

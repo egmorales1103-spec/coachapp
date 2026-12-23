@@ -17,6 +17,7 @@ import {
   NAME_ERROR_KEY,
   newId,
   readWholeNumber,
+  textProblem,
 } from '../shared/form-view';
 
 export type ExerciseForm = {
@@ -255,9 +256,30 @@ export function checkPrescription(values: Prescription): PrescriptionCheck {
 
 export function checkRoutine(form: RoutineForm): RoutineCheck {
   const errors: Record<string, string> = {};
-  if (form.name.trim() === '') errors[NAME_ERROR_KEY] = 'Escribí un nombre para la rutina.';
+  const check = (key: string, problem: string | null) => {
+    if (problem) errors[key] = problem;
+  };
+  check(
+    NAME_ERROR_KEY,
+    form.name.trim() === ''
+      ? 'Escribí un nombre para la rutina.'
+      : textProblem(form.name, {
+          label: 'Nombre de la rutina',
+          max: PROGRAM_LIMITS.name,
+          required: true,
+        }),
+  );
   const days = form.days.map((day) => {
-    if (day.name.trim() === '') errors[fieldKey(day.id, 'name')] = 'Escribí un nombre para el día.';
+    check(
+      fieldKey(day.id, 'name'),
+      day.name.trim() === ''
+        ? 'Escribí un nombre para el día.'
+        : textProblem(day.name, {
+            label: 'Nombre del día',
+            max: PROGRAM_LIMITS.name,
+            required: true,
+          }),
+    );
     return {
       id: day.id,
       name: day.name,
@@ -267,6 +289,24 @@ export function checkRoutine(form: RoutineForm): RoutineCheck {
         for (const [name, message] of Object.entries(checked.errors)) {
           errors[fieldKey(exercise.id, name)] = message;
         }
+        check(
+          fieldKey(exercise.id, 'loadHint'),
+          textProblem(exercise.loadHint, { label: 'Carga', max: PROGRAM_LIMITS.loadHint }),
+        );
+        check(
+          fieldKey(exercise.id, 'note'),
+          textProblem(exercise.note, {
+            label: 'Indicaciones',
+            max: PROGRAM_LIMITS.note,
+            multiline: true,
+          }),
+        );
+        check(
+          fieldKey(exercise.id, 'exercise'),
+          findExercise(exercise.exerciseId)
+            ? null
+            : 'Este ejercicio ya no está en la biblioteca. Quitalo o elegí otro.',
+        );
         return {
           id: exercise.id,
           exerciseId: exercise.exerciseId,

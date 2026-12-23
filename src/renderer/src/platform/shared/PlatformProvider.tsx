@@ -94,7 +94,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     () =>
       changeStatus(
         () => platformApi.changeServer({ abandonsPendingRemovals: true }),
-        'No se pudo cambiar de servidor. Intentá de nuevo.',
+        'No se pudo cambiar de conexión. Intentá de nuevo.',
       ),
     [changeStatus],
   );

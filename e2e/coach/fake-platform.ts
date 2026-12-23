@@ -23,6 +23,7 @@ export type Scenario =
   | 'sin-nombre'
   | 'pide-borrado'
   | 'sin-dueno'
+  | 'ex-cliente'
   | 'cambio-servidor';
 
 const SERVER_URL = 'http://127.0.0.1:4310';
@@ -40,12 +41,15 @@ type SpaceState = Omit<
 
 const emptySpace = (): SpaceState => ({
   access: 'not-invited',
+  hasPendingRevocation: false,
   invitationExpiresAt: null,
+  isInvitationUploaded: false,
   sharesBilling: false,
   publishedAt: null,
   isUploaded: false,
   hasUnpublishedChanges: false,
   asksDeletion: false,
+  deletionRequestedAt: null,
   meals: [],
 });
 
@@ -135,11 +139,22 @@ function fictitiousRequests(nameOf: (id: number) => string): PlanRequest[] {
   ];
 }
 
+const longNamedPrograms = (): Program[] =>
+  fictitiousPrograms()
+    .filter(({ contactId }) => contactId === 1)
+    .map((program, index) => ({
+      ...program,
+      id: 50 + index,
+      uid: crypto.randomUUID(),
+      name: 'P'.repeat(80),
+      contactId: 5,
+    }));
+
 export function createFakePlatform({ scenario, contactNames }: FakePlatformOptions): PlatformApi {
   const nameOf = (id: number) => contactNames.get(id) ?? 'Cliente ficticio';
   const isEmpty = scenario === 'vacio';
   const isOffline = scenario === 'sin-internet';
-  let programs = isEmpty ? [] : fictitiousPrograms();
+  let programs = isEmpty ? [] : [...fictitiousPrograms(), ...longNamedPrograms()];
   let nextProgramId = 100;
   const workouts = isEmpty ? [] : fictitiousWorkouts(programs, nameOf);
   let requests = isEmpty ? [] : fictitiousRequests(nameOf);
@@ -154,6 +169,7 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
       isUploaded: !isOffline,
       hasUnpublishedChanges: !isOffline,
       asksDeletion: scenario === 'pide-borrado',
+      deletionRequestedAt: scenario === 'pide-borrado' ? daysAgo(1, 9) : null,
       meals: MEALS_DONE.map((done, index) => ({
         date: addDays(today, index - 13),
         done,
@@ -177,6 +193,10 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
             { uid: crypto.randomUUID(), name: null, joinedAt: null },
           ]
         : [],
+    deletionRequests:
+      scenario === 'pide-borrado'
+        ? [{ contactId: 1, contactName: nameOf(1), requestedAt: daysAgo(1, 9) }]
+        : [],
     blockedServerChange: null,
   };
   if (scenario === 'cambio-servidor') {
@@ -184,7 +204,7 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
       ...status,
       outcome: 'rejected',
       pendingUploads: 2,
-      message: 'Cambió la dirección del servidor de clientes.',
+      message: 'Cambió la conexión con el espacio en línea.',
       blockedServerChange: {
         previousUrl: 'http://192.168.0.20:4310',
         pendingRemovals: 1,
@@ -197,7 +217,7 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
     status = {
       ...status,
       outcome: 'rejected',
-      message: 'El servidor no reconoció esta computadora.',
+      message: 'El espacio en línea no reconoce esta computadora.',
     };
   }
 
@@ -322,6 +342,7 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
       changeSpace(contactId, {
         access: isActive ? 'active' : 'invited',
         invitationExpiresAt: expiresAt,
+        isInvitationUploaded: !isOffline,
       });
       upload();
       return wait(
@@ -334,7 +355,13 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
         access: 'revoked',
         publishedAt: null,
         asksDeletion: false,
+        deletionRequestedAt: null,
+        hasPendingRevocation: isOffline,
         invitationExpiresAt: null,
+        isInvitationUploaded: false,
+      });
+      changeStatus({
+        deletionRequests: status.deletionRequests.filter((asked) => asked.contactId !== contactId),
       });
       upload();
       return wait(ok(readSpace(contactId)), 300);
@@ -352,7 +379,7 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
       return wait(ok(readSpace(contactId)), 400);
     },
     setBillingShared: ({ contactId, isShared }) => {
-      changeSpace(contactId, { sharesBilling: isShared });
+      changeSpace(contactId, { sharesBilling: isShared, isUploaded: !isOffline });
       return wait(ok(readSpace(contactId)));
     },
     resolvePlanRequest: ({ uid, contactId = 0 }) => {

@@ -15,7 +15,7 @@
 .filters {
   display: flex;
   gap: var(--esp-2);
-  width: 340px;
+  width: min(340px, 100%);
 }
 
 .explorer {
@@ -151,6 +151,17 @@
 
 .empty p {
   margin: 0;
+}
+
+@media (max-width: 860px) {
+  .explorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .muscles {
+    position: static;
+    max-height: 220px;
+  }
 }
 
 @media (min-width: 1200px) {

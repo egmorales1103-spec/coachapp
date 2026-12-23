@@ -1,3 +1,4 @@
+import { weekdayOf } from '../../../../shared/platform/programs';
 import { addDays, type IsoDate, makeDate } from '../../../../shared/rules/date';
 
 const MINUTE_MS = 60_000;
@@ -33,6 +34,17 @@ export function dayLabel(date: string, today: IsoDate): string {
   if (date === addDays(today, -1)) return 'Ayer';
   const text = dayFormat.format(new Date(`${date}T00:00:00Z`)).replace(',', '');
   return text.charAt(0).toLocaleUpperCase('es-CR') + text.slice(1);
+}
+
+const SATURDAY = 6;
+
+export function addBusinessDays(date: IsoDate, count: number): IsoDate {
+  let day = date;
+  for (let added = 0; added < count; ) {
+    day = addDays(day, 1);
+    if (weekdayOf(day) < SATURDAY) added += 1;
+  }
+  return day;
 }
 
 export function elapsedLabel(instant: string, now: Date): string {

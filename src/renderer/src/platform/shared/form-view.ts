@@ -1,9 +1,11 @@
+import { readText, type TextRule, toResult } from '../../../../shared/platform/input';
 import { PROGRAM_LIMITS } from '../../../../shared/platform/programs';
 
 export type FieldErrors = Readonly<Record<string, string>>;
 
 export const FORM_ERROR_KEY = 'form';
 export const NAME_ERROR_KEY = 'name';
+export const GUIDANCE_ERROR_KEY = 'guidance';
 export const COPY_SUFFIX = ' (copia)';
 
 export const HEALTH_REMINDER =
@@ -14,6 +16,11 @@ const WHOLE_NUMBER = /^\d{1,6}$/;
 export const newId = (): string => crypto.randomUUID();
 
 export const fieldKey = (id: string, field: string): string => `${id}.${field}`;
+
+export function textProblem(text: string, rule: TextRule): string | null {
+  const checked = toResult(() => readText(text, rule));
+  return checked.ok ? null : (checked.errors[0]?.message ?? `${rule.label}: revisá el texto.`);
+}
 
 export const copyName = (name: string): string =>
   `${[...name].slice(0, PROGRAM_LIMITS.name - COPY_SUFFIX.length).join('')}${COPY_SUFFIX}`;

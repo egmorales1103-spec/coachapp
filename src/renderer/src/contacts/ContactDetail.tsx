@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
 import { MembershipsSection } from '../memberships/MembershipsSection';
 import { ClientSpaceSection } from '../platform/client/ClientSpaceSection';
+import { useRequestLeave } from '../platform/shared/LeaveGuard';
 import { usePlatform } from '../platform/shared/PlatformProvider';
 import { ProgramBuilder, type ProgramEditing } from '../platform/templates/ProgramBuilder';
 import styles from './ContactDetail.module.css';
@@ -47,6 +48,7 @@ export function ContactDetail({
   const [programEditing, setProgramEditing] = useState<ProgramEditing | null>(null);
   const [returnsToClientSpace, setReturnsToClientSpace] = useState(false);
   const { isClientAccessEnabled } = usePlatform();
+  const requestLeave = useRequestLeave();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   const fetchContact = useCallback(async () => {
@@ -85,7 +87,7 @@ export function ContactDetail({
 
   const focusTitle = useCallback(() => titleRef.current?.focus(), []);
 
-  const backButton = <Button onClick={onBack}>{backLabel}</Button>;
+  const backButton = <Button onClick={() => requestLeave(onBack)}>{backLabel}</Button>;
 
   if (state.status === 'failed') {
     return (
@@ -139,8 +141,11 @@ export function ContactDetail({
   }
 
   function openProgram(editing: ProgramEditing) {
-    setProgramEditing(editing);
-    setReturnsToClientSpace(true);
+    requestLeave(() => {
+      setIsEditing(false);
+      setProgramEditing(editing);
+      setReturnsToClientSpace(true);
+    });
   }
 
   if (programEditing) {
@@ -182,9 +187,10 @@ export function ContactDetail({
         onRefresh={refreshContact}
         onGoToPlans={onGoToPlans}
       />
-      {isClientAccessEnabled && contact.stage === 'cliente' && (
+      {isClientAccessEnabled && (
         <ClientSpaceSection
           contact={contact}
+          isClient={contact.stage === 'cliente'}
           focusOnMount={returnsToClientSpace}
           onEditProgram={openProgram}
         />
@@ -205,6 +211,7 @@ export function ContactDetail({
           onSaved={finishEditing}
           onCancel={() => setIsEditing(false)}
           focusNameOnMount
+          guardsChanges
         />
       ) : (
         <div className={styles.actions}>

@@ -2,17 +2,22 @@ import { describe, expect, test } from 'vitest';
 import { workoutsByDate } from '../src/renderer/src/platform/activity/activity-view';
 import {
   accessView,
+  billingDetail,
+  formerClientNotice,
+  hasOpenAccess,
   invitationUpload,
   mealStrip,
   mealTotalLabel,
   pendingFirst,
   publishBlocker,
   publishView,
+  uploadCause,
   workoutDetail,
   workoutSetsLabel,
   workoutShare,
 } from '../src/renderer/src/platform/client/client-space-view';
 import {
+  deletionRequestView,
   isCoachNameMissing,
   serverChangeView,
   unknownAccessView,
@@ -84,21 +89,53 @@ const workout: WorkoutResult = {
   sets: [loggedSet(1, 10), loggedSet(2, 6)],
 };
 
-describe('acceso del cliente', () => {
-  const invited = (hours: number) =>
-    accessView({ access: 'invited', invitationExpiresAt: hoursFromNow(hours) }, NOW);
+const OPEN = {
+  access: 'active',
+  hasPendingRevocation: false,
+  invitationExpiresAt: null,
+  isInvitationUploaded: false,
+} as const;
 
-  test('distingue una invitación vigente de una vencida', () => {
+describe('acceso del cliente', () => {
+  const invited = (hours: number, isInvitationUploaded = true) =>
+    accessView(
+      {
+        ...OPEN,
+        access: 'invited',
+        invitationExpiresAt: hoursFromNow(hours),
+        isInvitationUploaded,
+      },
+      'offline',
+      NOW,
+    );
+
+  test('distingue una invitación vigente, sin subir y vencida', () => {
     expect(invited(5)).toMatchObject({
       tag: 'Invitado',
       detail: 'El código vence hoy a las 15:00.',
     });
+    expect(invited(5, false)).toMatchObject({
+      tag: 'Invitación sin subir',
+      detail: 'El código todavía no sirve: falta subir la invitación.',
+    });
     expect(invited(-1).tag).toBe('Invitación vencida');
+  });
+
+  test('un retiro solo se da por hecho cuando se confirmó', () => {
+    const revoked = { ...OPEN, access: 'revoked' } as const;
+    expect(accessView(revoked, 'offline', NOW).tag).toBe('Acceso revocado');
+    expect(accessView({ ...revoked, hasPendingRevocation: true }, 'offline', NOW)).toMatchObject({
+      tag: 'Retiro pendiente',
+      detail: 'Se retira cuando haya internet. Mientras tanto todavía puede entrar.',
+    });
+    expect(
+      accessView({ ...revoked, hasPendingRevocation: true }, 'rejected', NOW).detail,
+    ).not.toContain('internet');
   });
 
   test('solo se revoca lo que existe', () => {
     const canRevoke = (access: 'not-invited' | 'active' | 'revoked') =>
-      accessView({ access, invitationExpiresAt: null }, NOW).canRevoke;
+      accessView({ ...OPEN, access }, 'sending', NOW).canRevoke;
     expect([canRevoke('not-invited'), canRevoke('active'), canRevoke('revoked')]).toEqual([
       false,
       true,
@@ -106,35 +143,117 @@ describe('acceso del cliente', () => {
     ]);
   });
 
-  test('avisa si la invitación no pudo subir', () => {
-    const pending = { isUploaded: false };
-    expect(invitationUpload({ isUploaded: true }, null)).toBe('uploaded');
-    expect(invitationUpload(pending, { outcome: 'offline', pendingUploads: 1 })).toBe('offline');
-    expect(invitationUpload(pending, { outcome: 'synced', pendingUploads: 1 })).toBe('uploading');
-    expect(invitationUpload(pending, { outcome: 'synced', pendingUploads: 0 })).toBe('uploaded');
+  test('una invitación sirve solo si es esa misma la que subió', () => {
+    const invitation = { isUploaded: false, expiresAt: hoursFromNow(72) };
+    const uploaded = { invitationExpiresAt: invitation.expiresAt, isInvitationUploaded: true };
+    const earlier = { ...uploaded, invitationExpiresAt: hoursFromNow(20) };
+    expect(invitationUpload({ ...invitation, isUploaded: true }, earlier, 'sending')).toBe(
+      'uploaded',
+    );
+    expect(invitationUpload(invitation, uploaded, 'offline')).toBe('uploaded');
+    expect(invitationUpload(invitation, earlier, 'sending')).toBe('sending');
+    expect(
+      invitationUpload(invitation, { ...uploaded, isInvitationUploaded: false }, 'offline'),
+    ).toBe('offline');
+  });
+
+  test('la causa de lo pendiente sale del último intento', () => {
+    const blockedServerChange = { previousUrl: '', pendingRemovals: 1, currentAccesses: 0 };
+    expect(uploadCause(null)).toBe('sending');
+    expect(uploadCause({ outcome: 'synced', blockedServerChange: null })).toBe('sending');
+    expect(uploadCause({ outcome: 'offline', blockedServerChange: null })).toBe('offline');
+    expect(uploadCause({ outcome: 'rejected', blockedServerChange: null })).toBe('rejected');
+    expect(uploadCause({ outcome: 'rejected', blockedServerChange })).toBe('paused');
+  });
+
+  test('a un ex cliente se le ofrece revocar solo si el acceso sigue abierto', () => {
+    const noticeFor = (access: 'not-invited' | 'invited' | 'active' | 'revoked') =>
+      formerClientNotice('Ana', { access, invitationExpiresAt: hoursFromNow(5) }, NOW);
+    expect(noticeFor('active')?.title).toBe('Ana ya no es cliente, pero todavía puede entrar');
+    expect(noticeFor('invited')?.detail).toContain('invitación sin usar');
+    expect(noticeFor('revoked')).toBeNull();
+    expect(noticeFor('not-invited')).toBeNull();
+    const closed = { access: 'revoked', hasPendingRevocation: false, asksDeletion: false } as const;
+    expect(hasOpenAccess(closed)).toBe(false);
+    expect(hasOpenAccess({ ...closed, hasPendingRevocation: true })).toBe(true);
+    expect(hasOpenAccess({ ...closed, asksDeletion: true })).toBe(true);
+  });
+
+  test('dejar de compartir cobros queda pendiente hasta que sube', () => {
+    const space = {
+      access: 'active',
+      sharesBilling: false,
+      publishedAt: hoursFromNow(-1),
+      isUploaded: false,
+    } as const;
+    expect(billingDetail(space, 'offline')).toBe(
+      'Pendiente. Se sube solo cuando haya internet. Si ya veía su plan y sus cobros, mientras tanto los sigue viendo.',
+    );
+    expect(billingDetail({ ...space, isUploaded: true }, 'sending')).toBe(
+      'No ve su plan ni sus cobros.',
+    );
+    const shared = { ...space, sharesBilling: true };
+    expect(billingDetail(shared, 'rejected')).toContain('no se pudo subir');
+    expect(billingDetail({ ...shared, publishedAt: null }, 'sending')).toContain('publiqués');
+    expect(billingDetail({ ...shared, isUploaded: true }, 'sending')).toContain('Puede ver');
+    expect(
+      billingDetail({ ...shared, isUploaded: true, access: 'not-invited' }, 'sending'),
+    ).toContain('cuando entre');
   });
 });
 
 describe('publicar', () => {
   const base = {
+    ...OPEN,
     publishedAt: hoursFromNow(-1),
     hasUnpublishedChanges: false,
     isUploaded: true,
   };
 
   test('dice en qué estado está lo publicado', () => {
-    expect(publishView({ ...base, publishedAt: null }, NOW).state).toBe('nothing');
-    expect(publishView({ ...base, hasUnpublishedChanges: true }, NOW).state).toBe('changes');
-    expect(publishView({ ...base, isUploaded: false }, NOW).state).toBe('waiting');
-    expect(publishView(base, NOW)).toMatchObject({
+    const stateOf = (changes: object) => publishView({ ...base, ...changes }, 'sending', NOW).state;
+    expect(stateOf({ publishedAt: null })).toBe('nothing');
+    expect(stateOf({ hasUnpublishedChanges: true })).toBe('changes');
+    expect(stateOf({ isUploaded: false })).toBe('waiting');
+    expect(publishView(base, 'sending', NOW)).toMatchObject({
       state: 'published',
       title: 'Publicado hace 1 h',
+      detail: 'Tu cliente ya puede ver la última versión.',
     });
   });
 
+  test('sin invitar o sin entrar no dice que el cliente lo ve', () => {
+    const detailOf = (changes: object) =>
+      publishView({ ...base, ...changes }, 'sending', NOW).detail;
+    expect(detailOf({ access: 'not-invited' })).toBe(
+      'Quedó listo. Falta invitar a tu cliente para que lo vea.',
+    );
+    const invited = { access: 'invited', invitationExpiresAt: hoursFromNow(5) };
+    expect(detailOf({ ...invited, isInvitationUploaded: true })).toContain('cuando entre');
+    expect(detailOf(invited)).toContain('Falta que suba la invitación');
+    expect(detailOf({ ...invited, invitationExpiresAt: hoursFromNow(-5) })).toContain('venció');
+    expect(detailOf({ hasUnpublishedChanges: true, isUploaded: false })).toBe(
+      'Lo que publicaste hace 1 h todavía no subió.',
+    );
+  });
+
+  test('solo culpa a internet cuando falta internet', () => {
+    const waiting = { ...base, isUploaded: false };
+    expect(publishView(waiting, 'offline', NOW).detail).toContain('cuando haya internet');
+    for (const cause of ['rejected', 'paused', 'sending'] as const) {
+      expect(publishView(waiting, cause, NOW).detail).not.toContain('internet');
+    }
+  });
+
   test('explica por qué todavía no se puede publicar', () => {
-    const empty = { access: 'active', routines: [], diet: null, sharesBilling: false } as const;
-    expect(publishBlocker({ ...empty, routines: [] })).toContain('Asignale');
+    const empty = {
+      access: 'active' as const,
+      routines: [],
+      diet: null,
+      publishedAt: null,
+    };
+    expect(publishBlocker(empty)).toContain('Asignale');
+    expect(publishBlocker({ ...empty, publishedAt: hoursFromNow(-1) })).toBeNull();
     expect(publishBlocker({ ...empty, routines: [routine] })).toBeNull();
     expect(publishBlocker({ ...empty, routines: [routine], access: 'revoked' })).toContain(
       'invitarlo',
@@ -205,6 +324,7 @@ describe('estado de sincronización', () => {
     outcome: 'synced',
     message: null,
     unknownAccesses: [],
+    deletionRequests: [],
     blockedServerChange: null,
   };
 
@@ -247,6 +367,7 @@ describe('estado de sincronización', () => {
     const view = serverChangeView(blockedServerChange);
     expect(view.detail).toContain('Accesos vigentes ahí: 1. Retiros sin enviar: 0.');
     expect(view.effects[0]).toContain('siguen vigentes ahí');
+    expect(view.detail).not.toContain('http');
   });
 
   test('si falta el nombre del coach lo dice corto', () => {
@@ -257,6 +378,16 @@ describe('estado de sincronización', () => {
     };
     expect(isCoachNameMissing(nameless)).toBe(true);
     expect(syncView(nameless, null, NOW).detail).toBe('Falta tu nombre de coach');
+  });
+
+  test('el pedido de borrado muestra su plazo en días hábiles', () => {
+    const friday = new Date(2026, 11, 11, 15, 0).toISOString();
+    expect(deletionRequestView('Ana', friday, NOW)).toEqual({
+      title: 'Ana pidió que borrés sus datos',
+      detail: 'Lo pidió el 11 dic. El plazo de 5 días hábiles vence el viernes 18 dic.',
+    });
+    const overdue = deletionRequestView('Ana', new Date(2026, 11, 4, 9).toISOString(), NOW);
+    expect(overdue.detail).toBe('El plazo de 5 días hábiles venció el viernes 11 dic.');
   });
 
   test('describe un acceso sin dueño con o sin nombre e ingreso', () => {

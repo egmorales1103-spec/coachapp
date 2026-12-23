@@ -72,7 +72,7 @@ export function UnknownAccesses({ accesses }: { accesses: readonly UnknownAccess
       {selected && (
         <ConfirmDialog
           title={selected.confirmTitle}
-          confirmLabel="Retirar y borrar del servidor"
+          confirmLabel="Retirar y borrar lo publicado"
           isBusy={isRemoving}
           onCancel={() => setSelected(null)}
           onConfirm={() => void remove(selected)}

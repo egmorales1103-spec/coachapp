@@ -7,14 +7,21 @@ import { EffectList } from '../shared/EffectList';
 import { usePlatform } from '../shared/PlatformProvider';
 import styles from './PlatformAlerts.module.css';
 import {
+  deletionRequestsNotice,
+  deletionRequestView,
   isCoachNameMissing,
+  SERVER_CHANGE_LABEL,
   serverChangeView,
   unknownAccessesNotice,
 } from './platform-alerts-view';
 
-type PlatformAlertsProps = { showsUnknownAccesses: boolean; onReview: () => void };
+type PlatformAlertsProps = {
+  showsReminders: boolean;
+  onReview: () => void;
+  onOpenContact: (contactId: number) => void;
+};
 
-export function PlatformAlerts({ showsUnknownAccesses, onReview }: PlatformAlertsProps) {
+export function PlatformAlerts({ showsReminders, onReview, onOpenContact }: PlatformAlertsProps) {
   const { status, changeServer } = usePlatform();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isChanging, setIsChanging] = useState(false);
@@ -22,10 +29,11 @@ export function PlatformAlerts({ showsUnknownAccesses, onReview }: PlatformAlert
   const [error, setError] = useState<string | null>(null);
 
   if (!status?.isEnabled) return null;
-  const { blockedServerChange, unknownAccesses } = status;
+  const { blockedServerChange, unknownAccesses, deletionRequests } = status;
+  const [deletion, ...otherDeletions] = showsReminders ? deletionRequests : [];
   const change = blockedServerChange && serverChangeView(blockedServerChange);
   const needsName = isCoachNameMissing(status);
-  const hasUnknown = showsUnknownAccesses && unknownAccesses.length > 0;
+  const hasUnknown = showsReminders && unknownAccesses.length > 0;
 
   async function confirmChange() {
     setIsChanging(true);
@@ -35,7 +43,7 @@ export function PlatformAlerts({ showsUnknownAccesses, onReview }: PlatformAlert
     setError(outcome.ok ? null : outcome.message);
   }
 
-  if (!change && !hasUnknown && !needsName && !isNaming && !error) return null;
+  if (!change && !hasUnknown && !deletion && !needsName && !isNaming && !error) return null;
 
   return (
     <div className={styles.alerts}>
@@ -45,7 +53,7 @@ export function PlatformAlerts({ showsUnknownAccesses, onReview }: PlatformAlert
           tone="warning"
           title={change.title}
           detail={change.detail}
-          action={<Button onClick={() => setIsConfirming(true)}>Usar el servidor nuevo</Button>}
+          action={<Button onClick={() => setIsConfirming(true)}>{SERVER_CHANGE_LABEL}</Button>}
         />
       )}
       {needsName && (
@@ -54,6 +62,23 @@ export function PlatformAlerts({ showsUnknownAccesses, onReview }: PlatformAlert
           title="Falta tu nombre de coach"
           detail="No se pudo actualizar lo que ve una persona. Al guardar tu nombre se envía solo."
           action={<Button onClick={() => setIsNaming(true)}>Escribir tu nombre</Button>}
+        />
+      )}
+      {deletion && otherDeletions.length === 0 && (
+        <Notice
+          tone="warning"
+          {...deletionRequestView(deletion.contactName, deletion.requestedAt, new Date())}
+          action={<Button onClick={() => onOpenContact(deletion.contactId)}>Ver ficha</Button>}
+        />
+      )}
+      {deletion && otherDeletions.length > 0 && (
+        <Notice
+          tone="warning"
+          title={deletionRequestsNotice(deletionRequests.length)}
+          detail={
+            deletionRequestView(deletion.contactName, deletion.requestedAt, new Date()).detail
+          }
+          action={<Button onClick={onReview}>Revisar</Button>}
         />
       )}
       {hasUnknown && (
@@ -75,8 +100,8 @@ export function PlatformAlerts({ showsUnknownAccesses, onReview }: PlatformAlert
       )}
       {change && isConfirming && (
         <ConfirmDialog
-          title="¿Usar el servidor nuevo sin retirar los accesos del anterior?"
-          confirmLabel="Usar el servidor nuevo"
+          title="¿Usar la conexión nueva sin retirar los accesos de la anterior?"
+          confirmLabel={SERVER_CHANGE_LABEL}
           isBusy={isChanging}
           onCancel={() => setIsConfirming(false)}
           onConfirm={() => void confirmChange()}

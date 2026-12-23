@@ -76,6 +76,7 @@ import { isDebuggingLaunch } from './security/debug-launch';
 import { createSecurityHandlers, type SecurityHandlers } from './security/handlers';
 import { SecuritySession } from './security/session';
 import { openReminderHandler } from './whatsapp/reminder';
+import { trackWindowLeave } from './window-leave';
 
 const isDevelopment = !app.isPackaged;
 const usesFictitiousData = shouldLoadFictitiousData({
@@ -441,6 +442,7 @@ if (isRefusedLaunch) {
       }),
     );
     window = createWindow();
+    handle(IPC.windowLeave, trackWindowLeave(window));
     if (fictitiousDb) startApp(fictitiousDb, window, session);
   });
 

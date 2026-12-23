@@ -26,6 +26,12 @@ async function openClient(page: Page, scenario = 'normal') {
   await page.getByRole('heading', { name: 'Entrenamientos' }).waitFor();
 }
 
+async function openLongNamedClient(page: Page) {
+  await open(page, 'Contactos');
+  await page.getByRole('button', { name: 'N'.repeat(80) }).click();
+  await page.getByRole('heading', { name: 'Entrenamientos' }).waitFor();
+}
+
 const problems: string[] = [];
 
 for (const viewport of SIZES) {
@@ -73,7 +79,7 @@ for (const viewport of SIZES) {
   await open(page, 'Inicio', 'cambio-servidor');
   await page.getByText('La sincronización está en pausa').waitFor();
   await shot('servidor');
-  await page.getByRole('button', { name: 'Usar el servidor nuevo' }).click();
+  await page.getByRole('button', { name: 'Usar la conexión nueva' }).click();
   await shot('servidor-confirmar');
   await open(page, 'Actividad', 'sin-dueno');
   await page.getByRole('heading', { name: 'Entrenamientos' }).waitFor();
@@ -90,6 +96,21 @@ for (const viewport of SIZES) {
   await shot('agregar');
   await page.close();
 }
+
+const zoomed = await browser.newPage({ viewport: { width: 667, height: 427 } });
+const zoomedShot = (name: string) =>
+  zoomed.screenshot({ path: resolve(output, `${name}-zoom.png`), fullPage: true });
+await openLongNamedClient(zoomed);
+await zoomedShot('nombre-largo');
+await openClient(zoomed, 'ex-cliente');
+await zoomedShot('ex-cliente');
+await open(zoomed, 'Cuerpo', 'pide-borrado');
+await zoomed.getByRole('heading', { level: 1 }).waitFor();
+await zoomedShot('cuerpo');
+await open(zoomed, 'Inicio', 'pide-borrado');
+await zoomed.getByText(/plazo de 5/).waitFor();
+await zoomedShot('inicio');
+await zoomed.close();
 
 await browser.close();
 process.stdout.write(

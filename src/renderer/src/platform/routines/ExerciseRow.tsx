@@ -2,14 +2,24 @@ import { type HTMLAttributes, type KeyboardEvent, useId, useState } from 'react'
 import { PROGRAM_LIMITS } from '../../../../shared/platform/programs';
 import { Icon } from '../../components/Icon';
 import { IconButton } from '../../components/IconButton';
+import { tidyTypedText } from '../../components/tidy-typed-text';
 import { type FieldErrors, fieldKey } from '../shared/form-view';
 import styles from './ExerciseRow.module.css';
 import { type ExerciseForm, exerciseName } from './routine-view';
 
 type NumberField = 'sets' | 'repsMin' | 'repsMax' | 'rest';
 type EditableField = NumberField | 'loadHint' | 'note';
+type CheckedField = EditableField | 'exercise';
 
-const NUMBER_FIELDS: readonly NumberField[] = ['sets', 'repsMin', 'repsMax', 'rest'];
+const CHECKED_FIELDS: readonly CheckedField[] = [
+  'exercise',
+  'sets',
+  'repsMin',
+  'repsMax',
+  'rest',
+  'loadHint',
+  'note',
+];
 const FIELD_LABELS: Record<Exclude<EditableField, 'note'>, string> = {
   sets: 'Series',
   repsMin: 'Repeticiones, mínimo',
@@ -48,8 +58,8 @@ export function ExerciseRow({
   const id = useId();
   const [isNoteOpen, setIsNoteOpen] = useState(exercise.note !== '');
   const name = exerciseName(exercise.exerciseId);
-  const errorOf = (field: NumberField) => errors[fieldKey(exercise.id, field)];
-  const shownErrors = NUMBER_FIELDS.flatMap((field) => {
+  const errorOf = (field: CheckedField) => errors[fieldKey(exercise.id, field)];
+  const shownErrors = CHECKED_FIELDS.flatMap((field) => {
     const message = errorOf(field);
     return message ? [{ field, message }] : [];
   });
@@ -59,6 +69,11 @@ export function ExerciseRow({
     event.preventDefault();
     onNext(field);
   }
+
+  const errorProps = (field: CheckedField) => ({
+    'aria-invalid': errorOf(field) ? true : undefined,
+    'aria-describedby': errorOf(field) ? `${id}-${field}-error` : undefined,
+  });
 
   const numberInput = (field: NumberField, placeholder?: string) => (
     <input
@@ -71,8 +86,7 @@ export function ExerciseRow({
       placeholder={placeholder}
       value={exercise[field]}
       aria-label={`${FIELD_LABELS[field]} de ${name}`}
-      aria-invalid={errorOf(field) ? true : undefined}
-      aria-describedby={errorOf(field) ? `${id}-${field}-error` : undefined}
+      {...errorProps(field)}
       onChange={(event) => onChange({ [field]: event.target.value })}
       onFocus={(event) => event.target.select()}
       onKeyDown={(event) => goToNextRow(event, field)}
@@ -118,11 +132,14 @@ export function ExerciseRow({
             data-field={fieldKey(exercise.id, 'loadHint')}
             className={styles.input}
             autoComplete="off"
-            maxLength={PROGRAM_LIMITS.loadHint}
             placeholder="Opcional"
             value={exercise.loadHint}
             aria-label={`${FIELD_LABELS.loadHint} de ${name}`}
-            onChange={(event) => onChange({ loadHint: event.target.value })}
+            {...errorProps('loadHint')}
+            onChange={(event) => {
+              tidyTypedText(event, PROGRAM_LIMITS.loadHint);
+              onChange({ loadHint: event.target.value });
+            }}
             onKeyDown={(event) => goToNextRow(event, 'loadHint')}
           />
         </div>
@@ -143,7 +160,12 @@ export function ExerciseRow({
           onClick={() => onMove(1)}
         />
         <IconButton icon="copy" label={`Duplicar ${name}`} onClick={onDuplicate} />
-        <IconButton icon="trash-2" label={`Quitar ${name}`} onClick={onRemove} />
+        <IconButton
+          icon="trash-2"
+          label={`Quitar ${name}`}
+          data-field={fieldKey(exercise.id, 'exercise')}
+          onClick={onRemove}
+        />
       </div>
       {isNoteOpen && (
         <textarea
@@ -151,9 +173,13 @@ export function ExerciseRow({
           aria-label={`Indicaciones de ${name}`}
           placeholder="Indicaciones para tu cliente"
           rows={1}
-          maxLength={PROGRAM_LIMITS.note}
+          data-field={fieldKey(exercise.id, 'note')}
+          {...errorProps('note')}
           value={exercise.note}
-          onChange={(event) => onChange({ note: event.target.value })}
+          onChange={(event) => {
+            tidyTypedText(event, PROGRAM_LIMITS.note);
+            onChange({ note: event.target.value });
+          }}
           onBlur={() => setIsNoteOpen(exercise.note.trim() !== '')}
         />
       )}
