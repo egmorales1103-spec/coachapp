@@ -14,6 +14,7 @@ export interface BodyModule {
   BodyViewer?: ComponentType<BodyViewerProps>;
   ExerciseViewer?: ComponentType<ExerciseViewerProps>;
   animatedExerciseIds?: readonly string[];
+  offlineFileUrls?: () => string[];
 }
 
 const modules = import.meta.glob<BodyModule>('../../body/index.{ts,tsx}');

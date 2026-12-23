@@ -3,6 +3,7 @@ import { APP_NAME } from '../shared/app-config';
 import styles from './App.module.css';
 import { AccountScreen } from './account/AccountScreen';
 import { BodyScreen } from './body/BodyScreen';
+import { useOfflineBody } from './body/offline-body';
 import { DietScreen } from './diet/DietScreen';
 import { AlreadyInside } from './entry/AlreadyInside';
 import { ConsentScreen } from './entry/ConsentScreen';
@@ -45,6 +46,7 @@ function Inside() {
   const route = useRoute();
   const { workout } = useClientState();
   const isTraining = route.section === 'entrenar';
+  useOfflineBody(isTraining);
   const place = `${route.section}/${route.detail ?? ''}`;
 
   useEffect(() => {
