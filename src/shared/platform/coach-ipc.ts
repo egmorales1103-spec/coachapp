@@ -22,6 +22,7 @@ export interface UnknownAccess {
 export interface BlockedServerChange {
   previousUrl: string;
   pendingRemovals: number;
+  currentAccesses: number;
 }
 
 export interface PlatformStatus {

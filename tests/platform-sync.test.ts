@@ -25,6 +25,9 @@ import {
   SYNC_INTERVAL_MS,
   type Synchronizer,
 } from '../src/main/platform/synchronizer';
+import { EVENTS_PAGE_SIZE } from '../src/shared/platform/api';
+import { EVENT_LIMITS } from '../src/shared/platform/client-events';
+import { PROGRAM_LIMITS } from '../src/shared/platform/programs';
 import { ENROLLMENT_KEY, FakePlatformServer, type Fault } from './support/fake-platform-server';
 import {
   addClients,
@@ -181,6 +184,31 @@ describe('recorrido normal', () => {
     expect(spaceOf(clients.ana).planRequests).toEqual([]);
     expect(spaceOf(clients.beto).planRequests).toHaveLength(1);
     expect(spaceOf(clients.beto).workouts).toEqual([]);
+  });
+
+  it('baja todo aunque las páginas vengan cortas por el peso de los registros', async () => {
+    prepare(clients.ana);
+    await sync();
+    const name = '\u{1F4AA}'.repeat(PROGRAM_LIMITS.name);
+    const sets = Array.from({ length: EVENT_LIMITS.setsPerWorkout }, () => ({
+      entryId: randomUUID(),
+      exerciseId: 'press-hombros-mancuernas',
+      setNumber: PROGRAM_LIMITS.sets,
+      reps: EVENT_LIMITS.reps,
+      loadGrams: EVENT_LIMITS.loadGrams,
+      doneAt: '2026-12-23T16:30:00.000Z',
+    }));
+    const events = Array.from({ length: EVENTS_PAGE_SIZE + 20 }, () =>
+      workoutEvent({ routineName: name, dayName: name, plannedSets: 300, sets }),
+    );
+    for (const event of events) server.addEvent(clientUid(db, clients.ana), event);
+    server.pageSize = EVENTS_PAGE_SIZE;
+    server.log.length = 0;
+    expect(await sync()).toBe('synced');
+    const pages = server.log.filter((step) => step === 'GET events').length;
+    expect(pages).toBeGreaterThan(2);
+    expect(eventUids()).toEqual(events.map(({ id }) => id));
+    expect(server.workspace.acknowledged).toBe(events.length);
   });
 
   it('un cobro pagado llega solo; el borrador de la rutina no', async () => {
@@ -492,6 +520,7 @@ describe('respaldo viejo, revisiones y cuenta', () => {
     await sync();
     server = new FakePlatformServer();
     synchronizerFor({ ...context, serverUrl: 'https://otro.test' });
+    synchronizer.allowServerChange();
     expect(await sync()).toBe('synced');
     expect(publishedOnServer(clients.ana)?.snapshot.clientName).toBe('Ana Ficticia');
   });
