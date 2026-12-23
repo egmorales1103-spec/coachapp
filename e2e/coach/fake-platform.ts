@@ -43,6 +43,7 @@ const emptySpace = (): SpaceState => ({
   access: 'not-invited',
   hasPendingRevocation: false,
   unconfirmedRemovalAt: null,
+  unconfirmedRemovalDismissedAt: null,
   wasInvited: false,
   invitationExpiresAt: null,
   isInvitationUploaded: false,
@@ -407,6 +408,12 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
     removeUnknownAccess: ({ uid }) => {
       changeStatus({
         unknownAccesses: status.unknownAccesses.filter((known) => known.uid !== uid),
+      });
+      return wait(ok(status));
+    },
+    dismissRemoval: ({ uid }) => {
+      changeStatus({
+        unconfirmedRemovals: status.unconfirmedRemovals.filter((known) => known.uid !== uid),
       });
       return wait(ok(status));
     },

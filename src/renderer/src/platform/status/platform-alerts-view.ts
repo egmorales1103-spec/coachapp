@@ -116,14 +116,28 @@ export function deletionProgressDetail(
   return isBeingRemoved ? DELETION_WAITING_DETAIL : null;
 }
 
+export const DISMISS_REMOVAL_LABEL = 'Dejar de avisar';
+
+export const DISMISS_REMOVAL_EFFECTS: readonly string[] = [
+  'No pudimos confirmar que perdió el acceso en la conexión anterior: puede seguir entrando ahí y ver lo último que publicaste.',
+  'Esto no le quita el acceso. Solo saca el aviso de Inicio y de Actividad, también si pidió borrar sus datos.',
+  'Si esta computadora vuelve a esa conexión, el retiro se envía igual.',
+];
+
+export const dismissRemovalTitle = (contactName: string | null): string =>
+  `¿Dejar de avisar sobre el retiro de ${contactName ?? 'una persona sin ficha'}?`;
+
 export function unconfirmedRemovalView(
-  { contactName, revokedAt, serverUrl }: Omit<UnconfirmedRemoval, 'uid' | 'contactId'>,
+  { contactName, revokedAt, serverUrl, canBeSent }: Omit<UnconfirmedRemoval, 'uid' | 'contactId'>,
   now: Date,
 ): DeletionRequestView {
   const owner = contactName ?? 'una persona sin ficha';
+  const solution = canBeSent
+    ? `Para retirarlo, pedile al soporte volver a ${serverUrl}: se envía solo.`
+    : `Esa conexión (${serverUrl}) ya no reconoce a esta computadora. Pedile al soporte que lo retire ahí.`;
   return {
     title: `El retiro de ${owner} quedó sin confirmar`,
-    detail: `Lo pediste ${elapsedLabel(revokedAt, now)}, antes de cambiar de conexión. En la anterior puede seguir entrando, y ahí sigue lo último que publicaste. Para retirarlo, pedile al soporte volver a ${serverUrl}: se envía solo.`,
+    detail: `Lo pediste ${elapsedLabel(revokedAt, now)}. En la conexión anterior puede seguir entrando, y ahí sigue lo último que publicaste. ${solution}`,
   };
 }
 

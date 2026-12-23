@@ -1,9 +1,5 @@
 import type { AppDatabase } from '../db/open';
-import {
-  assignRevocationsWithoutServer,
-  forgetUploads,
-  rememberAccessesOn,
-} from './access-repository';
+import { assignRevocationsWithoutConnection, forgetUploads } from './access-repository';
 
 export interface PlatformSettings {
   coach_name: string;
@@ -35,53 +31,51 @@ export function saveCoachName(db: AppDatabase, name: string): void {
 }
 
 export interface ServerConnection {
-  serverUrl: string;
+  id: number;
   token: string;
-  eventsCursor: number;
 }
 
-export const findPreviousServer = (
-  db: AppDatabase,
-  serverUrl: string,
-): ServerConnection | undefined =>
+export const listOtherConnections = (db: AppDatabase, serverUrl: string): ServerConnection[] =>
   db
     .prepare<[string], ServerConnection>(
-      `SELECT server_url AS serverUrl, server_token AS token, events_cursor AS eventsCursor
-       FROM previous_servers WHERE server_url = ?`,
+      `SELECT id, server_token AS token FROM server_connections
+       WHERE server_url = ? AND id IS NOT (SELECT connection_id FROM platform_settings WHERE id = 1)
+       ORDER BY id DESC`,
     )
-    .get(serverUrl);
+    .all(serverUrl);
 
-function rememberServer(db: AppDatabase, nextUrl: string): void {
-  const { server_url, server_token, events_cursor } = readSettings(db);
-  if (server_url === null || server_token === null || server_url === nextUrl) return;
-  db.prepare<[string, string, number]>(
-    `INSERT INTO previous_servers (server_url, server_token, events_cursor) VALUES (?, ?, ?)
-     ON CONFLICT (server_url) DO UPDATE SET server_token = excluded.server_token,
-       events_cursor = excluded.events_cursor`,
-  ).run(server_url, server_token, events_cursor);
-  rememberAccessesOn(db, server_url);
-}
-
-export function saveConnection(
-  db: AppDatabase,
-  { serverUrl, token, eventsCursor }: ServerConnection,
-): void {
+export function switchConnection(db: AppDatabase, connectionId: number): void {
   db.transaction(() => {
-    rememberServer(db, serverUrl);
-    db.prepare<[string]>('DELETE FROM previous_servers WHERE server_url = ?').run(serverUrl);
-    db.prepare<[string, string, number]>(
-      `INSERT INTO platform_settings (id, server_url, server_token, events_cursor)
-       VALUES (1, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET server_url = excluded.server_url,
-         server_token = excluded.server_token, events_cursor = excluded.events_cursor`,
-    ).run(serverUrl, token, eventsCursor);
-    assignRevocationsWithoutServer(db, serverUrl);
+    db.prepare('INSERT INTO platform_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING').run();
+    db.prepare(
+      `UPDATE server_connections SET events_cursor = s.events_cursor
+       FROM platform_settings s WHERE s.connection_id = server_connections.id`,
+    ).run();
+    db.prepare<[number]>(
+      `UPDATE platform_settings SET connection_id = c.id, server_url = c.server_url,
+         server_token = c.server_token, events_cursor = c.events_cursor
+       FROM server_connections c WHERE c.id = ?`,
+    ).run(connectionId);
+    assignRevocationsWithoutConnection(db);
     forgetUploads(db);
   }).immediate();
 }
 
-export const saveEnrollment = (db: AppDatabase, serverUrl: string, token: string): void =>
-  saveConnection(db, { serverUrl, token, eventsCursor: 0 });
+export function saveEnrollment(db: AppDatabase, serverUrl: string, token: string): void {
+  db.transaction(() => {
+    const { lastInsertRowid } = db
+      .prepare<[string, string]>(
+        'INSERT INTO server_connections (server_url, server_token) VALUES (?, ?)',
+      )
+      .run(serverUrl, token);
+    switchConnection(db, Number(lastInsertRowid));
+    db.prepare<[string, number | bigint]>(
+      `DELETE FROM server_connections AS s WHERE s.server_url = ? AND s.id <> ?
+         AND NOT EXISTS (SELECT 1 FROM possible_accesses WHERE connection_id = s.id)
+         AND NOT EXISTS (SELECT 1 FROM client_revocations WHERE connection_id = s.id)`,
+    ).run(serverUrl, lastInsertRowid);
+  }).immediate();
+}
 
 export function saveEventsCursor(db: AppDatabase, cursor: number): void {
   db.prepare<[number]>('UPDATE platform_settings SET events_cursor = ? WHERE id = 1').run(cursor);

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import {
   CLIENT_API,
@@ -8,6 +8,7 @@ import {
 } from '../../src/shared/platform/api';
 import type { PlatformServerProcess } from '../support/platform-server';
 import { requestRaw } from './raw-request';
+import type { ServerRecords } from './server-records';
 
 interface Attempt {
   method: string;
@@ -20,6 +21,7 @@ interface Attempt {
 interface IsolationCase {
   page: Page;
   server: PlatformServerProcess;
+  records: ServerRecords;
   ownName: string;
   ownSpace: string;
   otherUid: string;
@@ -28,9 +30,31 @@ interface IsolationCase {
 }
 
 const NO_EVENTS = { events: [] };
+const HOUR_MS = 3_600_000;
+
+const intruderSnapshot = () => ({
+  revision: 999,
+  snapshot: {
+    schema: 1,
+    clientName: 'Nombre cambiado por un intruso',
+    coachName: 'Coach intruso ficticio',
+    publishedAt: new Date().toISOString(),
+    routines: [],
+    diet: null,
+    plans: [],
+    memberships: [],
+    charges: [],
+  },
+});
+
+const intruderInvitation = () => ({
+  id: randomUUID(),
+  codeHash: randomBytes(32).toString('hex'),
+  expiresAt: new Date(Date.now() + HOUR_MS).toISOString(),
+});
 
 export async function checkIsolation(isolation: IsolationCase): Promise<void> {
-  const { page, server, ownName, ownSpace, otherUid, otherSpace, secrets } = isolation;
+  const { page, server, records, ownName, ownSpace, otherUid, otherSpace, secrets } = isolation;
   const privateTexts = [...secrets, otherUid, otherSpace, 'SQLite format'];
 
   const attempt = async ({ method, path, status, headers, data }: Attempt): Promise<string> => {
@@ -95,6 +119,29 @@ export async function checkIsolation(isolation: IsolationCase): Promise<void> {
     headers: asAnotherCoach,
   });
   expect(JSON.parse(events)).toMatchObject({ events: [] });
+
+  const before = records.everythingOf(otherUid);
+  const intrusions: Attempt[] = [
+    { method: 'PUT', path: COACH_API.snapshot(otherUid), status: 200, data: intruderSnapshot() },
+    {
+      method: 'PUT',
+      path: COACH_API.invitation(otherUid),
+      status: 200,
+      data: intruderInvitation(),
+    },
+    { method: 'DELETE', path: `${COACH_API.access(otherUid)}?through=0`, status: 200 },
+  ];
+  for (const intrusion of intrusions) {
+    const response = await page.request.fetch(new URL(intrusion.path, server.url).href, {
+      method: intrusion.method,
+      headers: asAnotherCoach,
+      ...(intrusion.data && { data: intrusion.data }),
+    });
+    expect(response.status(), `otro coach: ${intrusion.method}`).toBe(intrusion.status);
+    const answer = await response.text();
+    for (const secret of [...secrets, otherSpace]) expect(answer).not.toContain(secret);
+    expect(records.everythingOf(otherUid), `otro coach: ${intrusion.method}`).toEqual(before);
+  }
 
   const cookies = await page.context().cookies(server.url);
   const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join('; ');

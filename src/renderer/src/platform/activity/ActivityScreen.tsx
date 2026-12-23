@@ -11,6 +11,7 @@ import { usePlatform } from '../shared/PlatformProvider';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
 import { localDate } from '../shared/time-view';
+import { DismissRemoval } from '../status/DismissRemoval';
 import { pendingDeletionView, unconfirmedRemovalView } from '../status/platform-alerts-view';
 import styles from './ActivityScreen.module.css';
 import {
@@ -131,7 +132,9 @@ export function ActivityScreen({ onOpenContact }: ActivityScreenProps) {
           tone="warning"
           {...unconfirmedRemovalView(removal, new Date())}
           action={
-            removal.contactId !== null && (
+            removal.contactId === null ? (
+              <DismissRemoval removal={removal} onFailure={setError} />
+            ) : (
               <Button
                 onClick={() => removal.contactId !== null && onOpenContact(removal.contactId)}
                 aria-label={`Ver ficha de ${removal.contactName}`}

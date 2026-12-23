@@ -33,6 +33,7 @@ export interface UnconfirmedRemoval {
   contactName: string | null;
   revokedAt: string;
   serverUrl: string;
+  canBeSent: boolean;
 }
 
 export interface BlockedServerChange {
@@ -98,6 +99,7 @@ export interface ClientSpaceStatus {
   access: AccessStatus;
   hasPendingRevocation: boolean;
   unconfirmedRemovalAt: string | null;
+  unconfirmedRemovalDismissedAt: string | null;
   wasInvited: boolean;
   invitationExpiresAt: string | null;
   isInvitationUploaded: boolean;
@@ -137,6 +139,7 @@ export const PLATFORM_IPC = {
   platformShareBilling: 'platform:shareBilling',
   platformResolveRequest: 'platform:resolveRequest',
   platformRemoveUnknownAccess: 'platform:removeUnknownAccess',
+  platformDismissRemoval: 'platform:dismissRemoval',
   platformChangeServer: 'platform:changeServer',
 } as const;
 
@@ -166,6 +169,7 @@ export interface PlatformApi {
     contactId?: number;
   }): Promise<Result<ClientSpaceStatus>>;
   removeUnknownAccess(input: { uid: string }): Promise<Result<PlatformStatus>>;
+  dismissRemoval(input: { uid: string }): Promise<Result<PlatformStatus>>;
   changeServer(input: { abandonsPendingRemovals: true }): Promise<Result<PlatformStatus>>;
   onPlatformStatus(listener: (status: Result<PlatformStatus>) => void): () => void;
 }

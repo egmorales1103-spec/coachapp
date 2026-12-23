@@ -159,7 +159,11 @@ const FIXED_ACCESS_VIEWS: Record<Exclude<AccessStatus, 'invited'>, AccessView> =
 type AccessState = InvitationState &
   Pick<
     ClientSpaceStatus,
-    'access' | 'hasPendingRevocation' | 'unconfirmedRemovalAt' | 'wasInvited'
+    | 'access'
+    | 'hasPendingRevocation'
+    | 'unconfirmedRemovalAt'
+    | 'unconfirmedRemovalDismissedAt'
+    | 'wasInvited'
   >;
 
 const isNewCodeWaiting = (space: AccessState, now: Date): boolean =>
@@ -178,11 +182,15 @@ export function accessView(space: AccessState, cause: UploadCause, now: Date): A
   }
   if (space.access !== 'revoked') return view;
   if (!space.hasPendingRevocation && space.unconfirmedRemovalAt !== null) {
+    const dismissedAt = space.unconfirmedRemovalDismissedAt;
     return {
       ...view,
       tag: 'Retiro sin confirmar',
-      tone: 'info',
-      detail: UNCONFIRMED_ACCESS_DETAIL,
+      tone: dismissedAt === null ? 'info' : 'neutral',
+      detail:
+        dismissedAt === null
+          ? UNCONFIRMED_ACCESS_DETAIL
+          : `No pudimos confirmar que perdió el acceso en la conexión anterior. Dejaste de recibir avisos ${elapsedLabel(dismissedAt, now)}.`,
     };
   }
   if (!space.hasPendingRevocation) {

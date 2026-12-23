@@ -237,6 +237,7 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
     await checkIsolation({
       page,
       server,
+      records,
       ownName: CLIENT,
       ownSpace,
       otherUid: records.uidOf(OTHER_CLIENT),
@@ -246,6 +247,7 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
     await checkIsolation({
       page: otherPage,
       server,
+      records,
       ownName: OTHER_CLIENT,
       ownSpace: otherSpace,
       otherUid: records.uidOf(CLIENT),

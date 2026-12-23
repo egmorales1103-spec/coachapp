@@ -6,9 +6,9 @@ const ACCESS_COLUMNS =
 
 const INVITATION_COLUMNS = 'id, uid, contact_id, code_hash, expires_at, uploaded_at';
 
-const CURRENT_SERVER = '(SELECT server_url FROM platform_settings WHERE id = 1)';
-const IS_PENDING = `r.uploaded_at IS NULL AND (r.server_url IS NULL OR r.server_url IS ${CURRENT_SERVER})`;
-const IS_UNCONFIRMED = `r.uploaded_at IS NULL AND r.server_url IS NOT NULL AND r.server_url IS NOT ${CURRENT_SERVER}`;
+const CURRENT = '(SELECT connection_id FROM platform_settings WHERE id = 1)';
+const IS_PENDING = `r.uploaded_at IS NULL AND (r.connection_id IS NULL OR r.connection_id IS ${CURRENT})`;
+const IS_UNCONFIRMED = `r.uploaded_at IS NULL AND r.connection_id IS NOT NULL AND r.connection_id IS NOT ${CURRENT}`;
 
 export interface AccessRow {
   contact_id: number;
@@ -80,15 +80,30 @@ export function revokeAccess(db: AppDatabase, { uid, at, uploadedAt }: Revocatio
     .get(at, uid);
   if (contactId === undefined) return;
   db.prepare<[string, number, string, string | null]>(
-    `INSERT INTO client_revocations (uid, contact_id, revoked_at, uploaded_at, server_url)
-     VALUES (?, ?, ?, ?, ${CURRENT_SERVER}) ON CONFLICT DO NOTHING`,
+    `INSERT INTO client_revocations (uid, contact_id, revoked_at, uploaded_at, connection_id)
+     VALUES (?, ?, ?, ?, ${CURRENT}) ON CONFLICT DO NOTHING`,
   ).run(uid, contactId, at, uploadedAt);
   db.prepare<[number, string, string]>(
-    `INSERT INTO client_revocations (uid, contact_id, revoked_at, server_url)
-     SELECT uid, ?, ?, server_url FROM previous_accesses WHERE uid = ? ON CONFLICT DO NOTHING`,
+    `INSERT INTO client_revocations (uid, contact_id, revoked_at, connection_id)
+     SELECT uid, ?, ?, connection_id FROM possible_accesses WHERE uid = ? ON CONFLICT DO NOTHING`,
   ).run(contactId, at, uid);
+  if (uploadedAt !== null) forgetPossibleAccess(db, uid);
   cancelInvitations(db, contactId, at);
   forgetFulfilledDeletion(db, contactId, at);
+}
+
+export function notePossibleAccess(db: AppDatabase, uid: string): void {
+  db.prepare<[string]>(
+    `INSERT INTO possible_accesses (connection_id, uid)
+     SELECT connection_id, ? FROM platform_settings WHERE connection_id IS NOT NULL
+     ON CONFLICT DO NOTHING`,
+  ).run(uid);
+}
+
+function forgetPossibleAccess(db: AppDatabase, uid: string): void {
+  db.prepare<[string]>(
+    `DELETE FROM possible_accesses WHERE uid = ? AND connection_id = ${CURRENT}`,
+  ).run(uid);
 }
 
 function forgetFulfilledDeletion(db: AppDatabase, contactId: number, revokedAt: string): void {
@@ -207,23 +222,48 @@ export function hasPendingRevocation(db: AppDatabase, contactId: number): boolea
 
 export function listUnconfirmedRemovals(db: AppDatabase): UnconfirmedRemoval[] {
   return db
-    .prepare<[], UnconfirmedRemoval>(
+    .prepare<[], Omit<UnconfirmedRemoval, 'canBeSent'> & { canBeSent: 0 | 1 }>(
       `SELECT r.uid, r.contact_id AS contactId, c.name AS contactName,
-         MIN(r.revoked_at) AS revokedAt, r.server_url AS serverUrl
-       FROM client_revocations r LEFT JOIN contacts c ON c.id = r.contact_id
-       WHERE ${IS_UNCONFIRMED}
-       GROUP BY COALESCE(r.contact_id, r.uid), r.server_url ORDER BY revokedAt, r.uid`,
+         MIN(r.revoked_at) AS revokedAt, s.server_url AS serverUrl,
+         MIN(NOT EXISTS (
+           SELECT 1 FROM server_connections newer
+           WHERE newer.server_url = s.server_url AND newer.id > s.id
+         )) AS canBeSent
+       FROM client_revocations r
+       JOIN server_connections s ON s.id = r.connection_id
+       LEFT JOIN contacts c ON c.id = r.contact_id
+       WHERE ${IS_UNCONFIRMED} AND r.dismissed_at IS NULL
+       GROUP BY COALESCE(r.contact_id, r.uid), s.server_url ORDER BY revokedAt, r.uid`,
     )
-    .all();
+    .all()
+    .map((removal) => ({ ...removal, canBeSent: removal.canBeSent === 1 }));
 }
 
-export function findUnconfirmedRemovalDate(db: AppDatabase, contactId: number): string | null {
+export interface UnconfirmedState {
+  revokedAt: string | null;
+  dismissedAt: string | null;
+}
+
+export function findUnconfirmedState(db: AppDatabase, contactId: number): UnconfirmedState {
   return db
-    .prepare<[number], string | null>(
-      `SELECT MIN(r.revoked_at) FROM client_revocations r WHERE r.contact_id = ? AND ${IS_UNCONFIRMED}`,
+    .prepare<[number], UnconfirmedState>(
+      `SELECT MIN(r.revoked_at) AS revokedAt,
+         CASE WHEN COUNT(r.dismissed_at) = COUNT(*) THEN MAX(r.dismissed_at) END AS dismissedAt
+       FROM client_revocations r WHERE r.contact_id = ? AND ${IS_UNCONFIRMED}`,
     )
-    .pluck()
-    .get(contactId) as string | null;
+    .get(contactId) as UnconfirmedState;
+}
+
+export function dismissUnconfirmedRemovals(db: AppDatabase, uid: string, at: string): boolean {
+  const { changes } = db
+    .prepare<[string, string, string]>(
+      `UPDATE client_revocations AS r SET dismissed_at = ?
+       WHERE ${IS_UNCONFIRMED} AND r.dismissed_at IS NULL AND (r.uid = ? OR r.contact_id = (
+         SELECT contact_id FROM client_revocations
+         WHERE uid = ? AND contact_id IS NOT NULL LIMIT 1))`,
+    )
+    .run(at, uid, uid);
+  return changes > 0;
 }
 
 export function wasEverInvited(db: AppDatabase, contactId: number): boolean {
@@ -240,35 +280,44 @@ export function listDeletionRequests(db: AppDatabase): DeletionRequest[] {
     .prepare<[], Omit<DeletionRequest, 'isBeingRemoved' | 'unconfirmedRemovalAt'>>(
       `SELECT a.contact_id AS contactId, c.name AS contactName, a.deletion_requested_at AS requestedAt
        FROM client_access a JOIN contacts c ON c.id = a.contact_id
-       WHERE a.deletion_requested_at IS NOT NULL ORDER BY a.deletion_requested_at, a.contact_id`,
+       WHERE a.deletion_requested_at IS NOT NULL AND NOT (
+         EXISTS (
+           SELECT 1 FROM client_revocations r WHERE r.contact_id = a.contact_id
+             AND r.uploaded_at IS NULL AND r.dismissed_at IS NOT NULL
+             AND r.revoked_at >= a.deletion_requested_at)
+         AND NOT EXISTS (
+           SELECT 1 FROM client_revocations r WHERE r.contact_id = a.contact_id
+             AND r.uploaded_at IS NULL AND r.dismissed_at IS NULL))
+       ORDER BY a.deletion_requested_at, a.contact_id`,
     )
     .all()
     .map((request) => ({
       ...request,
       isBeingRemoved: hasPendingRevocation(db, request.contactId),
-      unconfirmedRemovalAt: findUnconfirmedRemovalDate(db, request.contactId),
+      unconfirmedRemovalAt: findUnconfirmedState(db, request.contactId).revokedAt,
     }));
 }
 
-const ACCESSES_ON_SERVER = `
-  FROM client_access a
-  WHERE a.revoked_at IS NULL AND (a.uploaded_revision > 0 OR a.joined_at IS NOT NULL OR EXISTS (
-    SELECT 1 FROM client_invitations i
-    WHERE i.contact_id = a.contact_id AND i.uploaded_at IS NOT NULL AND i.created_at >= COALESCE(
-      (SELECT MAX(r.revoked_at) FROM client_revocations r WHERE r.contact_id = a.contact_id), '')))`;
-
 export function countAccessesOnServer(db: AppDatabase): number {
-  return db.prepare<[], number>(`SELECT COUNT(*) ${ACCESSES_ON_SERVER}`).pluck().get() as number;
+  return db
+    .prepare<[], number>(
+      `SELECT COUNT(*) FROM client_access a JOIN possible_accesses p ON p.uid = a.uid
+       WHERE a.revoked_at IS NULL AND p.connection_id = ${CURRENT}`,
+    )
+    .pluck()
+    .get() as number;
 }
 
 export function markRevocationSent(db: AppDatabase, id: number, at: string): void {
   db.transaction(() => {
     const sent = db
-      .prepare<[string, number], { contact_id: number | null; revoked_at: string }>(
-        'UPDATE client_revocations SET uploaded_at = ? WHERE id = ? RETURNING contact_id, revoked_at',
+      .prepare<[string, number], { uid: string; contact_id: number | null; revoked_at: string }>(
+        'UPDATE client_revocations SET uploaded_at = ? WHERE id = ? RETURNING uid, contact_id, revoked_at',
       )
       .get(at, id);
-    if (sent && sent.contact_id !== null) {
+    if (sent === undefined) return;
+    forgetPossibleAccess(db, sent.uid);
+    if (sent.contact_id !== null) {
       forgetFulfilledDeletion(db, sent.contact_id, sent.revoked_at);
     }
   }).immediate();
@@ -340,17 +389,17 @@ export function listKnownClientUids(db: AppDatabase): Set<string> {
 
 export function insertUnknownRevocation(db: AppDatabase, uid: string, at: string): void {
   db.prepare<[string, string]>(
-    `INSERT INTO client_revocations (uid, contact_id, revoked_at, server_url)
-     VALUES (?, NULL, ?, ${CURRENT_SERVER}) ON CONFLICT DO NOTHING`,
+    `INSERT INTO client_revocations (uid, contact_id, revoked_at, connection_id)
+     VALUES (?, NULL, ?, ${CURRENT}) ON CONFLICT DO NOTHING`,
   ).run(uid, at);
 }
 
 export function reopenRevocation(db: AppDatabase, uid: string): void {
   db.prepare<[string]>(
-    `INSERT INTO client_revocations (uid, contact_id, revoked_at, server_url)
-     SELECT uid, contact_id, MIN(revoked_at), ${CURRENT_SERVER} FROM client_revocations
+    `INSERT INTO client_revocations (uid, contact_id, revoked_at, connection_id)
+     SELECT uid, contact_id, MIN(revoked_at), ${CURRENT} FROM client_revocations
      WHERE uid = ? GROUP BY uid
-     ON CONFLICT (uid, COALESCE(server_url, '')) DO UPDATE SET uploaded_at = NULL`,
+     ON CONFLICT (uid, COALESCE(connection_id, 0)) DO UPDATE SET uploaded_at = NULL`,
   ).run(uid);
 }
 
@@ -360,17 +409,10 @@ export function forgetSentInvitations(db: AppDatabase, contactId: number): void 
   ).run(contactId);
 }
 
-export function rememberAccessesOn(db: AppDatabase, serverUrl: string): void {
-  db.prepare<[string]>(
-    `INSERT INTO previous_accesses (server_url, uid) SELECT ?, a.uid ${ACCESSES_ON_SERVER}
-     ON CONFLICT DO NOTHING`,
-  ).run(serverUrl);
-}
-
-export function assignRevocationsWithoutServer(db: AppDatabase, serverUrl: string): void {
-  db.prepare<[string]>('UPDATE client_revocations SET server_url = ? WHERE server_url IS NULL').run(
-    serverUrl,
-  );
+export function assignRevocationsWithoutConnection(db: AppDatabase): void {
+  db.prepare(
+    `UPDATE client_revocations SET connection_id = ${CURRENT} WHERE connection_id IS NULL`,
+  ).run();
 }
 
 export function forgetUploads(db: AppDatabase): void {

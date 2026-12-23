@@ -14,6 +14,7 @@ import { usePlatform } from '../shared/PlatformProvider';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
 import { dayLabel, localDate } from '../shared/time-view';
+import { DismissRemoval } from '../status/DismissRemoval';
 import {
   deletionProgressDetail,
   deletionRequestView,
@@ -270,6 +271,12 @@ export function ClientSpaceSection({
           key={`${removal.uid}/${removal.serverUrl}`}
           tone="warning"
           {...unconfirmedRemovalView(removal, now)}
+          action={
+            <DismissRemoval
+              removal={removal}
+              onFailure={(title) => setFeedback({ tone: 'error', title })}
+            />
+          }
         />
       ))}
       {hasLoadProblem && (

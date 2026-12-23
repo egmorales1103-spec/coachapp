@@ -13,7 +13,7 @@ import {
   type AccessRow,
   findAccess,
   findLatestInvitation,
-  findUnconfirmedRemovalDate,
+  findUnconfirmedState,
   hasPendingRevocation,
   wasEverInvited,
 } from './access-repository';
@@ -62,12 +62,14 @@ export function readClientSpace(
   const access = findAccess(db, contactId);
   const invitation = findLatestInvitation(db, contactId);
   const published = readPublishedSnapshot(access);
+  const unconfirmed = findUnconfirmedState(db, contactId);
   const assigned = listAssignedPrograms(db, contactId);
   return ok({
     contactId,
     access: accessStatusOf(access, invitation !== undefined),
     hasPendingRevocation: hasPendingRevocation(db, contactId),
-    unconfirmedRemovalAt: findUnconfirmedRemovalDate(db, contactId),
+    unconfirmedRemovalAt: unconfirmed.revokedAt,
+    unconfirmedRemovalDismissedAt: unconfirmed.dismissedAt,
     wasInvited: wasEverInvited(db, contactId),
     invitationExpiresAt: invitation?.expires_at ?? null,
     isInvitationUploaded: (invitation?.uploaded_at ?? null) !== null,

@@ -76,6 +76,22 @@ test('un retiro sin enviar queda sin confirmar al cambiar de servidor y sale al 
     await capture(coach.page, project.name, 'coach-cambio-ficha');
     expect(newRecords.isRevoked(uid)).toBe(false);
 
+    await button(coach.page, 'Dejar de avisar').click();
+    const dismissal = coach.page.getByRole('dialog');
+    await expect(dismissal.getByText(/^No pudimos confirmar que perdió el acceso/)).toBeVisible();
+    await capture(coach.page, project.name, 'coach-cambio-dejar-de-avisar');
+    await dismissal.getByRole('button', { name: 'Dejar de avisar' }).click();
+    await expect(coach.page.getByText(UNCONFIRMED_TITLE)).toBeHidden();
+    await expect(coach.page.getByText('Retiro sin confirmar', { exact: true })).toBeVisible();
+    await expect(coach.page.getByText(/Dejaste de recibir avisos/)).toBeVisible();
+    await capture(coach.page, project.name, 'coach-cambio-sin-avisos');
+    for (const section of ['Inicio', 'Actividad']) {
+      await coach.goTo(section);
+      await expect(coach.page.getByRole('heading', { level: 1, name: section })).toBeVisible();
+      await expect(coach.page.getByText(UNCONFIRMED_TITLE)).toBeHidden();
+      await expect(coach.page.getByText(/pidió que borrés sus datos/)).toBeHidden();
+    }
+
     await first.start();
     expect(oldRecords.countsOf(uid)).toMatchObject({ clients: 1, sessions: 1 });
     await page.goto(new URL('/', link).href);

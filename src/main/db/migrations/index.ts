@@ -5,7 +5,7 @@ import { addPlansMembershipsCharges } from './003-plans-memberships-charges';
 import { addPaymentsVoidsClosing } from './004-payments-voids-closing';
 import { addClientPlatform } from './005-client-platform';
 import { separateEventsPerContact } from './006-client-events-per-contact';
-import { rememberPreviousServers } from './007-previous-servers';
+import { rememberServerConnections } from './007-server-connections';
 
 /**
  * Lista oficial de migraciones, en orden. La primera (tablas del negocio) llega en T-07.
@@ -18,5 +18,5 @@ export const MIGRATIONS: readonly Migration[] = [
   addPaymentsVoidsClosing,
   addClientPlatform,
   separateEventsPerContact,
-  rememberPreviousServers,
+  rememberServerConnections,
 ];

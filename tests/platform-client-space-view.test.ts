@@ -96,6 +96,7 @@ const OPEN = {
   access: 'active',
   hasPendingRevocation: false,
   unconfirmedRemovalAt: null,
+  unconfirmedRemovalDismissedAt: null,
   invitationExpiresAt: null,
   isInvitationUploaded: false,
   wasInvited: true,
@@ -185,12 +186,19 @@ describe('acceso del cliente', () => {
     expect(accessView({ ...removal, hasPendingRevocation: true }, 'offline', NOW).tag).toBe(
       'Retiro pendiente',
     );
+    const dismissed = { ...removal, unconfirmedRemovalDismissedAt: hoursFromNow(-1) };
+    expect(accessView(dismissed, 'sending', NOW)).toMatchObject({
+      tag: 'Retiro sin confirmar',
+      tone: 'neutral',
+      detail: expect.stringContaining('No pudimos confirmar que perdió el acceso'),
+    });
     expect(hasOpenAccess({ ...removal, publishedAt: null, asksDeletion: false })).toBe(true);
     const view = unconfirmedRemovalView(
       {
         contactName: 'Ana Ficticia',
         revokedAt: hoursFromNow(-1),
         serverUrl: 'http://192.168.0.20:4310',
+        canBeSent: true,
       },
       NOW,
     );
@@ -218,6 +226,7 @@ describe('acceso del cliente', () => {
       publishedAt: null,
       hasPendingRevocation: false,
       unconfirmedRemovalAt: null,
+      unconfirmedRemovalDismissedAt: null,
       asksDeletion: false,
     } as const;
     expect(hasOpenAccess(closed)).toBe(false);

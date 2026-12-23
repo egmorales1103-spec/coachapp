@@ -1,6 +1,7 @@
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseDatabaseKey } from '../src/main/db/database-key';
 import { type AppDatabase, openDatabase } from '../src/main/db/open';
@@ -32,6 +33,7 @@ import {
   TestDevice,
   type TestPlatform,
 } from './support/platform-server';
+import { UnreliableNetwork } from './support/unreliable-network';
 
 const KEY = parseDatabaseKey(new Uint8Array(32).fill(7));
 
@@ -41,6 +43,7 @@ let clients: Clients;
 let platform: Platform;
 let first: TestPlatform;
 let second: TestPlatform;
+let network: UnreliableNetwork;
 
 const open = (name: string): void => {
   db = openDatabase(join(folder, name), undefined, { isDevelopment: true, key: KEY });
@@ -56,6 +59,7 @@ function connectTo(server: TestPlatform): void {
   platform = createPlatform({
     db,
     signal: { ...ENABLED, env },
+    fetch: network.fetch,
     timers: new ManualTimers(),
     now: () => new Date(NOW),
   });
@@ -106,6 +110,7 @@ function restore(server: TestPlatform): void {
 
 beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), 'coachdesk-cambio-'));
+  network = new UnreliableNetwork();
   configureErrorLog({ folder, version: '0.0.0' });
   open('datos.db');
   clients = addClients(db);
@@ -255,5 +260,174 @@ describe('acceso vigente que quedó en el servidor anterior', () => {
     await confirmChange();
     expect(await spaceOf(clients.ana)).toMatchObject({ access: 'active' });
     expect((await device.me()).status).toBe(200);
+  });
+});
+
+describe('servidores que no responden', () => {
+  const expectStillOpenOn = async (device: TestDevice, server: TestPlatform) => {
+    const space = await spaceOf(clients.ana);
+    expect(space).toMatchObject({ access: 'revoked', unconfirmedRemovalAt: NOW });
+    expect((await sync()).unconfirmedRemovals).toMatchObject([
+      { contactId: clients.ana, serverUrl: server.origin },
+    ]);
+    expect((await device.me()).status).toBe(200);
+  };
+
+  it('volver a uno caído y regresar no olvida quién quedó adentro', async () => {
+    const device = await joinOn(first, clients.ana);
+    connectTo(second);
+    await sync();
+    await confirmChange();
+    network.down.add(first.origin);
+    connectTo(first);
+    await sync();
+    expect((await confirmChange()).outcome).toBe('offline');
+    connectTo(second);
+    await sync();
+    await revoke(clients.ana);
+    await sync();
+    await expectStillOpenOn(device, first);
+    network.down.clear();
+    connectTo(first);
+    expect((await sync()).unconfirmedRemovals).toEqual([]);
+    expect((await device.me()).status).toBe(401);
+  });
+
+  it('de uno caído a un tercero, sin haber podido volver, tampoco', async () => {
+    const third = await startPlatform();
+    try {
+      third.advance(6 * 3_600_000);
+      const device = await joinOn(first, clients.ana);
+      connectTo(second);
+      await sync();
+      await confirmChange();
+      network.down.add(first.origin);
+      connectTo(first);
+      await sync();
+      await confirmChange();
+      connectTo(third);
+      await sync();
+      expect((await confirmChange()).outcome).toBe('synced');
+      await revoke(clients.ana);
+      await sync();
+      const { unconfirmedRemovals } = await sync();
+      expect(unconfirmedRemovals.map(({ serverUrl }) => serverUrl).sort()).toEqual(
+        [first.origin, second.origin].sort(),
+      );
+      expect((await device.me()).status).toBe(200);
+      network.down.clear();
+      for (const server of [first, second]) {
+        connectTo(server);
+        await sync();
+      }
+      expect((await sync()).unconfirmedRemovals).toEqual([]);
+      expect((await device.me()).status).toBe(401);
+    } finally {
+      platform.stop();
+      await third.stop();
+    }
+  });
+
+  it.each([
+    ['publicar', /^PUT .*snapshot$/],
+    ['invitar', /^PUT .*invitation$/],
+  ])('si se pierde la respuesta al %s, cuenta como posible acceso', async (_name, lost) => {
+    giveRoutine(enabledContext(db), clients.ana);
+    const isInviting = lost.source.includes('invitation');
+    if (!isInviting) await call(PLATFORM_IPC.platformInvite, { contactId: clients.ana });
+    network.loseNextAnswer(lost);
+    let code = '';
+    if (isInviting) {
+      const invitation = await call<Invitation>(PLATFORM_IPC.platformInvite, {
+        contactId: clients.ana,
+      });
+      expect(invitation.isUploaded).toBe(false);
+      code = invitation.code;
+    } else {
+      await call(PLATFORM_IPC.platformPublish, { contactId: clients.ana });
+      expect((await sync()).outcome).toBe('offline');
+    }
+    connectTo(second);
+    expect((await sync()).blockedServerChange).toMatchObject({ currentAccesses: 1 });
+    await confirmChange();
+    await revoke(clients.ana);
+    expect((await sync()).unconfirmedRemovals).toMatchObject([{ serverUrl: first.origin }]);
+    if (isInviting) expect((await new TestDevice(first).redeem(code)).status).toBe(200);
+  });
+});
+
+describe('credencial que el servidor dejó de reconocer', () => {
+  const forgetCredentials = (server: TestPlatform) => {
+    const database = new Database(server.databasePath);
+    database.prepare('UPDATE workspaces SET token_hash = lower(hex(randomblob(32)))').run();
+    database.close();
+  };
+
+  it('inscribirse otra vez no da por retirado lo de la anterior', async () => {
+    const device = await joinOn(first, clients.ana);
+    await revoke(clients.ana);
+    forgetCredentials(first);
+    const { unconfirmedRemovals, outcome } = await sync();
+    expect(outcome).toBe('synced');
+    expect(unconfirmedRemovals).toMatchObject([{ serverUrl: first.origin, canBeSent: false }]);
+    expect(await spaceOf(clients.ana)).toMatchObject({ unconfirmedRemovalAt: NOW });
+    expect((await device.me()).status).toBe(200);
+  });
+
+  it('tampoco al volver a una conexión anterior', async () => {
+    const device = await joinOn(first, clients.ana);
+    connectTo(second);
+    await sync();
+    await confirmChange();
+    await revoke(clients.ana);
+    await sync();
+    forgetCredentials(first);
+    connectTo(first);
+    expect((await sync()).unconfirmedRemovals).toMatchObject([
+      { serverUrl: first.origin, canBeSent: false },
+    ]);
+    expect((await device.me()).status).toBe(200);
+  });
+});
+
+describe('dejar de avisar', () => {
+  it('saca los avisos, guarda la fecha y no da el retiro por hecho', async () => {
+    const device = await joinOn(first, clients.ana);
+    const uid = clientUid(db, clients.ana);
+    const early = { ...deletionRequest(), requestedAt: '2026-12-23T17:00:00.000Z' };
+    expect((await device.send(early)).status).toBe(200);
+    await sync();
+    await revoke(clients.ana);
+    connectTo(second);
+    await sync();
+    const before = await confirmChange();
+    expect(before.unconfirmedRemovals).toHaveLength(1);
+    expect(before.deletionRequests).toHaveLength(1);
+    const after = await call<PlatformStatus>(PLATFORM_IPC.platformDismissRemoval, { uid });
+    expect(after).toMatchObject({ unconfirmedRemovals: [], deletionRequests: [] });
+    expect(await spaceOf(clients.ana)).toMatchObject({
+      access: 'revoked',
+      unconfirmedRemovalAt: NOW,
+      unconfirmedRemovalDismissedAt: NOW,
+      asksDeletion: true,
+    });
+    await expect(call(PLATFORM_IPC.platformDismissRemoval, { uid })).rejects.toThrow(
+      'removal-not-found',
+    );
+    expect((await device.me()).status).toBe(200);
+
+    const renewed = await joinOn(second, clients.ana);
+    const again = { ...deletionRequest(), requestedAt: '2026-12-23T18:30:00.000Z' };
+    expect((await renewed.send(again)).status).toBe(200);
+    expect((await sync()).deletionRequests).toMatchObject([{ requestedAt: again.requestedAt }]);
+
+    connectTo(first);
+    await sync();
+    await confirmChange();
+    expect((await device.me()).status).toBe(401);
+    expect(await spaceOf(clients.ana)).toMatchObject({
+      unconfirmedRemovalAt: null,
+      deletionRequestedAt: again.requestedAt,
+    });
   });
 });
