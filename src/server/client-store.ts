@@ -1,9 +1,12 @@
+import { setImmediate } from 'node:timers/promises';
 import { INVITATION_MAX_DEVICES } from '../shared/platform/access';
+import { RECENT_EVENTS_BYTES, RECENT_EVENTS_SIZE } from '../shared/platform/api';
 import type { ClientEvent } from '../shared/platform/client-events';
 import type { ClientSnapshot, VersionedSnapshot } from '../shared/platform/snapshot';
 import type { ServerDatabase } from './database';
+import { takeWithin } from './take-within';
 
-const MAX_RESERVED_DELETION_REQUESTS = 20;
+const EXPORT_CHUNK = { maxItems: 200, maxBytes: 250_000 };
 
 export interface ClientSession {
   id: number;
@@ -17,19 +20,6 @@ export interface NewSession {
   tokenHash: string;
   now: string;
   expiresAt: string;
-}
-
-export interface StoredEvent {
-  receivedAt: string;
-  event: ClientEvent;
-}
-
-export interface ClientExport {
-  joinedAt: string | null;
-  consent: { version: number; acceptedAt: string } | null;
-  published: VersionedSnapshot | null;
-  events: StoredEvent[];
-  sessions: { createdAt: string; expiresAt: string }[];
 }
 
 export interface ClientStore {
@@ -50,7 +40,7 @@ export interface ClientStore {
     maxBytes: number,
   ): string[];
   readSpace(clientId: number): { published: VersionedSnapshot | null; events: ClientEvent[] };
-  readExport(clientId: number): ClientExport;
+  exportText(clientId: number, exportedAt: string): AsyncIterable<string>;
 }
 
 interface ClientRow {
@@ -104,20 +94,25 @@ export function createClientStore(db: ServerDatabase): ClientStore {
        joined_at AS joinedAt
      FROM clients WHERE id = ?`,
   );
-  const selectEvents = db.prepare<[number], { receivedAt: string; body: string }>(
-    `SELECT received_at AS receivedAt, body FROM events WHERE client_id = ? ORDER BY sequence`,
+  const selectRecentEvents = db
+    .prepare<[number], string>('SELECT body FROM events WHERE client_id = ? ORDER BY sequence DESC')
+    .pluck();
+  const selectExportEvents = db.prepare<
+    [number, number],
+    { sequence: number; receivedAt: string; body: string }
+  >(
+    `SELECT sequence, received_at AS receivedAt, body FROM events
+     WHERE client_id = ? AND sequence > ? ORDER BY sequence`,
   );
   const hasEvent = db
     .prepare<[number, string], number>('SELECT 1 FROM events WHERE client_id = ? AND uid = ?')
     .pluck();
-  const sumEventBytes = db
-    .prepare<[number], number>(
-      'SELECT COALESCE(SUM(length(CAST(body AS BLOB))), 0) FROM events WHERE client_id = ?',
-    )
+  const selectEventBytes = db
+    .prepare<[number], number>('SELECT event_bytes FROM clients WHERE id = ?')
     .pluck();
-  const countDeletionRequests = db
+  const hasDeletionRequest = db
     .prepare<[number], number>(
-      `SELECT COUNT(*) FROM events
+      `SELECT 1 FROM events
        WHERE client_id = ? AND json_extract(body, '$.type') = 'deletion-request'`,
     )
     .pluck();
@@ -158,27 +153,24 @@ export function createClientStore(db: ServerDatabase): ClientStore {
   const saveEvents = db.transaction(
     (session: ClientSession, events: readonly ClientEvent[], now: string, maxBytes: number) => {
       const unique = [...new Map(events.map((event) => [event.id, event])).values()];
+      let asksDeletion = hasDeletionRequest.get(session.clientId) !== undefined;
       const pending = unique
-        .filter((event) => hasEvent.get(session.clientId, event.id) === undefined)
+        .filter((event) => {
+          if (hasEvent.get(session.clientId, event.id) !== undefined) return false;
+          if (event.type !== 'deletion-request') return true;
+          const isFirst = !asksDeletion;
+          asksDeletion = true;
+          return isFirst;
+        })
         .map((event) => ({ event, body: JSON.stringify(event) }));
-      if (pending.length === 0) return unique.map(({ id }) => id);
-
-      let reserved =
-        MAX_RESERVED_DELETION_REQUESTS - (countDeletionRequests.get(session.clientId) ?? 0);
-      const usesReserve = new Set<string>();
-      for (const { event } of pending) {
-        if (event.type !== 'deletion-request' || reserved <= 0) continue;
-        reserved -= 1;
-        usesReserve.add(event.id);
-      }
       const added = pending
-        .filter(({ event }) => !usesReserve.has(event.id))
+        .filter(({ event }) => event.type !== 'deletion-request')
         .reduce((total, { body }) => total + Buffer.byteLength(body), 0);
-      const fits = (sumEventBytes.get(session.clientId) ?? 0) + added <= maxBytes;
+      const fits = added === 0 || (selectEventBytes.get(session.clientId) ?? 0) + added <= maxBytes;
 
       const left = new Set<string>();
       for (const { event, body } of pending) {
-        if (!fits && !usesReserve.has(event.id)) {
+        if (!fits && event.type !== 'deletion-request') {
           left.add(event.id);
           continue;
         }
@@ -189,6 +181,33 @@ export function createClientStore(db: ServerDatabase): ClientStore {
       return unique.map(({ id }) => id).filter((id) => !left.has(id));
     },
   );
+
+  async function* exportText(clientId: number, exportedAt: string): AsyncGenerator<string> {
+    const { joinedAt, consentVersion, consentedAt, revision, snapshot } = readClient(clientId);
+    const consent =
+      consentVersion === null ? null : { version: consentVersion, acceptedAt: consentedAt };
+    const sessions = selectSessions.all(clientId);
+    const summary = JSON.stringify({ exportedAt, joinedAt, consent, sessions });
+    const published = snapshot && `{"revision":${revision},"snapshot":${snapshot}}`;
+    yield `${summary.slice(0, -1)},"published":${published},"events":[`;
+    let after = 0;
+    let hasMore = true;
+    while (hasMore) {
+      const chunk = takeWithin(
+        selectExportEvents.iterate(clientId, after),
+        ({ body }) => Buffer.byteLength(body),
+        EXPORT_CHUNK,
+      );
+      const items = chunk.items.map(
+        ({ receivedAt, body }) => `{"receivedAt":${JSON.stringify(receivedAt)},"event":${body}}`,
+      );
+      if (items.length > 0) yield `${after === 0 ? '' : ','}${items.join(',')}`;
+      after = chunk.items.at(-1)?.sequence ?? after;
+      hasMore = chunk.hasMore;
+      await setImmediate();
+    }
+    yield ']}';
+  }
 
   return {
     redeem: (...input) => redeem.immediate(...input),
@@ -206,25 +225,17 @@ export function createClientStore(db: ServerDatabase): ClientStore {
       updateConsent.run(version, now, clientId, version);
     },
     saveEvents: (...input) => saveEvents.immediate(...input),
-    readSpace: (clientId) => ({
-      published: toPublished(readClient(clientId)),
-      events: selectEvents.all(clientId).map(({ body }) => JSON.parse(body) as ClientEvent),
-    }),
-    readExport: (clientId) => {
-      const client = readClient(clientId);
+    readSpace: (clientId) => {
+      const recent = takeWithin(
+        selectRecentEvents.iterate(clientId),
+        (body) => Buffer.byteLength(body),
+        { maxItems: RECENT_EVENTS_SIZE, maxBytes: RECENT_EVENTS_BYTES },
+      );
       return {
-        joinedAt: client.joinedAt,
-        consent:
-          client.consentVersion === null || client.consentedAt === null
-            ? null
-            : { version: client.consentVersion, acceptedAt: client.consentedAt },
-        published: toPublished(client),
-        events: selectEvents.all(clientId).map(({ receivedAt, body }) => ({
-          receivedAt,
-          event: JSON.parse(body) as ClientEvent,
-        })),
-        sessions: selectSessions.all(clientId),
+        published: toPublished(readClient(clientId)),
+        events: recent.items.reverse().map((body) => JSON.parse(body) as ClientEvent),
       };
     },
+    exportText,
   };
 }

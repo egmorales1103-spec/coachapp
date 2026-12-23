@@ -1,5 +1,7 @@
+import { setImmediate } from 'node:timers/promises';
 import {
   type CoachStatusClient,
+  EVENTS_PAGE_BYTES,
   EVENTS_PAGE_SIZE,
   type EventsPage,
   type InvitationRequest,
@@ -7,6 +9,10 @@ import {
 import type { ClientEvent } from '../shared/platform/client-events';
 import type { VersionedSnapshot } from '../shared/platform/snapshot';
 import type { ServerDatabase } from './database';
+import { takeWithin } from './take-within';
+
+const PAGE_ENVELOPE_BYTES = 100;
+const PURGE_BATCH_SIZE = 500;
 
 export interface Workspace {
   id: number;
@@ -21,7 +27,10 @@ export type SnapshotOutcome =
 
 export type InvitationOutcome = 'stored' | 'repeated' | 'conflict' | 'revoked';
 
-export type RemovalOutcome = { kind: 'removed' } | { kind: 'pending'; pendingThrough: number };
+export type RemovalOutcome =
+  | { kind: 'removed' }
+  | { kind: 'ahead' }
+  | { kind: 'pending'; pendingThrough: number };
 
 interface EventRow {
   sequence: number;
@@ -51,6 +60,7 @@ export interface CoachStore {
     through: number,
     now: string,
   ): RemovalOutcome;
+  purgeRemoved(): Promise<void>;
   listEvents(workspaceId: number, after: number): EventsPage;
   acknowledge(workspaceId: number, through: number): boolean;
 }
@@ -72,19 +82,22 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
     { id: number; revision: number | null; snapshot: string | null }
   >('SELECT id, revision, snapshot FROM clients WHERE workspace_id = ? AND uid = ?');
   const selectClients = db.prepare<[number], CoachStatusClient>(
-    `SELECT uid AS clientId, json_extract(snapshot, '$.clientName') AS name,
+    `SELECT uid AS clientId, published_name AS name,
        revision AS publishedRevision, joined_at AS joinedAt
-     FROM clients WHERE workspace_id = ? ORDER BY id`,
+     FROM clients WHERE workspace_id = ? AND removed_at IS NULL ORDER BY id`,
   );
   const selectLastEvent = db
     .prepare<[number, string], number | null>(
       `SELECT MAX(events.sequence)
        FROM events JOIN clients ON clients.id = events.client_id
-       WHERE clients.workspace_id = ? AND clients.uid = ?`,
+       WHERE clients.workspace_id = ? AND clients.uid = ? AND clients.removed_at IS NULL`,
     )
     .pluck();
-  const updateSnapshot = db.prepare<[number, string, number]>(
-    'UPDATE clients SET revision = ?, snapshot = ? WHERE id = ?',
+  const selectLastSequence = db
+    .prepare<[number], number>('SELECT last_sequence FROM workspaces WHERE id = ?')
+    .pluck();
+  const updateSnapshot = db.prepare<[number, string, string, number]>(
+    'UPDATE clients SET revision = ?, snapshot = ?, published_name = ? WHERE id = ?',
   );
   const selectInvitation = db
     .prepare<[number, string], string>(
@@ -98,9 +111,21 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
     `INSERT INTO invitations (client_id, uid, code_hash, expires_at, created_at)
      VALUES (?, ?, ?, ?, ?)`,
   );
-  const deleteClient = db.prepare<[number, string]>(
-    'DELETE FROM clients WHERE workspace_id = ? AND uid = ?',
+  const deleteSessions = db.prepare<[number]>('DELETE FROM sessions WHERE client_id = ?');
+  const deleteInvitations = db.prepare<[number]>('DELETE FROM invitations WHERE client_id = ?');
+  const markRemoved = db.prepare<[string, number]>(
+    `UPDATE clients SET removed_at = ?, revision = NULL, snapshot = NULL, published_name = NULL,
+       consent_version = NULL, consented_at = NULL, joined_at = NULL
+     WHERE id = ?`,
   );
+  const selectRemoved = db
+    .prepare<[], number>('SELECT id FROM clients WHERE removed_at IS NOT NULL LIMIT 1')
+    .pluck();
+  const deleteEventBatch = db.prepare<[number, number]>(
+    `DELETE FROM events
+     WHERE rowid IN (SELECT rowid FROM events WHERE client_id = ? LIMIT ?)`,
+  );
+  const deleteClient = db.prepare<[number]>('DELETE FROM clients WHERE id = ?');
   const insertRevocation = db.prepare<[number, string, string]>(
     `INSERT INTO revoked_clients (workspace_id, uid, revoked_at) VALUES (?, ?, ?)
      ON CONFLICT (workspace_id, uid) DO NOTHING`,
@@ -110,12 +135,12 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
       'SELECT 1 FROM revoked_clients WHERE workspace_id = ? AND uid = ?',
     )
     .pluck();
-  const selectEvents = db.prepare<[number, number, number], EventRow>(
+  const selectEvents = db.prepare<[number, number], EventRow>(
     `SELECT events.sequence, clients.uid AS clientId, events.body
      FROM events
      JOIN clients ON clients.id = events.client_id AND clients.workspace_id = events.workspace_id
-     WHERE events.workspace_id = ? AND events.sequence > ?
-     ORDER BY events.sequence LIMIT ?`,
+     WHERE events.workspace_id = ? AND events.sequence > ? AND clients.removed_at IS NULL
+     ORDER BY events.sequence`,
   );
   const updateAcknowledged = db.prepare<[number, number, number]>(
     `UPDATE workspaces SET acknowledged_sequence = MAX(acknowledged_sequence, ?)
@@ -147,7 +172,7 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
           ? { kind: 'stored', revision, hasReplaced: false }
           : { kind: 'stale', currentRevision: client.revision };
       }
-      updateSnapshot.run(revision, content, client.id);
+      updateSnapshot.run(revision, content, snapshot.clientName, client.id);
       return { kind: 'stored', revision, hasReplaced: client.revision !== null };
     },
   );
@@ -171,15 +196,32 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
 
   const deleteAccess = db.transaction(
     (workspaceId: number, clientUid: string, through: number, now: string): RemovalOutcome => {
+      if (through > (selectLastSequence.get(workspaceId) ?? 0)) return { kind: 'ahead' };
       const pendingThrough = selectLastEvent.get(workspaceId, clientUid) ?? 0;
       if (pendingThrough > through) return { kind: 'pending', pendingThrough };
       insertRevocation.run(workspaceId, clientUid, now);
-      deleteClient.run(workspaceId, clientUid);
+      const client = selectClient.get(workspaceId, clientUid);
+      if (client) {
+        deleteSessions.run(client.id);
+        deleteInvitations.run(client.id);
+        markRemoved.run(now, client.id);
+      }
       return { kind: 'removed' };
     },
   );
 
+  const purgeRemoved = async (): Promise<void> => {
+    while (db.open) {
+      const clientId = selectRemoved.get();
+      if (clientId === undefined) return;
+      const { changes } = deleteEventBatch.run(clientId, PURGE_BATCH_SIZE);
+      if (changes < PURGE_BATCH_SIZE) deleteClient.run(clientId);
+      await setImmediate();
+    }
+  };
+
   return {
+    purgeRemoved,
     createWorkspace: (tokenHash, now) => {
       insertWorkspace.run(tokenHash, now);
     },
@@ -189,14 +231,18 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
     listClients: (workspaceId) => selectClients.all(workspaceId),
     deleteAccess: (...input) => deleteAccess.immediate(...input),
     listEvents: (workspaceId, after) => {
-      const rows = selectEvents.all(workspaceId, after, EVENTS_PAGE_SIZE + 1);
+      const { items, hasMore } = takeWithin(
+        selectEvents.iterate(workspaceId, after),
+        ({ body }) => Buffer.byteLength(body) + PAGE_ENVELOPE_BYTES,
+        { maxItems: EVENTS_PAGE_SIZE, maxBytes: EVENTS_PAGE_BYTES - PAGE_ENVELOPE_BYTES },
+      );
       return {
-        events: rows.slice(0, EVENTS_PAGE_SIZE).map(({ sequence, clientId, body }) => ({
+        events: items.map(({ sequence, clientId, body }) => ({
           sequence,
           clientId,
           event: JSON.parse(body) as ClientEvent,
         })),
-        hasMore: rows.length > EVENTS_PAGE_SIZE,
+        hasMore,
       };
     },
     acknowledge: (workspaceId, through) =>
