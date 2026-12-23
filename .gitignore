@@ -16,3 +16,6 @@ dist/
 
 # Registros
 *.log
+
+# Fuentes 3D descargadas
+.cache-3d/
