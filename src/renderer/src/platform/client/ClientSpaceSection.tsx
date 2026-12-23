@@ -271,21 +271,17 @@ export function ClientSpaceSection({
           </div>
         </div>
 
-        <div className={styles.card}>
-          <AssignedPrograms
-            routines={space.routines}
-            diet={space.diet}
-            onCreate={(kind) => onEditProgram({ kind, program: null })}
-            onEdit={(program) => onEditProgram({ kind: program.kind, program })}
-            onPickTemplate={(program) => setDialog({ kind: 'template', program })}
-            onSaveAsTemplate={(program) => setDialog({ kind: 'save-template', program })}
-            onRemove={(program) => setDialog({ kind: 'remove', program })}
-          />
-        </div>
         <div className={styles.column}>
           <div className={styles.card}>
-            <h3>Comidas de los últimos 14 días</h3>
-            <MealStrip meals={space.meals} today={today} />
+            <AssignedPrograms
+              routines={space.routines}
+              diet={space.diet}
+              onCreate={(kind) => onEditProgram({ kind, program: null })}
+              onEdit={(program) => onEditProgram({ kind: program.kind, program })}
+              onPickTemplate={(program) => setDialog({ kind: 'template', program })}
+              onSaveAsTemplate={(program) => setDialog({ kind: 'save-template', program })}
+              onRemove={(program) => setDialog({ kind: 'remove', program })}
+            />
           </div>
           {space.access !== 'revoked' && (
             <div className={styles.card}>
@@ -308,6 +304,12 @@ export function ClientSpaceSection({
               />
             </div>
           )}
+        </div>
+        <div className={styles.column}>
+          <div className={styles.card}>
+            <h3>Comidas de los últimos 14 días</h3>
+            <MealStrip meals={space.meals} today={today} />
+          </div>
           {space.planRequests.length > 0 && (
             <div className={styles.card}>
               <h3>Pedidos de plan</h3>

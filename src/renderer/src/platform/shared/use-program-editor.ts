@@ -36,14 +36,29 @@ export function useProgramEditor<Form>({
   const [failure, setFailure] = useState<string | null>(null);
   const [showsErrors, setShowsErrors] = useState(false);
   const programId = useRef(program?.id ?? null);
-  const isSavingRef = useRef(false);
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const formRef = useRef(form);
+  const savedTextRef = useRef(savedText);
   const isDirty = JSON.stringify(form) !== savedText;
+
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+
+  const hasUnsavedChanges = useCallback(
+    () => JSON.stringify(formRef.current) !== savedTextRef.current,
+    [],
+  );
+
+  const settle = useCallback(async () => {
+    while (inFlight.current) await inFlight.current;
+  }, []);
 
   const ownerId = owner?.id ?? null;
 
-  const save = useCallback(async (): Promise<boolean> => {
-    if (isSavingRef.current) return false;
-    const checked = check(form);
+  const saveCurrentForm = useCallback(async (): Promise<boolean> => {
+    const current = formRef.current;
+    const checked = check(current);
     if (!checked.ok) {
       setShowsErrors(true);
       setSaveState('invalid');
@@ -51,7 +66,6 @@ export function useProgramEditor<Form>({
       if (firstField) onInvalid(firstField);
       return false;
     }
-    isSavingRef.current = true;
     setSaveState('saving');
     setFailure(null);
     const id = programId.current;
@@ -62,20 +76,34 @@ export function useProgramEditor<Form>({
           : platformApi.updateProgram({ ...checked.draft, id }),
       PROGRAM_SAVE_UNEXPECTED_MESSAGE,
     );
-    isSavingRef.current = false;
     if (!outcome.ok) {
       setFailure(outcome.message);
       setSaveState('failed');
       return false;
     }
     programId.current = outcome.value.id;
-    setSavedText(JSON.stringify(form));
+    savedTextRef.current = JSON.stringify(current);
+    setSavedText(savedTextRef.current);
     setShowsErrors(false);
     setSaveState('saved');
     return true;
-  }, [form, check, onInvalid, ownerId]);
+  }, [check, onInvalid, ownerId]);
 
-  useUnsavedWork(isDirty, save);
+  const save = useCallback(async (): Promise<boolean> => {
+    if (inFlight.current) {
+      await settle();
+      if (!hasUnsavedChanges()) return true;
+    }
+    const attempt = saveCurrentForm();
+    inFlight.current = attempt;
+    try {
+      return await attempt;
+    } finally {
+      inFlight.current = null;
+    }
+  }, [saveCurrentForm, settle, hasUnsavedChanges]);
+
+  useUnsavedWork({ hasUnsavedChanges, settle, save });
 
   useEffect(() => {
     function saveWithKeyboard(event: KeyboardEvent) {

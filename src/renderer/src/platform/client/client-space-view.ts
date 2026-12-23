@@ -16,8 +16,6 @@ import {
   weekdayOf,
 } from '../../../../shared/platform/programs';
 import { addDays, dateParts, type IsoDate } from '../../../../shared/rules/date';
-import type { IconName } from '../../assets/icons/lucide-icons';
-import type { TagTone } from '../../components/Tag';
 import { exerciseName } from '../routines/routine-view';
 import { countLabel } from '../shared/form-view';
 import { dayLabel, deadlineLabel, elapsedLabel } from '../shared/time-view';
@@ -40,8 +38,8 @@ export const REVOKE_EFFECTS: readonly string[] = [
 
 export type AccessView = {
   tag: string;
-  tone: TagTone;
-  icon: IconName;
+  tone: 'neutral' | 'info' | 'success';
+  icon: 'clock-3' | 'circle-slash' | 'circle-check';
   detail: string;
   inviteLabel: string;
   canRevoke: boolean;
@@ -120,7 +118,7 @@ export type PublishState = 'nothing' | 'changes' | 'waiting' | 'published';
 
 export type PublishView = {
   state: PublishState;
-  icon: IconName;
+  icon: 'cloud-upload' | 'pencil' | 'cloud-off' | 'cloud-check';
   title: string;
   detail: string;
   actionLabel: string;

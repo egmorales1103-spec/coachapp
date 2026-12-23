@@ -27,13 +27,19 @@
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--esp-3);
 }
 
 .name {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
+}
+
+.name input,
+.content textarea {
+  scroll-margin: 100px;
 }
 
 .name input {
@@ -46,7 +52,7 @@
 
 .actions {
   display: flex;
-  margin-top: 25px;
+  margin: 25px 0 0 auto;
 }
 
 .weekdays {
@@ -58,4 +64,13 @@
 .weekdaysLabel {
   font-size: var(--texto-xs);
   color: var(--color-texto-2);
+}
+
+@media (max-width: 1180px) {
+  .actions {
+    order: -1;
+    justify-content: flex-end;
+    width: 100%;
+    margin: calc(-1 * var(--esp-2)) 0 calc(-1 * var(--esp-4));
+  }
 }

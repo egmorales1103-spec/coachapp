@@ -150,7 +150,7 @@ const diet = (seed: ProgramSeed, body: DietBody): Program => ({
 
 export const fictitiousPrograms = (): Program[] => [
   routine(
-    { id: 1, name: 'Torso y pierna, 4 días', contactId: null, updatedAt: daysAgo(1) },
+    { id: 1, name: 'Torso y pierna', contactId: null, updatedAt: daysAgo(1) },
     upperLowerBody(),
   ),
   routine(

@@ -26,12 +26,12 @@ const toOption = ({ id, name }: { id: string; name: string }): FilterOption => (
 });
 
 export const EQUIPMENT_OPTIONS: FilterOption[] = [
-  { value: '', label: 'Todo el equipo' },
+  { value: '', label: 'Equipo' },
   ...EQUIPMENT.map(toOption),
 ];
 
 export const LEVEL_OPTIONS: FilterOption[] = [
-  { value: '', label: 'Todos los niveles' },
+  { value: '', label: 'Nivel' },
   ...EXERCISE_LEVELS.map(toOption),
 ];
 

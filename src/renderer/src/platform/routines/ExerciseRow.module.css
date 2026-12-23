@@ -30,14 +30,14 @@
 }
 
 .name {
-  display: block;
+  display: flex;
   font-weight: 500;
   line-height: 1.35;
 }
 
 .position {
-  display: inline-block;
-  min-width: 1.4em;
+  flex: none;
+  width: 1.4em;
   color: var(--color-texto-3);
   font-variant-numeric: tabular-nums;
 }
@@ -94,6 +94,10 @@
   background: var(--color-superficie-2);
   color: var(--color-texto);
   font-variant-numeric: tabular-nums;
+}
+
+.row [data-field] {
+  scroll-margin: 100px;
 }
 
 .input::placeholder {

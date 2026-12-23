@@ -182,6 +182,42 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 
 **Etiqueta de estado y de etapa**: ver sección 3.
 
+### Piezas de entrenamiento y espacio del cliente
+
+**Barra lateral agrupada**
+- Tres grupos: Inicio, «Negocio» y «Entrenamiento»; Respaldo queda al final. El nombre del grupo va en 13 px y `texto-3`, sin mayúsculas espaciadas.
+- Queda fija al desplazarse. En ventanas de menos de 760 px de alto las filas bajan a 31 px para que todo entre a 640 px.
+- «Actividad» solo aparece con el acceso de clientes encendido.
+- Rutinas, Dietas y Cuerpo usan hasta 1480 px de ancho, porque trabajan con paneles lado a lado.
+
+**Estado de sincronización**
+- Al pie de la barra lateral: ícono, una frase y «Sincronizar ahora». Sin internet es un estado normal, en gris; solo un rechazo del servidor usa color.
+
+**Diálogo**
+- `<dialog>` nativo, `superficie-1`, con el radio más grande. Escape cierra y el foco vuelve a donde estaba.
+- Lo destructivo dice qué se borra y qué se conserva, con un botón que nombra la acción.
+
+**Botón de ícono**
+- 32 px, sin fondo hasta pasar el mouse. Siempre lleva `aria-label` y `title`.
+
+**Interruptor**
+- Etiqueta y explicación a la izquierda. El acento marca que está encendido; la explicación también cambia, para no depender del color.
+
+**Selector de días**
+- Siete botones con L K M J V S D, cada uno con `aria-pressed` y el nombre completo. Ninguno elegido significa «Sin día fijo» en rutinas y «Todos los días» en dietas, escrito al lado.
+
+**Filas que se ordenan**
+- Se arrastran desde el asa; los botones de subir y bajar hacen lo mismo con el teclado.
+- Quitar no pide confirmación: abajo aparece la barra «Deshacer».
+
+**Tira de 14 días**
+- Una columna por día, en grises, y hoy en blanco. Cada día tiene su texto para lectores de pantalla («Ayer: 4 de 5 comidas marcadas»).
+
+**Serie registrada**
+- Una cápsula por serie. Menos repeticiones que las planeadas: color de aviso y flecha hacia abajo. Sin hacer: solo contorno y el texto «Sin hacer».
+
+Para ver estas pantallas con datos ficticios: `npx vite --config e2e/coach/vite.config.ts` y abrir `http://127.0.0.1:5199`. Con `?escenario=` se elige `normal`, `sin-internet`, `error`, `apagado`, `vacio`, `sin-nombre` o `pide-borrado`. El recorrido automático es `npx playwright test -c e2e/coach/playwright.config.ts` y usa el Chrome instalado.
+
 ## 7. Íconos
 
 **Lucide** 1.85.0, trazo de 2 px, tamaño 16 px en botones, 18 px en navegación y avisos, 14 px en etiquetas.
@@ -190,6 +226,7 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 - Se copian a la app solo los SVG que se usan, con el `LICENSE` al lado. No se agrega la librería completa.
 - Usados en la maqueta: `users`, `layout-dashboard`, `kanban`, `wallet`, `calendar-check`, `hard-drive-download`, `search`, `plus`, `user-round-plus`, `circle-check`, `clock-3`, `circle-alert`, `circle-slash`, `triangle-alert`, `loader-circle`, `refresh-cw`.
 - Agregados por las tareas: `tag` (sección «Planes», T-20a).
+- Agregados por las pantallas de entrenamiento: `dumbbell`, `utensils`, `person-standing`, `activity`, `chevron-up`, `chevron-down`, `chevron-right`, `arrow-left`, `arrow-down`, `copy`, `trash-2`, `grip-vertical`, `archive`, `x`, `cloud-off`, `cloud-check`, `cloud-alert`, `cloud-upload`, `undo-2`, `check`, `pencil`, `user-round-check`.
 - Un ícono nunca va solo: siempre lleva texto visible o `aria-label`.
 
 ## 8. Ícono de la app

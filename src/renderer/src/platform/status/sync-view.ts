@@ -1,12 +1,11 @@
 import type { PlatformStatus } from '../../../../shared/platform/coach-ipc';
-import type { IconName } from '../../assets/icons/lucide-icons';
 import { countLabel } from '../shared/form-view';
 import { elapsedLabel } from '../shared/time-view';
 
 export type SyncTone = 'calm' | 'waiting' | 'problem';
 
 export type SyncView = {
-  icon: IconName;
+  icon: 'cloud-alert' | 'cloud-off' | 'cloud-upload' | 'cloud-check';
   tone: SyncTone;
   title: string;
   detail: string | null;

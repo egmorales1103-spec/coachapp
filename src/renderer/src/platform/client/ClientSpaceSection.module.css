@@ -43,7 +43,7 @@
   min-width: 0;
 }
 
-.column > .card:last-child {
+.column > .card:only-child {
   flex: 1;
 }
 

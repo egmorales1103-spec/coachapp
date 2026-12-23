@@ -11,7 +11,11 @@ import {
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 
-type UnsavedWork = { isDirty: boolean; save: () => Promise<boolean> };
+type UnsavedWork = {
+  hasUnsavedChanges: () => boolean;
+  settle: () => Promise<void>;
+  save: () => Promise<boolean>;
+};
 
 type LeaveGuardController = {
   requestLeave: (leave: () => void) => void;
@@ -28,8 +32,15 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
   const [isSaving, setIsSaving] = useState(false);
 
   const requestLeave = useCallback((leave: () => void) => {
-    if (workRef.current?.isDirty) setPending({ leave });
-    else leave();
+    const work = workRef.current;
+    if (!work?.hasUnsavedChanges()) {
+      leave();
+      return;
+    }
+    void work.settle().then(() => {
+      if (work.hasUnsavedChanges()) setPending({ leave });
+      else leave();
+    });
   }, []);
 
   const watch = useCallback((work: UnsavedWork | null) => {
@@ -38,13 +49,13 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function holdWindow(event: BeforeUnloadEvent) {
-      if (!workRef.current?.isDirty) return;
+      if (!workRef.current?.hasUnsavedChanges()) return;
       event.preventDefault();
-      setPending({ leave: () => window.close() });
+      requestLeave(() => window.close());
     }
     window.addEventListener('beforeunload', holdWindow);
     return () => window.removeEventListener('beforeunload', holdWindow);
-  }, []);
+  }, [requestLeave]);
 
   const controller = useMemo(() => ({ requestLeave, watch }), [requestLeave, watch]);
 
@@ -103,10 +114,10 @@ function useLeaveGuard(): LeaveGuardController {
 
 export const useRequestLeave = () => useLeaveGuard().requestLeave;
 
-export function useUnsavedWork(isDirty: boolean, save: () => Promise<boolean>) {
+export function useUnsavedWork({ hasUnsavedChanges, settle, save }: UnsavedWork) {
   const { watch } = useLeaveGuard();
   useEffect(() => {
-    watch({ isDirty, save });
+    watch({ hasUnsavedChanges, settle, save });
     return () => watch(null);
-  }, [isDirty, save, watch]);
+  }, [hasUnsavedChanges, settle, save, watch]);
 }
