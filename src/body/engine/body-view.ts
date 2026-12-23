@@ -1,7 +1,8 @@
 import { type Intersection, type Mesh, type Object3D, Vector3 } from 'three';
 import type { MuscleId } from '../../shared/platform/muscles';
-import { type Box, boxCenter, frameBox, projectPoint } from '../logic/framing';
+import { type Box, boxCenter, frameBox, projectPoint, touchActionFor } from '../logic/framing';
 import { bodyHighlight } from '../logic/highlight';
+import { type BodyLayer, isPeeled } from '../logic/layers';
 import type { RestPose } from '../logic/manifest';
 import {
   type BodyHalf,
@@ -27,7 +28,9 @@ import { pickNear } from './picker';
 import type { StageSlot } from './render-stage';
 
 const OVERVIEW_ELEVATION = 0.035;
-const OVERVIEW_MARGINS = { top: 0.05, right: 0.04, bottom: 0.12, left: 0.04 };
+const OVERVIEW_MARGINS = { top: 0.05, right: 0.04, left: 0.04 };
+const COMPACT_WIDTH = 520;
+const CONTROLS_HEIGHT = { wide: 68, compact: 122 };
 const FOCUS_MARGINS = { top: 0.16, right: 0.13, bottom: 0.2, left: 0.13 };
 const MIN_FOCUS_DISTANCE = 1.05;
 const MIN_ELEVATION = -0.2;
@@ -39,6 +42,7 @@ const SIGHT_CHECKS = 24;
 
 export interface BodyViewEvents {
   onPick: (muscle: MuscleId | null) => void;
+  onLayer: (layer: BodyLayer) => void;
   onFacing: (side: FacingSide) => void;
   onFramingChange: (isOverview: boolean) => void;
 }
@@ -73,6 +77,8 @@ export class BodyView extends OrbitView {
   readonly #events: BodyViewEvents;
   #selected: MuscleId | null = null;
   #hovered: MuscleId | null = null;
+  #layer: BodyLayer = 'surface';
+  #homeDistance = 0;
   #half: BodyHalf = 'L';
   #anchor: Vector = [0, 0, 0];
   #side: FacingSide = 'front';
@@ -92,7 +98,6 @@ export class BodyView extends OrbitView {
     this.#events = options.events;
     this.#label = new MuscleLabel(options.labels);
     this.scene.add(model.root);
-    this.#updateTouch();
   }
 
   select(muscle: MuscleId | null): void {
@@ -100,11 +105,25 @@ export class BodyView extends OrbitView {
     this.#selected = muscle;
     this.#hovered = null;
     this.#label.hover(null, 0, 0);
+    if (muscle && this.#layer === 'deep' && isPeeled(muscle)) this.#showLayer('surface');
     if (muscle) this.#anchor = this.#findAnchor(muscle);
     this.#label.focus(muscle ? muscleName(muscle) : null);
     this.#highlight();
     this.refreshShadows();
+    this.#hoverPoint = null;
     this.#goHome(this.#side);
+  }
+
+  peel(layer: BodyLayer): void {
+    if (layer === this.#layer) return;
+    this.#showLayer(layer);
+    this.#hovered = null;
+    this.#label.hover(null, 0, 0);
+    if (layer === 'deep' && this.#selected && isPeeled(this.#selected)) {
+      this.#events.onPick(null);
+    }
+    this.#highlight();
+    this.refreshShadows();
   }
 
   face(side: FacingSide): void {
@@ -137,6 +156,7 @@ export class BodyView extends OrbitView {
 
   protected stepScene(seconds: number): boolean {
     this.#updateHover();
+    this.host.style.touchAction = touchActionFor(this.rig.goal.distance, this.#homeDistance);
     const side = facingSide(this.rig.pose.azimuth);
     if (side !== this.#side && !this.rig.isTravelling) {
       this.#side = side;
@@ -147,7 +167,9 @@ export class BodyView extends OrbitView {
 
   protected onResize(): void {
     this.rig.setLimits(limitsFor(this.#bounds, this.#overview(0).distance));
-    if (this.#isFramed) this.rig.place(this.#homePose(this.#side));
+    const home = this.#homePose(this.#side);
+    this.#homeDistance = home.distance;
+    if (this.#isFramed) this.rig.place(home);
   }
 
   protected limitElevation(elevation: number): number {
@@ -213,14 +235,19 @@ export class BodyView extends OrbitView {
 
   #highlight(): void {
     this.#model.highlight(
-      (part) => bodyHighlight(part, this.#selected, this.#hovered),
+      (part) => bodyHighlight(part, this.#selected, this.#hovered, this.#layer),
       this.isCalm,
     );
     this.slot.invalidate();
   }
 
   #overview(azimuth: number): OrbitPose {
-    return frameBox(this.#bounds, azimuth, OVERVIEW_ELEVATION, this.lens, OVERVIEW_MARGINS);
+    const controls = this.width <= COMPACT_WIDTH ? CONTROLS_HEIGHT.compact : CONTROLS_HEIGHT.wide;
+    const bottom = Math.min(controls / this.height, 0.3);
+    return frameBox(this.#bounds, azimuth, OVERVIEW_ELEVATION, this.lens, {
+      ...OVERVIEW_MARGINS,
+      bottom,
+    });
   }
 
   #homePose(side: FacingSide): OrbitPose {
@@ -237,6 +264,7 @@ export class BodyView extends OrbitView {
 
   #goHome(side: FacingSide): void {
     const pose = this.#homePose(side);
+    this.#homeDistance = pose.distance;
     this.rig.travelTo(pose, this.isCalm ? 0 : undefined);
     this.#side = facingSide(pose.azimuth);
     this.#events.onFacing(this.#side);
@@ -245,17 +273,14 @@ export class BodyView extends OrbitView {
   }
 
   #setFramed(isFramed: boolean): void {
-    if (this.#isFramed !== isFramed) {
-      this.#isFramed = isFramed;
-      this.#events.onFramingChange(isFramed);
-    }
-    this.#updateTouch();
+    if (this.#isFramed === isFramed) return;
+    this.#isFramed = isFramed;
+    this.#events.onFramingChange(isFramed);
   }
 
-  #updateTouch(): void {
-    const { distance } = this.rig.goal;
-    const isClose = distance < this.#overview(0).distance * 0.93;
-    this.host.style.touchAction = this.#selected || isClose ? 'none' : 'pan-y';
+  #showLayer(layer: BodyLayer): void {
+    this.#layer = layer;
+    this.#events.onLayer(layer);
   }
 
   #findAnchor(muscle: MuscleId): Vector {

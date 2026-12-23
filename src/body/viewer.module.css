@@ -221,6 +221,13 @@
   pointer-events: auto;
 }
 
+.sides {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--esp-2);
+}
+
 .zoom {
   display: flex;
   flex-wrap: wrap;
@@ -518,13 +525,16 @@
   margin: 0;
 }
 
+@container visor (max-width: 520px) {
+  .sides {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+
 @container visor (max-width: 430px) {
   .controls {
     grid-template-columns: auto 1fr auto;
-  }
-
-  .controls > .segmented {
-    justify-self: center;
   }
 
   .transport {

@@ -4,6 +4,7 @@ import { bodyManifest } from './assets';
 import { BodyMap } from './BodyMap';
 import { Credits } from './Credits';
 import type { BodyView } from './engine';
+import type { BodyLayer } from './logic/layers';
 import { type FacingSide, muscleName } from './logic/muscle-views';
 import { OrbitSlider } from './OrbitSlider';
 import { Segmented } from './Segmented';
@@ -21,6 +22,10 @@ const SIDES: readonly { value: FacingSide; label: string }[] = [
   { value: 'front', label: 'Frente' },
   { value: 'back', label: 'Espalda' },
 ];
+const LAYERS: readonly { value: BodyLayer; label: string }[] = [
+  { value: 'surface', label: 'Superficial' },
+  { value: 'deep', label: 'Profunda' },
+];
 const STAGE_LABEL =
   'Cuerpo en 3D. Girá con las flechas, acercá con más y menos, y volvé con Escape.';
 
@@ -37,6 +42,7 @@ function BodyStage3D({
   const sliderRef = useRef<HTMLInputElement>(null);
   const propsRef = useRef({ selectedMuscle, onSelectMuscle });
   const [side, setSide] = useState<FacingSide>('front');
+  const [layer, setLayer] = useState<BodyLayer>('surface');
   const [isOverview, setIsOverview] = useState(true);
 
   const { status, viewRef } = useStage<BodyView>(hostRef, async (engine, request) => {
@@ -55,6 +61,7 @@ function BodyStage3D({
       events: {
         onPick: (muscle) => propsRef.current.onSelectMuscle(muscle),
         onFacing: setSide,
+        onLayer: setLayer,
         onFramingChange: setIsOverview,
       },
     });
@@ -129,7 +136,15 @@ function BodyStage3D({
       {isReady && (
         <div className={styles.controls}>
           <Credits />
-          <Segmented label="Lado del cuerpo" options={SIDES} value={side} onChange={face} />
+          <div className={styles.sides}>
+            <Segmented
+              label="Capa de músculos"
+              options={LAYERS}
+              value={layer}
+              onChange={(next) => viewRef.current?.peel(next)}
+            />
+            <Segmented label="Lado del cuerpo" options={SIDES} value={side} onChange={face} />
+          </div>
           <div className={styles.zoom}>
             <button
               type="button"

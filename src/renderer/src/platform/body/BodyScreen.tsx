@@ -125,7 +125,9 @@ export function BodyScreen() {
             <ExerciseSheet
               exercise={exercise}
               backLabel={muscleTitle(muscle)}
-              note={isAnimated(exercise.id) ? null : NO_ANIMATION_MESSAGE}
+              note={
+                state.status === 'ready' && !isAnimated(exercise.id) ? NO_ANIMATION_MESSAGE : null
+              }
               onBack={() => setExerciseId(null)}
               onSelectMuscle={openPanel}
               onAddToRoutine={() => {

@@ -42,7 +42,8 @@ const DEFAULT_ANGLES: Readonly<Record<CameraSide, Angle>> = {
   free: { azimuth: -40 * DEGREE, elevation: 7 * DEGREE },
 };
 const SIDE_CLOSENESS = 30 * DEGREE;
-const MARGINS = { top: 0.07, right: 0.03, bottom: 0.05, left: 0.03 };
+const SIDES_HEIGHT = 74;
+const MARGINS = { right: 0.03, bottom: 0.05, left: 0.03 };
 const FLESH = 0.095;
 const EQUIPMENT_REACH = 0.12;
 const POSE_SAMPLES = 12;
@@ -245,7 +246,8 @@ export class ExerciseView extends OrbitView {
 
   #poseFor(side: CameraSide): OrbitPose {
     const { azimuth, elevation } = this.#angles[side];
-    return framePoints(this.#points, azimuth, elevation, this.lens, MARGINS, FLESH);
+    const top = Math.min(SIDES_HEIGHT / this.height, 0.3);
+    return framePoints(this.#points, azimuth, elevation, this.lens, { ...MARGINS, top }, FLESH);
   }
 
   #setSide(side: CameraSide): void {

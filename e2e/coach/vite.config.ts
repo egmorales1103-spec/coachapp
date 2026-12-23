@@ -25,7 +25,7 @@ const fakeApiPlugin = (): Plugin => ({
 
 export default defineConfig({
   root: resolve(PROJECT_ROOT, 'src', 'renderer'),
-  cacheDir: resolve(PROJECT_ROOT, 'out', 'coach-harness'),
+  cacheDir: resolve(PROJECT_ROOT, 'node_modules', '.vite-coach'),
   plugins: [react(), fakeApiPlugin()],
   server: {
     host: '127.0.0.1',

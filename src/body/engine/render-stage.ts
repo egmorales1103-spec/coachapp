@@ -60,6 +60,7 @@ export class RenderStage {
   #height = 0;
   #pixelRatio = 0;
   #isLost = false;
+  #isDisposed = false;
   #idleTimer: number | null = null;
 
   constructor(onDispose: () => void) {
@@ -85,6 +86,10 @@ export class RenderStage {
     domElement.addEventListener('webglcontextlost', this.#handleLost);
     domElement.addEventListener('webglcontextrestored', this.#handleRestored);
     document.addEventListener('visibilitychange', this.#handleVisibility);
+  }
+
+  get isLost(): boolean {
+    return this.#isLost;
   }
 
   open(host: HTMLElement, events: StageSlotEvents): StageSlot {
@@ -179,14 +184,19 @@ export class RenderStage {
       const next = this.#slots.at(-1);
       if (next) this.#activate(next);
     }
-    if (this.#slots.length === 0) {
+    if (this.#slots.length === 0 && !this.#isDisposed) {
       window.cancelAnimationFrame(this.#frame);
       this.#frame = 0;
-      this.#idleTimer = window.setTimeout(() => this.#dispose(), IDLE_DISPOSE_MS);
+      this.#idleTimer = window.setTimeout(() => this.dispose(), IDLE_DISPOSE_MS);
     }
   }
 
-  #dispose(): void {
+  dispose(): void {
+    if (this.#isDisposed) return;
+    this.#isDisposed = true;
+    if (this.#idleTimer !== null) window.clearTimeout(this.#idleTimer);
+    window.cancelAnimationFrame(this.#frame);
+    this.#frame = 0;
     this.#onDispose();
     const { domElement } = this.renderer;
     domElement.removeEventListener('webglcontextlost', this.#handleLost);
@@ -199,7 +209,7 @@ export class RenderStage {
   }
 
   #request(): void {
-    if (this.#frame !== 0 || this.#isLost) return;
+    if (this.#frame !== 0 || this.#isLost || this.#isDisposed) return;
     this.#frame = window.requestAnimationFrame(this.#tick);
   }
 
@@ -280,6 +290,7 @@ let current: RenderStage | null = null;
 export const activeStage = (): RenderStage | null => current;
 
 export function sharedStage(): RenderStage {
+  if (current?.isLost) current.dispose();
   current ??= new RenderStage(() => {
     current = null;
   });
