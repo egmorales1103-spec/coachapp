@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -14,15 +14,45 @@ const TYPES = {
 const POLICY =
   "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:";
 const SECONDS = 4;
+const REPETITIONS = 3;
 const SCREENS = [
   { name: 'escritorio 1366x768', width: 1366, height: 768, ratio: 1, cpu: 1 },
   { name: 'escritorio 1920x1080', width: 1920, height: 1080, ratio: 1.25, cpu: 1 },
   { name: 'celular emulado 390x844', width: 390, height: 844, ratio: 3, cpu: 4 },
 ];
-const PAGES = [
+const MANIFEST = join(import.meta.dirname, '..', 'src', 'body-assets', 'manifest.json');
+const EXERCISE_IDS = Object.keys(JSON.parse(readFileSync(MANIFEST, 'utf8')).exercises).sort();
+const REFERENCE_EXERCISE = 'sentadilla-barra';
+const pagesFor = ({ width }) => [
   { name: 'cuerpo', query: '' },
-  { name: 'ejercicio', query: '?ejercicio=sentadilla-barra' },
+  ...(width > 1500 ? [REFERENCE_EXERCISE] : EXERCISE_IDS).map((id) => ({
+    name: id,
+    query: `?ejercicio=${id}`,
+  })),
 ];
+
+const median = (values) => values.sort((first, second) => first - second)[values.length >> 1];
+
+function summarizeRuns(runs) {
+  const typical = (read) => Number(median(runs.map(read)).toFixed(2));
+  const [{ pantalla, vista, detail, drawCalls, triangles, graphics }] = runs;
+  return {
+    pantalla,
+    vista,
+    promedioMs: typical(({ msPorCuadro }) => msPorCuadro.promedio),
+    p95Ms: typical(({ msPorCuadro }) => msPorCuadro.p95),
+    peorMs: typical(({ msPorCuadro }) => msPorCuadro.peor),
+    primerCuadroMs: typical(({ primerCuadroMs }) => primerCuadroMs),
+    descargadoMB: typical(({ descargadoMB }) => descargadoMB),
+    memoriaJsMB: typical(({ memoriaJsMB }) => memoriaJsMB),
+    cuadrosEnReposo: vista === 'cuerpo' ? typical(({ cuadrosEnReposo }) => cuadrosEnReposo) : null,
+    detail,
+    drawCalls,
+    triangles,
+    graphics,
+    problems: runs.flatMap(({ problems }) => problems),
+  };
+}
 
 const server = createServer((request, response) => {
   const { pathname } = new URL(request.url, 'http://localhost');
@@ -146,10 +176,12 @@ try {
     });
     try {
       for (const screen of SCREENS) {
-        for (const page of PAGES) {
-          console.log(
-            JSON.stringify({ modo: mode.name, ...(await measure(browser, screen, page)) }),
-          );
+        for (const page of pagesFor(screen)) {
+          const runs = [];
+          for (let run = 0; run < REPETITIONS; run += 1) {
+            runs.push(await measure(browser, screen, page));
+          }
+          console.log(JSON.stringify({ modo: mode.name, ...summarizeRuns(runs) }));
         }
       }
     } finally {
