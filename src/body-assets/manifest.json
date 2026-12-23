@@ -600,6 +600,87 @@
       "balanced": true,
       "load": 0.8
     },
+    "remo-barra": {
+      "file": "exercises/remo-barra.glb",
+      "duration": 3.4,
+      "ready": true,
+      "keyPoses": [0, 1.4],
+      "view": "side",
+      "phases": [
+        {
+          "phase": "brace",
+          "start": 0,
+          "end": 0.5
+        },
+        {
+          "phase": "concentric",
+          "start": 0.5,
+          "end": 1.4
+        },
+        {
+          "phase": "pause",
+          "start": 1.4,
+          "end": 1.7
+        },
+        {
+          "phase": "eccentric",
+          "start": 1.7,
+          "end": 3.4
+        }
+      ],
+      "equipment": [
+        {
+          "node": "barbell",
+          "as": "barbell"
+        }
+      ],
+      "cameras": [
+        {
+          "azimuth": -50,
+          "elevation": 7,
+          "distance": 4.3,
+          "target": [0, 0.8, 0]
+        },
+        {
+          "azimuth": -90,
+          "elevation": 4,
+          "distance": 4.3,
+          "target": [0, 0.8, 0]
+        },
+        {
+          "azimuth": 0,
+          "elevation": 5,
+          "distance": 4.3,
+          "target": [0, 0.8, 0]
+        },
+        {
+          "azimuth": 205,
+          "elevation": 8,
+          "distance": 4.3,
+          "target": [0, 0.8, 0]
+        }
+      ],
+      "contacts": [
+        {
+          "joint": "foot.L",
+          "to": "floor"
+        },
+        {
+          "joint": "foot.R",
+          "to": "floor"
+        },
+        {
+          "joint": "hand.L",
+          "to": "barbell"
+        },
+        {
+          "joint": "hand.R",
+          "to": "barbell"
+        }
+      ],
+      "balanced": true,
+      "load": 0.6
+    },
     "sentadilla-barra": {
       "file": "exercises/sentadilla-barra.glb",
       "duration": 4.6,
