@@ -30,7 +30,7 @@ Contrato entre `tools/3d` (los genera) y el visor (los consume). No edités esto
 ## Agregar un ejercicio
 
 1. Creá `tools/3d/exercises/<id>.json` con el id del catálogo (`src/shared/platform/exercises.ts`).
-2. Si el movimiento es nuevo, agregá su solucionador en `tools/3d/animate.py`.
+2. Si el movimiento es nuevo, agregá su solucionador en `tools/3d/solvers.py`.
 3. Generá, publicá y revisá como dice `tools/3d/README.md`. `tests/body-assets.test.ts` falla si un pie o una mano desliza más de 2 mm, si algo se atraviesa más de 5 mm, si el ciclo no cierra o si el centro de masa se sale del apoyo.
 
 Origen y licencia de la anatomía: `docs/licencias-3d.md`. La atribución a BodyParts3D es obligatoria.
