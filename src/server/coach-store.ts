@@ -12,7 +12,8 @@ import type { ServerDatabase } from './database';
 import { takeWithin } from './take-within';
 
 const PAGE_ENVELOPE_BYTES = 100;
-const PURGE_BATCH_SIZE = 500;
+const PURGE_BATCH_SIZE = 200;
+const PURGE_TURN_MS = 15;
 
 export interface Workspace {
   id: number;
@@ -210,12 +211,20 @@ export function createCoachStore(db: ServerDatabase): CoachStore {
     },
   );
 
+  const purgeForOneTurn = db.transaction((clientId: number): void => {
+    const endsAt = performance.now() + PURGE_TURN_MS;
+    let changes = PURGE_BATCH_SIZE;
+    while (changes === PURGE_BATCH_SIZE && performance.now() < endsAt) {
+      changes = deleteEventBatch.run(clientId, PURGE_BATCH_SIZE).changes;
+    }
+    if (changes < PURGE_BATCH_SIZE) deleteClient.run(clientId);
+  });
+
   const purgeRemoved = async (): Promise<void> => {
     while (db.open) {
       const clientId = selectRemoved.get();
       if (clientId === undefined) return;
-      const { changes } = deleteEventBatch.run(clientId, PURGE_BATCH_SIZE);
-      if (changes < PURGE_BATCH_SIZE) deleteClient.run(clientId);
+      purgeForOneTurn.immediate(clientId);
       await setImmediate();
     }
   };
