@@ -10,7 +10,7 @@ const CLIENT = 'Clienta Ficticia Rojas';
 const MAX_VIDEO_BYTES = 5_000_000;
 
 test('graba el cuerpo: girar, tocar un músculo y abrir la sentadilla', async ({
-  world: { coach },
+  world: { coach, consoleWatch },
   browser,
   page,
   viewport,
@@ -19,13 +19,15 @@ test('graba el cuerpo: girar, tocar un músculo y abrir la sentadilla', async ({
   await coach.createClient(CLIENT);
   await coach.openContact(CLIENT);
   const { link } = await inviteWithLink(coach.page);
-  await enterAsClient(page, link);
+  consoleWatch.watch(page, 'cliente');
+  await enterAsClient(page, link, consoleWatch);
   const context = await browser.newContext({
     ...project.use,
     storageState: await page.context().storageState({ indexedDB: true }),
     recordVideo: { dir: test.info().outputDir, size: viewport },
   });
   const recorded = await context.newPage();
+  consoleWatch.watch(recorded, 'grabación');
   await recorded.goto(new URL('/', link).href);
   await openSection(recorded, 'Cuerpo');
   const canvas = stage(recorded);

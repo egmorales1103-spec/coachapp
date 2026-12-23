@@ -1,8 +1,7 @@
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request, type Route } from '@playwright/test';
 import type { AppApi } from '../../src/shared/ipc';
-import { CLIENT_API, COACH_API, SPACE_HEADER } from '../../src/shared/platform/api';
+import { CLIENT_API } from '../../src/shared/platform/api';
 import {
   assignTemplate,
   button,
@@ -15,8 +14,11 @@ import {
 } from '../support/coach-steps';
 import type { DesktopApp } from '../support/desktop-app';
 import { capture } from './captures';
+import { CONNECTION_CUT, CONNECTION_REFUSED, statusError } from './console-watch';
+import { checkIsolation } from './isolation';
 import { ResponseLog } from './response-log';
-import { enterAsClient, openSection, test, type World, watch } from './world';
+import { ServerRecords } from './server-records';
+import { ENTRY_ERRORS, enterAsClient, openSection, test, type World } from './world';
 
 const CLIENT = 'Clienta Ficticia Rojas';
 const OTHER_CLIENT = 'Tomás Inventado Quirós';
@@ -24,6 +26,14 @@ const OTHER_ROUTINE = 'Rutina ajena de Tomás';
 const PRIVATE_NOTE = 'Nota privada: paga tarde';
 const PRIVATE_TEMPLATE = 'Plantilla que nadie recibe';
 const SECRETS = [OTHER_CLIENT, 'Tomás', OTHER_ROUTINE, PRIVATE_NOTE, PRIVATE_TEMPLATE];
+const SECRETS_FROM_OTHER = [
+  CLIENT,
+  'Fuerza inicial',
+  'Fuerza segunda etapa',
+  'Semana tranquila',
+  PRIVATE_NOTE,
+  PRIVATE_TEMPLATE,
+];
 
 async function noteFollowUp(coach: DesktopApp, note: string): Promise<void> {
   await button(coach.page, 'Fijar seguimiento').click();
@@ -73,63 +83,43 @@ const readSpace = (coach: DesktopApp, name: string) =>
     return space.value;
   }, name);
 
-function otherClientUid({ folder }: World): string {
-  const database = new DatabaseSync(join(folder, 'servidor', 'plataforma.db'), { readOnly: true });
-  try {
-    const row = database
-      .prepare('SELECT uid FROM clients WHERE published_name = ?')
-      .get(OTHER_CLIENT);
-    if (!row) throw new Error('Falta la otra persona en el servidor');
-    return String(row.uid);
-  } finally {
-    database.close();
-  }
+async function readOwnSpace(page: Page): Promise<string> {
+  const spaceId = await page.evaluate(async (path) => {
+    const response = await fetch(path);
+    return ((await response.json()) as { spaceId: string }).spaceId;
+  }, CLIENT_API.me);
+  expect(spaceId).toMatch(/^[\w-]{16,}$/);
+  return spaceId;
 }
 
-async function checkIsolation(page: Page, world: World, otherSpace: string): Promise<void> {
-  const uid = otherClientUid(world);
-  const own = { Origin: world.server.url };
-  const attempts: { method: string; path: string; headers?: Record<string, string> }[] = [
-    { method: 'GET', path: CLIENT_API.me, headers: { [SPACE_HEADER]: otherSpace } },
-    { method: 'GET', path: CLIENT_API.export, headers: { [SPACE_HEADER]: otherSpace } },
-    { method: 'POST', path: CLIENT_API.events, headers: { [SPACE_HEADER]: otherSpace } },
-    { method: 'GET', path: COACH_API.status },
-    { method: 'GET', path: COACH_API.events },
-    { method: 'POST', path: COACH_API.acknowledge },
-    { method: 'PUT', path: COACH_API.snapshot(uid) },
-    { method: 'GET', path: COACH_API.snapshot(uid) },
-    { method: 'PUT', path: COACH_API.invitation(uid) },
-    { method: 'DELETE', path: COACH_API.access(uid) },
-    { method: 'POST', path: COACH_API.enroll },
-    { method: 'GET', path: `/api/client/${uid}` },
-    { method: 'GET', path: `/api/client/clients/${uid}/snapshot` },
-    { method: 'GET', path: '/api/client/contacts' },
-    { method: 'GET', path: '/api/inventada' },
-    { method: 'GET', path: '/api/client/%2e%2e/coach/status' },
-  ];
-  for (const { method, path, headers } of attempts) {
-    const response = await page.request.fetch(new URL(path, world.server.url).href, {
-      method,
-      headers: { ...own, ...headers },
-      ...(method !== 'GET' && { data: { events: [], through: 1, code: 'x', enrollmentKey: 'x' } }),
-    });
-    const text = await response.text();
-    expect(response.status(), `${method} ${path}`).toBeGreaterThanOrEqual(400);
-    expect(response.status(), `${method} ${path}`).toBeLessThan(500);
-    for (const secret of SECRETS) expect(text, `${method} ${path}`).not.toContain(secret);
-  }
-  for (const path of [
-    `${CLIENT_API.me}?clientId=${uid}`,
-    '/plataforma.db',
-    '/%2e%2e/plataforma.db',
-    '/server/index.js',
-    '/admin',
-  ]) {
-    const response = await page.request.get(new URL(path, world.server.url).href, { headers: own });
-    const text = await response.text();
-    expect(text, path).not.toContain('SQLite format');
-    for (const secret of [...SECRETS, uid]) expect(text, path).not.toContain(secret);
-  }
+const sentEventIds = (request: Request): string[] =>
+  (request.postDataJSON() as { events: { id: string }[] }).events.map(({ id }) => id);
+
+async function saveWorkoutLosingTheAnswer(
+  page: Page,
+  { server }: World,
+  records: ServerRecords,
+): Promise<string> {
+  const lost = new Promise<string[]>((resolve, reject) => {
+    const loseAnswer = async (route: Route): Promise<void> => {
+      const request = route.request();
+      const headers = { ...(await request.allHeaders()), origin: server.url };
+      const answer = await route.fetch({ headers });
+      expect(answer.status()).toBe(200);
+      const ids = sentEventIds(request);
+      for (const id of ids) expect(records.timesSaved(id)).toBe(1);
+      await server.cutPower();
+      await route.abort('connectionreset');
+      resolve(ids);
+    };
+    page
+      .route(`**${CLIENT_API.events}`, (route) => loseAnswer(route).catch(reject), { times: 1 })
+      .then(() => saveWorkout(page))
+      .catch(reject);
+  });
+  const ids = await lost;
+  expect(ids).toHaveLength(1);
+  return String(ids[0]);
 }
 
 test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async ({
@@ -138,11 +128,16 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
   context,
   browser,
 }, { project }) => {
-  const { coach, server, problems } = world;
+  const { coach, server, consoleWatch } = world;
+  const records = new ServerRecords(join(world.folder, 'servidor'));
   const shot = (name: string) => capture(page, project.name, name);
   const coachShot = (name: string) => capture(coach.page, project.name, `coach-${name}`);
   const log = new ResponseLog(context);
-  watch(page, problems);
+  consoleWatch.watch(page, 'cliente');
+  const otherContext = await browser.newContext();
+  const otherLog = new ResponseLog(otherContext);
+  const otherPage = await otherContext.newPage();
+  consoleWatch.watch(otherPage, 'segundo cliente');
   await coach.resize(1366, 768);
 
   const { otherLink, link } = await test.step('el coach prepara, publica e invita', async () => {
@@ -172,28 +167,23 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
   });
 
   const otherSpace = await test.step('otra persona entra a su propio espacio', async () => {
-    const otherContext = await browser.newContext();
-    const otherPage = await otherContext.newPage();
-    const answer = otherPage.waitForResponse((response) => response.url().endsWith(CLIENT_API.me));
-    await enterAsClient(otherPage, otherLink);
-    await answer;
-    const spaceId = await otherPage.evaluate(async (path) => {
-      const response = await fetch(path);
-      return ((await response.json()) as { spaceId: string }).spaceId;
-    }, CLIENT_API.me);
-    await otherContext.close();
-    return spaceId;
+    await enterAsClient(otherPage, otherLink, consoleWatch);
+    await openSection(otherPage, 'Rutinas');
+    await expect(otherPage.getByText(OTHER_ROUTINE)).toBeVisible();
+    return readOwnSpace(otherPage);
   });
 
   await test.step('el cliente entra, entrena, marca comidas y pide un plan', async () => {
-    await page.goto(link);
-    await shot('01-invitacion');
-    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Acepto y quiero entrar' })).toBeVisible();
-    await shot('02-consentimiento');
-    await page.getByRole('button', { name: 'Acepto y quiero entrar' }).click();
-    await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toBeVisible();
-    await expect(page.getByText('Entrená cuando querás')).toBeVisible();
+    await consoleWatch.expecting(ENTRY_ERRORS, async () => {
+      await page.goto(link);
+      await shot('01-invitacion');
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Acepto y quiero entrar' })).toBeVisible();
+      await shot('02-consentimiento');
+      await page.getByRole('button', { name: 'Acepto y quiero entrar' }).click();
+      await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toBeVisible();
+      await expect(page.getByText('Entrená cuando querás')).toBeVisible();
+    });
     await shot('03-hoy');
     await openSection(page, 'Rutinas');
     await expect(page.getByText('Fuerza inicial')).toBeVisible();
@@ -236,34 +226,65 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
     await coachShot('06-actividad');
   });
 
-  await test.step('nada ajeno ni privado llega al cliente', async () => {
-    await checkIsolation(page, world, otherSpace);
-    expect(await log.leaksOf(SECRETS)).toEqual([]);
-    expect(log.apiBodies.length).toBeGreaterThan(5);
-    expect(log.apiBodies.some(({ text }) => text.includes(CLIENT))).toBe(true);
+  const checkLogs = async () => {
+    expect(await log.problemsWith(SECRETS)).toEqual([]);
+    expect(await otherLog.problemsWith(SECRETS_FROM_OTHER)).toEqual([]);
+  };
+
+  await test.step('nada ajeno ni privado llega a ninguno de los dos clientes', async () => {
+    const ownSpace = await readOwnSpace(page);
+    expect(ownSpace).not.toBe(otherSpace);
+    await checkIsolation({
+      page,
+      server,
+      ownName: CLIENT,
+      ownSpace,
+      otherUid: records.uidOf(OTHER_CLIENT),
+      otherSpace,
+      secrets: SECRETS,
+    });
+    await checkIsolation({
+      page: otherPage,
+      server,
+      ownName: OTHER_CLIENT,
+      ownSpace: otherSpace,
+      otherUid: records.uidOf(CLIENT),
+      otherSpace: ownSpace,
+      secrets: SECRETS_FROM_OTHER,
+    });
+    await checkLogs();
+    for (const [received, name] of [
+      [log, CLIENT],
+      [otherLog, OTHER_CLIENT],
+    ] as const) {
+      expect(received.apiBodies.length).toBeGreaterThan(2);
+      expect(received.apiBodies.some(({ text }) => text.includes(name))).toBe(true);
+    }
   });
 
   await test.step('sin servidor los dos siguen y todo llega una sola vez', async () => {
-    await server.stop();
-    await train(page, ['47,5', '50', '50']);
-    await saveWorkout(page);
-    await expect(page.getByText(/1 por enviar/)).toBeVisible();
-    await shot('08-sin-conexion');
-    await coach.openContact(CLIENT);
-    await button(coach.page, 'Editar Fuerza inicial').click();
-    await coach.page.getByLabel('Nombre de la rutina').fill('Fuerza segunda etapa');
-    await coach.page.keyboard.press('Control+s');
-    await button(coach.page, /^Volver a la ficha/).click();
-    await publish(coach.page);
-    await expect(coach.page.getByText('Pendiente de subir', { exact: true })).toBeVisible();
-    await coachShot('07-sin-conexion');
-
-    await server.start();
-    await expect(page.getByText(/por enviar/)).toHaveCount(0, { timeout: 90_000 });
+    await consoleWatch.expecting([CONNECTION_REFUSED], async () => {
+      await server.stop();
+      await train(page, ['47,5', '50', '50']);
+      await saveWorkout(page);
+      await expect(page.getByText(/1 por enviar/)).toBeVisible();
+      await shot('08-sin-conexion');
+      await coach.openContact(CLIENT);
+      await button(coach.page, 'Editar Fuerza inicial').click();
+      await coach.page.getByLabel('Nombre de la rutina').fill('Fuerza segunda etapa');
+      await coach.page.keyboard.press('Control+s');
+      await button(coach.page, /^Volver a la ficha/).click();
+      await publish(coach.page);
+      await expect(coach.page.getByText('Pendiente de subir', { exact: true })).toBeVisible();
+      await coachShot('07-sin-conexion');
+      await server.start();
+      await expect(page.getByText(/por enviar/)).toHaveCount(0, { timeout: 90_000 });
+    });
     await coach.synchronize();
     await expect(coach.page.getByText('Pendiente de subir', { exact: true })).toBeHidden();
     await coach.synchronize();
     await expect.poll(async () => (await readSpace(coach, CLIENT)).workouts.length).toBe(2);
+    await log.settleBeforeLeaving(page);
     await page.reload();
     await openSection(page, 'Rutinas');
     await expect(page.getByText('Fuerza segunda etapa')).toBeVisible();
@@ -272,20 +293,66 @@ test('del coach al cliente y de vuelta, con aislamiento, corte y retiro', async 
     expect(new Set(workouts.map(({ uid }) => uid)).size).toBe(2);
   });
 
-  await test.step('al revocar, el cliente queda afuera', async () => {
-    await button(coach.page, 'Revocar acceso').click();
-    await button(coach.page, 'Revocar y borrar lo publicado').click();
-    await expect(coach.page.getByText('Acceso revocado', { exact: true })).toBeVisible();
-    await coachShot('08-revocado');
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Tu sesión terminó' })).toBeVisible();
-    await expect(page.getByText(CLIENT)).toHaveCount(0);
-    await shot('09-sesion-terminada');
-    await page.goto(link);
-    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    await expect(page.getByText(/^El código no es válido/)).toBeVisible();
-    expect(await log.leaksOf(SECRETS)).toEqual([]);
-    expect((await readSpace(coach, CLIENT)).workouts).toHaveLength(2);
+  await test.step('si se pierde la respuesta, el reintento no duplica', async () => {
+    const before = records.totalEvents();
+    await openSection(page, 'Rutinas');
+    await train(page, ['52,5', '55', '55']);
+    await consoleWatch.expecting([CONNECTION_CUT, CONNECTION_REFUSED], async () => {
+      const id = await saveWorkoutLosingTheAnswer(page, world, records);
+      await expect(page.getByText(/1 por enviar/)).toBeVisible();
+      const retry = page.waitForResponse(
+        (response) => response.url().endsWith(CLIENT_API.events) && response.ok(),
+        { timeout: 90_000 },
+      );
+      await server.start();
+      const accepted = await retry;
+      expect(sentEventIds(accepted.request())).toEqual([id]);
+      expect(await accepted.json()).toEqual({ accepted: [id] });
+      await expect(page.getByText(/por enviar/)).toHaveCount(0);
+      expect(records.timesSaved(id)).toBe(1);
+      expect(records.totalEvents()).toBe(before + 1);
+      await coach.synchronize();
+      await expect.poll(async () => (await readSpace(coach, CLIENT)).workouts.length).toBe(3);
+      const { workouts } = await readSpace(coach, CLIENT);
+      expect(workouts.filter(({ uid }) => uid === id)).toHaveLength(1);
+    });
+  });
+
+  await test.step('al revocar, el cliente queda afuera y el servidor lo borra', async () => {
+    const uid = records.uidOf(CLIENT);
+    const otherUid = records.uidOf(OTHER_CLIENT);
+    const others = records.countsOf(otherUid);
+    expect(records.countsOf(uid)).toMatchObject({ clients: 1, sessions: 1, invitations: 1 });
+    expect(records.filesContaining(CLIENT)).not.toEqual([]);
+    await consoleWatch.expecting([statusError(401), statusError(400)], async () => {
+      await button(coach.page, 'Revocar acceso').click();
+      await button(coach.page, 'Revocar y borrar lo publicado').click();
+      await expect(coach.page.getByText('Acceso revocado', { exact: true })).toBeVisible();
+      await coachShot('08-revocado');
+      await log.settleBeforeLeaving(page);
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Tu sesión terminó' })).toBeVisible();
+      await expect(page.getByText(CLIENT)).toHaveCount(0);
+      await shot('09-sesion-terminada');
+      await log.settleBeforeLeaving(page);
+      await page.goto(link);
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(page.getByText(/^El código no es válido/)).toBeVisible();
+    });
+    expect(records.isRevoked(uid)).toBe(true);
+    await expect
+      .poll(() => records.countsOf(uid))
+      .toEqual({ clients: 0, sessions: 0, invitations: 0, events: 0 });
+    await expect.poll(() => records.filesContaining(CLIENT)).toEqual([]);
+    expect(records.isRevoked(otherUid)).toBe(false);
+    expect(records.countsOf(otherUid)).toEqual(others);
+    await otherLog.settleBeforeLeaving(otherPage);
+    await otherPage.reload();
+    await openSection(otherPage, 'Rutinas');
+    await expect(otherPage.getByText(OTHER_ROUTINE)).toBeVisible();
+    await checkLogs();
+    expect((await readSpace(coach, CLIENT)).workouts).toHaveLength(3);
+    await otherContext.close();
   });
 });
 

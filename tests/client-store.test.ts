@@ -5,6 +5,7 @@ import { ClientStore } from '../src/client/data/client-store';
 import { createExitMark } from '../src/client/data/exit-mark';
 import { LocalDatabase } from '../src/client/data/local-database';
 import { MAX_AUTOMATIC_ATTEMPTS } from '../src/client/data/queue-sender';
+import { unmatchedRecordsDetail } from '../src/client/shell/unmatched-records-view';
 import { startWorkout } from '../src/client/workout/workout-session';
 import {
   CLIENT_API,
@@ -697,6 +698,13 @@ describe('historial y pedido de borrado', () => {
     await store.enter('HVG0F1CT1C10ARAY');
     expect(store.getState()).toMatchObject({ unmatchedRecords: 2, hasUnmatchedDeletion: true });
     expect(server.received).toEqual([]);
+  });
+
+  test('no afirma que el coach no recibió un pedido que quedó sin confirmar', () => {
+    const detail = unmatchedRecordsDetail(true);
+    expect(detail).not.toContain('no recibió');
+    expect(detail).toContain('Si el coach ya retiró ese acceso');
+    expect(unmatchedRecordsDetail(false)).not.toContain('pedido');
   });
 
   test('el pedido queda registrado solo cuando el servidor lo confirma', async () => {

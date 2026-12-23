@@ -8,7 +8,7 @@ import {
 } from '../support/coach-steps';
 import { touchEveryMuscle } from './body-tour';
 import { capture } from './captures';
-import { enterAsClient, openSection, test, watch } from './world';
+import { enterAsClient, openSection, test } from './world';
 
 const CLIENT = 'Clienta Ficticia Rojas';
 
@@ -18,7 +18,7 @@ const headingOrNull = async (page: Page, level: number, resting: string) => {
 };
 
 test('el cliente toca los 29 músculos y abre un ejercicio de cada uno', async ({
-  world: { coach, problems },
+  world: { coach, consoleWatch },
   page,
 }, { project }) => {
   test.setTimeout(900_000);
@@ -28,8 +28,8 @@ test('el cliente toca los 29 músculos y abre un ejercicio de cada uno', async (
   await coach.openContact(CLIENT);
   await publishNaming(coach.page);
   const { link } = await inviteWithLink(coach.page);
-  watch(page, problems);
-  await enterAsClient(page, link);
+  consoleWatch.watch(page, 'cliente');
+  await enterAsClient(page, link, consoleWatch);
   await openSection(page, 'Cuerpo');
   const missing = await touchEveryMuscle({
     page,
