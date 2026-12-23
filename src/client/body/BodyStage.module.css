@@ -3,16 +3,15 @@
   position: relative;
   display: grid;
   overflow: hidden;
-  border-radius: var(--radio-tarjeta);
-  background: var(--color-superficie-2);
 }
 
 .body {
-  height: clamp(340px, 62dvh, 560px);
+  height: clamp(340px, calc(100dvh - 15.5rem), 860px);
 }
 
 .exercise {
-  height: clamp(400px, 62dvh, 580px);
+  height: clamp(400px, 70dvh, 680px);
+  margin-inline: calc(-1 * var(--margen));
 }
 
 .note {
@@ -43,4 +42,16 @@
 .missing svg {
   flex: none;
   margin-top: 2px;
+}
+
+@media (min-width: 56.25em) {
+  .body {
+    height: calc(100dvh - 2 * var(--esp-4));
+    min-height: 420px;
+  }
+
+  .exercise {
+    height: clamp(420px, calc(100dvh - 210px), 760px);
+    margin-inline: 0;
+  }
 }

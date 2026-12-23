@@ -1,11 +1,20 @@
-.phoneStage {
-  margin-bottom: var(--esp-5);
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stage {
+  margin: 0 calc(-1 * var(--margen)) var(--esp-5);
+}
+
+.header,
+.side {
+  min-width: 0;
 }
 
 .filters,
 .groups,
-.exercises,
-.muscle {
+.exercises {
   display: grid;
 }
 
@@ -19,23 +28,29 @@
   gap: var(--esp-6);
 }
 
-.muscle {
-  gap: var(--esp-2);
-}
-
-.muscle > h2 {
-  font-size: 1.75rem;
-}
-
-.muscle > p {
-  margin-bottom: var(--esp-5);
-  color: var(--color-texto-2);
-}
-
 @media (min-width: 56.25em) {
-  .filters {
-    grid-template-columns: auto auto;
-    justify-content: start;
-    gap: var(--esp-6);
+  .screen {
+    grid-template-areas:
+      "stage header"
+      "stage side";
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--esp-6);
+  }
+
+  .header {
+    grid-area: header;
+  }
+
+  .side {
+    grid-area: side;
+  }
+
+  .stage {
+    position: sticky;
+    top: var(--esp-4);
+    grid-area: stage;
+    align-self: start;
+    margin: calc(var(--esp-4) - 40px) 0 0;
   }
 }

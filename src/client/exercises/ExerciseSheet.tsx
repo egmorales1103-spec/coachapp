@@ -31,12 +31,14 @@ export function ExerciseSheet({ exerciseId, note, onClose }: ExerciseSheetProps)
   const exercise = findExercise(exerciseId);
   if (!exercise) return null;
   return (
-    <Sheet title={exercise.name} onClose={onClose}>
+    <Sheet title={exercise.name} isWide onClose={onClose}>
       <div className={styles.content}>
         <p className={styles.facts}>
           {levelName(exercise)} · Con {equipmentNames(exercise)}
         </p>
-        <ExerciseStage exerciseId={exercise.id} />
+        <div className={styles.stage}>
+          <ExerciseStage exerciseId={exercise.id} />
+        </div>
         {note && (
           <section className={styles.note}>
             <h3>Lo que te dejó tu coach</h3>
