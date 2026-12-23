@@ -8,7 +8,7 @@ import { createPlanHandler } from '../../src/main/plans/handlers';
 import { createPlatformContext, type PlatformContext } from '../../src/main/platform/context';
 import { createProgramHandler } from '../../src/main/platform/programs';
 import type { Timers } from '../../src/main/platform/server-client';
-import { renameCoachHandler } from '../../src/main/platform/service';
+import { saveCoachName } from '../../src/main/platform/settings';
 import type { ClientEvent } from '../../src/shared/platform/client-events';
 import type { Result } from '../../src/shared/result';
 
@@ -92,7 +92,7 @@ export function addClients(db: AppDatabase): Clients {
   const ana = add('Ana Ficticia', '1000 0021', 'Nota privada de Ana');
   const beto = add('Beto Ficticio', '1000 0022', 'Nota privada de Beto');
   unwrap(payChargeHandler(db, { chargeId: beto.chargeId, paidOn: TODAY }, today));
-  unwrap(renameCoachHandler(enabledContext(db), { name: 'Coach Ficticia' }));
+  saveCoachName(db, 'Coach Ficticia');
   return { ana: ana.id, beto: beto.id };
 }
 

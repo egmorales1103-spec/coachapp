@@ -10,9 +10,11 @@ import type { AppDatabase } from '../db/open';
 import { inviteClientHandler, revokeClientHandler, setBillingSharedHandler } from './access';
 import {
   countPendingUploads,
+  dismissUnconfirmedRemovals,
   findLatestInvitation,
   insertUnknownRevocation,
   listDeletionRequests,
+  listUnconfirmedRemovals,
 } from './access-repository';
 import {
   accessDisabled,
@@ -114,6 +116,7 @@ function readStatus(
     message: report.message,
     unknownAccesses: listUnknownAccesses(context, serverClients),
     deletionRequests: context.isEnabled ? listDeletionRequests(context.db) : [],
+    unconfirmedRemovals: context.isEnabled ? listUnconfirmedRemovals(context.db) : [],
     blockedServerChange: findBlockedServerChange(context),
   });
 }
@@ -153,6 +156,22 @@ function removeUnknownAccess(
       );
     }
     insertUnknownRevocation(context.db, uid.value, context.now().toISOString());
+    return readStatus(context, connection);
+  });
+}
+
+function dismissRemoval(
+  context: PlatformContext,
+  input: unknown,
+  connection: Connection,
+): Result<PlatformStatus> {
+  if (!context.isEnabled) return accessDisabled();
+  return saving('platform:dismissRemoval', context, () => {
+    const uid = toResult(() => readUuid(readOwnField(input, 'uid'), 'Acceso'));
+    if (!uid.ok) return uid;
+    if (!dismissUnconfirmedRemovals(context.db, uid.value, context.now().toISOString())) {
+      return fail('removal-not-found', 'Ese retiro ya no está sin confirmar.');
+    }
     return readStatus(context, connection);
   });
 }
@@ -263,6 +282,7 @@ export function createPlatform({
         IPC.platformRemoveUnknownAccess,
         thenSync((_context, input) => removeUnknownAccess(context, input, connection())),
       ],
+      [IPC.platformDismissRemoval, (input) => dismissRemoval(context, input, connection())],
       [IPC.platformChangeServer, changeServer],
     ]),
     start: () => synchronizer?.start(),

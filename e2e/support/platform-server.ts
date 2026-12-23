@@ -51,6 +51,15 @@ export class PlatformServerProcess {
     this.#url = urls[0] ?? null;
   }
 
+  async cutPower(): Promise<void> {
+    const child = this.#process;
+    this.#process = null;
+    if (child === null || child.exitCode !== null) return;
+    const exited = once(child, 'exit');
+    child.kill('SIGKILL');
+    await exited;
+  }
+
   async stop(): Promise<void> {
     const child = this.#process;
     this.#process = null;

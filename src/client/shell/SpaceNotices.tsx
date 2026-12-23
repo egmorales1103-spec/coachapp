@@ -3,10 +3,11 @@ import { Button } from '../ui/Button';
 import { Message } from '../ui/Message';
 import { useClientState, useServices } from './client-context';
 import styles from './SpaceNotices.module.css';
+import { unmatchedRecordsDetail } from './unmatched-records-view';
 
 export function SpaceNotices() {
   const { store } = useServices();
-  const { isSpaceFull, unmatchedRecords } = useClientState();
+  const { isSpaceFull, unmatchedRecords, hasUnmatchedDeletion } = useClientState();
   if (!isSpaceFull && unmatchedRecords === 0) return null;
   return (
     <div className={styles.notices}>
@@ -21,7 +22,7 @@ export function SpaceNotices() {
         <Message
           tone="warning"
           title={`${countOf(unmatchedRecords, 'registro no se puede', 'registros no se pueden')} enviar`}
-          detail="Quedaron de una sesión anterior en este dispositivo y son de otro espacio: el de otra persona o uno que tu coach ya retiró. No se enviaron ni se van a enviar."
+          detail={unmatchedRecordsDetail(hasUnmatchedDeletion)}
         >
           <Button onClick={() => void store.discardHeld()}>Entendido, borrarlos</Button>
         </Message>

@@ -42,6 +42,9 @@ type SpaceState = Omit<
 const emptySpace = (): SpaceState => ({
   access: 'not-invited',
   hasPendingRevocation: false,
+  unconfirmedRemovalAt: null,
+  unconfirmedRemovalDismissedAt: null,
+  wasInvited: false,
   invitationExpiresAt: null,
   isInvitationUploaded: false,
   sharesBilling: false,
@@ -164,6 +167,7 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
     spaces.set(1, {
       ...emptySpace(),
       access: 'active',
+      wasInvited: true,
       sharesBilling: true,
       publishedAt: daysAgo(3, 16, 20),
       isUploaded: !isOffline,
@@ -195,8 +199,17 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
         : [],
     deletionRequests:
       scenario === 'pide-borrado'
-        ? [{ contactId: 1, contactName: nameOf(1), requestedAt: daysAgo(1, 9) }]
+        ? [
+            {
+              contactId: 1,
+              contactName: nameOf(1),
+              requestedAt: daysAgo(1, 9),
+              isBeingRemoved: false,
+              unconfirmedRemovalAt: null,
+            },
+          ]
         : [],
+    unconfirmedRemovals: [],
     blockedServerChange: null,
   };
   if (scenario === 'cambio-servidor') {
@@ -343,6 +356,7 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
         access: isActive ? 'active' : 'invited',
         invitationExpiresAt: expiresAt,
         isInvitationUploaded: !isOffline,
+        wasInvited: true,
       });
       upload();
       return wait(
@@ -354,14 +368,15 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
       changeSpace(contactId, {
         access: 'revoked',
         publishedAt: null,
-        asksDeletion: false,
-        deletionRequestedAt: null,
+        ...(!isOffline && { asksDeletion: false, deletionRequestedAt: null }),
         hasPendingRevocation: isOffline,
         invitationExpiresAt: null,
         isInvitationUploaded: false,
       });
       changeStatus({
-        deletionRequests: status.deletionRequests.filter((asked) => asked.contactId !== contactId),
+        deletionRequests: isOffline
+          ? status.deletionRequests
+          : status.deletionRequests.filter((asked) => asked.contactId !== contactId),
       });
       upload();
       return wait(ok(readSpace(contactId)), 300);
@@ -393,6 +408,12 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
     removeUnknownAccess: ({ uid }) => {
       changeStatus({
         unknownAccesses: status.unknownAccesses.filter((known) => known.uid !== uid),
+      });
+      return wait(ok(status));
+    },
+    dismissRemoval: ({ uid }) => {
+      changeStatus({
+        unconfirmedRemovals: status.unconfirmedRemovals.filter((known) => known.uid !== uid),
       });
       return wait(ok(status));
     },

@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
+import { asksDeletion } from '../data/local-records';
 import { formatDayWithArticle } from '../format';
 import { useClientState, useServices, useToday } from '../shell/client-context';
 import { ActionRow, Row } from '../ui/Row';
@@ -36,11 +37,12 @@ function InstallSheet({ onClose }: { onClose: () => void }) {
 
 export function DataSection() {
   const { install } = useServices();
-  const { events } = useClientState();
+  const { events, queue } = useClientState();
   const today = useToday();
   const installOption = useSyncExternalStore(install.subscribe, install.option);
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null);
   const deletionDate = deletionRequestedOn(events);
+  const isWaitingToSend = asksDeletion(queue.map(({ event }) => event));
   const close = () => setOpenSheet(null);
   return (
     <Section title="App y datos">
@@ -66,7 +68,11 @@ export function DataSection() {
           <Row
             icon="trash-2"
             title="Pediste borrar tus datos"
-            detail={`Lo pediste ${formatDayWithArticle(deletionDate, today)}. Falta que tu coach lo cumpla.`}
+            detail={`Lo pediste ${formatDayWithArticle(deletionDate, today)}. ${
+              isWaitingToSend
+                ? 'Falta enviarlo: no cerrés la sesión hasta que haya conexión.'
+                : 'Falta que tu coach lo cumpla.'
+            }`}
           />
         ) : (
           <ActionRow

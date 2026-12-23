@@ -5,6 +5,7 @@ import { ClientStore } from '../src/client/data/client-store';
 import { createExitMark } from '../src/client/data/exit-mark';
 import { LocalDatabase } from '../src/client/data/local-database';
 import { MAX_AUTOMATIC_ATTEMPTS } from '../src/client/data/queue-sender';
+import { unmatchedRecordsDetail } from '../src/client/shell/unmatched-records-view';
 import { startWorkout } from '../src/client/workout/workout-session';
 import {
   CLIENT_API,
@@ -686,6 +687,32 @@ describe('historial y pedido de borrado', () => {
     expect((await readDisk()).saved?.space.events).toHaveLength(3);
   });
 
+  test('un pedido sin enviar se retiene al cambiar de espacio y no se promete', async () => {
+    const store = await enteredStore();
+    server.isOffline = true;
+    await store.record(mealCheck(1));
+    expect(await store.requestDeletion()).toBe('waiting');
+    server.isOffline = false;
+    server.eventsStatus = 503;
+    server.client = 'second';
+    await store.enter('HVG0F1CT1C10ARAY');
+    expect(store.getState()).toMatchObject({ unmatchedRecords: 2, hasUnmatchedDeletion: true });
+    expect(server.received).toEqual([]);
+  });
+
+  test('no afirma que el coach no recibió un pedido que quedó sin confirmar', () => {
+    const detail = unmatchedRecordsDetail(true);
+    expect(detail).not.toContain('no recibió');
+    expect(detail).toContain('Si el coach ya retiró ese acceso');
+    expect(unmatchedRecordsDetail(false)).not.toContain('pedido');
+  });
+
+  test('el pedido queda registrado solo cuando el servidor lo confirma', async () => {
+    const store = await enteredStore();
+    expect(await store.requestDeletion()).toBe('confirmed');
+    expect(server.received.map(({ type }) => type)).toEqual(['deletion-request']);
+  });
+
   test('recuerda el pedido hecho sin aceptar al recargar', async () => {
     server.hasConsent = false;
     const store = await enteredStore();
@@ -825,11 +852,11 @@ describe('almacenamiento lleno', () => {
     const store = await enteredStore();
     fillStorage();
     server.isOffline = true;
-    expect(await store.requestDeletion()).toBe(false);
-    expect(await store.requestDeletion()).toBe(false);
+    expect(await store.requestDeletion()).toBe('at-risk');
+    expect(await store.requestDeletion()).toBe('at-risk');
     expect(store.getState().queue).toHaveLength(1);
     server.isOffline = false;
-    expect(await store.requestDeletion()).toBe(true);
+    expect(await store.requestDeletion()).toBe('confirmed');
     expect(server.received).toHaveLength(1);
   });
 });

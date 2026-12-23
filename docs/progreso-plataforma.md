@@ -27,7 +27,7 @@ Cada rama tiene su worktree en `.claude/worktrees/`.
 
 ## Cómo volver atrás
 
-La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `1621eda`). La app copia la base antes de aplicar las migraciones 5 y 6 (`datos.db.desde-v4-…bak`). Una base en versión 5 o 6 no abre en una versión anterior: hay que restaurar esa copia.
+La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `1621eda`). La app copia la base antes de aplicar las migraciones 5, 6 y 7 (`datos.db.desde-v4-…bak`). Una base en versión 5, 6 o 7 no abre en una versión anterior: hay que restaurar esa copia.
 
 ## Decisiones tomadas en nombre de Gabriel
 
@@ -39,16 +39,19 @@ La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `
 | Con el acceso apagado quedan el cuerpo y las plantillas | No se asocian a ninguna persona, así que D18 no las toca |
 | La migración 5 no siembra filas | El arranque cifrado cuenta filas para saber si hay datos; una fila sembrada le hacía borrar una copia de seguridad |
 | Un acceso que el servidor conoce y la base no, se muestra y no se retira solo | Abrir un respaldo viejo en otra computadora dejaría afuera a clientes reales |
+| Cada conexión con un servidor guarda su credencial, su posición y a quién pudo dejar adentro, anotado antes de enviar (migración 7, base cifrada). Solo un retiro confirmado lo borra | Inscribirse otra vez crea un espacio vacío: el retiro respondería bien sin sacar a nadie |
 | Pasar a ex cliente no retira el acceso | Lo decide el coach |
 | Pedir el borrado o la copia no exige aceptar el texto | Nadie tiene que aceptar para poder irse; confirmarlo con D18 |
 
 ## Problemas conocidos
 
 - El repositorio es público: modelos, capturas e historial quedan a la vista.
-- Si se confirma un cambio de servidor con retiros sin enviar, la ficha puede decir «Acceso revocado» aunque el servidor anterior siga dando acceso. El diálogo lo advierte.
+- Restaurar un respaldo anterior a una publicación, a una invitación o a la inscripción en un servidor hace olvidar esos accesos. En el servidor conectado reaparecen como «Accesos sin dueño»; en otro, o si la credencial se perdió, la app no tiene cómo saberlo.
+- Si un servidor no vuelve, el retiro queda «sin confirmar». «Dejar de avisar» saca el aviso; no quita el acceso.
 - El plazo de borrado (cinco días hábiles) es una propuesta sin confirmar: depende de D18 y D32, y no descuenta feriados.
 - A quien se le publicó sin invitarlo y pasó a ex cliente, la ficha no le ofrece retirar lo publicado. Nadie puede entrar a verlo.
 - En un celular, la instalación y el uso sin conexión piden HTTPS; en la red local sin HTTPS solo se puede mirar.
+- «Dejar de avisar» vale para todas las conexiones sin confirmar de esa persona, aunque el diálogo hable de una. Por decidir si debe ser una por una.
 
 ## Comandos
 
@@ -59,4 +62,5 @@ La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `
 | `npm run humo:plataforma` | Recorrido del coach con Electron y servidor reales |
 | `npm run e2e:cliente` | Recorrido de la app del cliente con servidor simulado |
 | `npm run e2e:plataforma` | Recorrido del cliente con servidor y escritorio reales |
+| `npm run e2e:completo` | Todo de punta a punta sin nada simulado, en 1366x768 y 390x844: coach, cliente, los 29 músculos, aislamiento, cortes, retiro y funciones previas. Tarda unos 20 minutos; deja capturas y video en `%TEMP%\coachdesk-recorrido` (o en `COACHDESK_CAPTURAS`) |
 | `npm run verificar` | Tipos, lint, pruebas y build |

@@ -15,6 +15,7 @@ import {
   markInvitationSent,
   markRevocationSent,
   markSnapshotSent,
+  notePossibleAccess,
   type PublishedRow,
   raiseRevision,
   revokeAccess,
@@ -33,7 +34,13 @@ import {
   ServerUnavailableError,
   type Timers,
 } from './server-client';
-import { readSettings, saveEnrollment, saveLastSync } from './settings';
+import {
+  listOtherConnections,
+  readSettings,
+  saveEnrollment,
+  saveLastSync,
+  switchConnection,
+} from './settings';
 
 export const SYNC_INTERVAL_MS = 30_000;
 export const FIRST_RETRY_MS = 5_000;
@@ -69,7 +76,7 @@ export interface SyncReport {
 }
 
 const serverChangeMessage = ({ pendingRemovals, currentAccesses }: BlockedServerChange): string =>
-  `Cambió la conexión con el espacio en línea. En la anterior quedan accesos vigentes: ${currentAccesses}, y retiros sin enviar: ${pendingRemovals}. Volvé a la conexión anterior y sincronizá para retirarlos, o confirmá el cambio si querés seguir con la nueva.`;
+  `Cambió la conexión con el espacio en línea. En la anterior quedan accesos vigentes: ${currentAccesses}, y retiros sin enviar: ${pendingRemovals}. Volvé a la conexión anterior y sincronizá para retirarlos, o confirmá el cambio si querés seguir con la nueva: los retiros quedan sin confirmar.`;
 
 export interface SynchronizerOptions {
   context: PlatformContext;
@@ -162,14 +169,32 @@ export function createSynchronizer({
     }
   }
 
+  function startOn(serverUrl: string, token: string): ServerClient {
+    serverClients = [];
+    isServerChangeAllowed = false;
+    return connect(token, serverUrl);
+  }
+
+  async function reconnect(serverUrl: string): Promise<ServerClient> {
+    for (const { id, token } of listOtherConnections(db, serverUrl)) {
+      try {
+        await whileOpen(connect(token, serverUrl).fetchStatus());
+      } catch (error) {
+        if (error instanceof ServerUnauthorizedError) continue;
+        throw error;
+      }
+      switchConnection(db, id);
+      return startOn(serverUrl, token);
+    }
+    return enroll(serverUrl);
+  }
+
   async function enroll(serverUrl: string): Promise<ServerClient> {
     if (!enrollmentKey) throw new SyncFailure(rejected(MESSAGES.enrollmentKeyMissing));
     try {
       const token = await whileOpen(connect(null, serverUrl).enroll({ enrollmentKey }));
       saveEnrollment(db, serverUrl, token);
-      serverClients = [];
-      isServerChangeAllowed = false;
-      return connect(token, serverUrl);
+      return startOn(serverUrl, token);
     } catch (error) {
       if (!(error instanceof ServerRejectionError)) throw error;
       logError('platform:sync', 'enrollment-rejected', error);
@@ -273,6 +298,7 @@ export function createSynchronizer({
       () => listPendingInvitations(db, nowIso()),
       'invitation-rejected',
       async ({ id, uid, client_uid, code_hash, expires_at }) => {
+        notePossibleAccess(db, client_uid);
         try {
           await whileOpen(
             server.invite(client_uid, { id: uid, codeHash: code_hash, expiresAt: expires_at }),
@@ -287,6 +313,7 @@ export function createSynchronizer({
   async function publish(server: ServerClient, row: PublishedRow): Promise<void> {
     const published = versionedSnapshotOf(row);
     if (published === null) return;
+    notePossibleAccess(db, row.uid);
     try {
       await whileOpen(server.publish(row.uid, published));
       markSnapshotSent(db, row.uid, row.revision);
@@ -361,12 +388,12 @@ export function createSynchronizer({
     refreshBillingIfChanged();
     const { server_url, server_token } = readSettings(db);
     const isEnrolled = server_url === serverUrl && server_token !== null;
-    const server = isEnrolled ? connect(server_token, serverUrl) : await enroll(serverUrl);
+    const server = isEnrolled ? connect(server_token, serverUrl) : await reconnect(serverUrl);
     try {
       await exchange(server);
     } catch (error) {
       if (!(error instanceof ServerUnauthorizedError)) throw error;
-      await exchange(await enroll(serverUrl));
+      await exchange(await reconnect(serverUrl));
     }
     if (hasRejections) return rejected(notice ?? MESSAGES.rejected);
     recordLastSync();

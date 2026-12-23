@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { ClientAccessSignal } from '../../shared/platform/feature';
 import type { ProgramDraft, RoutineExercise } from '../../shared/platform/programs';
 import type { Result } from '../../shared/result';
+import { payChargeHandler } from '../charges/handlers';
 import type { AppDatabase } from '../db/open';
 import { inviteClientHandler, setBillingSharedHandler } from '../platform/access';
 import { createPlatformContext, type PlatformContext } from '../platform/context';
@@ -195,6 +196,12 @@ const CLIENTS = [
     routine: 'dumbbells',
     diet: 'fish',
   },
+  {
+    name: 'Karla Ficticia Brenes',
+    code: 'KAR1AF1CT1C1ABRE',
+    routine: 'start',
+    diet: 'casado',
+  },
 ] as const;
 
 function createStableIds(): () => string {
@@ -228,10 +235,31 @@ function toRoutineDraft(
   };
 }
 
+function payChargesDueBefore(
+  db: AppDatabase,
+  contactId: number,
+  today: string,
+  onPaid: (result: Result<unknown>) => void,
+): void {
+  const charges = db
+    .prepare<[number, string], { id: number; dueOn: string }>(
+      `SELECT c.id, c.due_on AS dueOn FROM charges c
+       JOIN memberships m ON m.id = c.membership_id
+       WHERE m.contact_id = ? AND c.due_on <= ?
+         AND c.paid_on IS NULL AND c.voided_on IS NULL
+       ORDER BY c.due_on`,
+    )
+    .all(contactId, today);
+  for (const { id, dueOn } of charges) {
+    onPaid(payChargeHandler(db, { chargeId: id, paidOn: dueOn }, () => today));
+  }
+}
+
 export interface FictitiousPlatformOptions {
   db: AppDatabase;
   signal: ClientAccessSignal;
   contactIds: ReadonlyMap<string, number>;
+  loadDate: string;
   required: <T>(piece: string, result: Result<T>) => T;
 }
 
@@ -257,6 +285,7 @@ export function loadFictitiousPlatform({
   db,
   signal,
   contactIds,
+  loadDate,
   required,
 }: FictitiousPlatformOptions): void {
   const createId = createStableIds();
@@ -284,8 +313,12 @@ export function loadFictitiousPlatform({
   if (!context.isEnabled) return;
   for (const client of CLIENTS) {
     const contactId = contactIds.get(client.name);
+    if (contactId === undefined) throw new Error(`Falta el contacto ficticio ${client.name}`);
     const piece = (action: string) => `${action} de ${client.name}`;
     const assign = (id: number) => assignProgramHandler(context, { id, contactId });
+    payChargesDueBefore(db, contactId, loadDate, (result) =>
+      required(piece('registrar un pago'), result),
+    );
     required(piece('asignar la rutina'), assign(routineIds[client.routine]));
     required(piece('asignar la dieta'), assign(dietIds[client.diet]));
     required(

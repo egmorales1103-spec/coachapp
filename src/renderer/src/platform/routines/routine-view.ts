@@ -254,21 +254,17 @@ export function checkPrescription(values: Prescription): PrescriptionCheck {
   return { sets, repsMin, repsMax, rest, errors };
 }
 
+export const routineNameProblem = (name: string): string | null =>
+  name.trim() === ''
+    ? 'Escribí un nombre para la rutina.'
+    : textProblem(name, { label: 'Nombre de la rutina', max: PROGRAM_LIMITS.name, required: true });
+
 export function checkRoutine(form: RoutineForm): RoutineCheck {
   const errors: Record<string, string> = {};
   const check = (key: string, problem: string | null) => {
     if (problem) errors[key] = problem;
   };
-  check(
-    NAME_ERROR_KEY,
-    form.name.trim() === ''
-      ? 'Escribí un nombre para la rutina.'
-      : textProblem(form.name, {
-          label: 'Nombre de la rutina',
-          max: PROGRAM_LIMITS.name,
-          required: true,
-        }),
-  );
+  check(NAME_ERROR_KEY, routineNameProblem(form.name));
   const days = form.days.map((day) => {
     check(
       fieldKey(day.id, 'name'),

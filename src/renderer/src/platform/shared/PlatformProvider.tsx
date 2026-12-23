@@ -22,6 +22,7 @@ type PlatformController = {
   sync: () => Promise<void>;
   renameCoach: (name: string) => Promise<Outcome<PlatformStatus>>;
   removeUnknownAccess: (uid: string) => Promise<Outcome<PlatformStatus>>;
+  dismissRemoval: (uid: string) => Promise<Outcome<PlatformStatus>>;
   changeServer: () => Promise<Outcome<PlatformStatus>>;
 };
 
@@ -90,6 +91,15 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     [changeStatus],
   );
 
+  const dismissRemoval = useCallback(
+    (uid: string) =>
+      changeStatus(
+        () => platformApi.dismissRemoval({ uid }),
+        'No se pudo quitar el aviso. Intentá de nuevo.',
+      ),
+    [changeStatus],
+  );
+
   const changeServer = useCallback(
     () =>
       changeStatus(
@@ -108,9 +118,19 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       sync,
       renameCoach,
       removeUnknownAccess,
+      dismissRemoval,
       changeServer,
     }),
-    [status, failure, isSyncing, sync, renameCoach, removeUnknownAccess, changeServer],
+    [
+      status,
+      failure,
+      isSyncing,
+      sync,
+      renameCoach,
+      removeUnknownAccess,
+      dismissRemoval,
+      changeServer,
+    ],
   );
 
   return <PlatformContext.Provider value={controller}>{children}</PlatformContext.Provider>;

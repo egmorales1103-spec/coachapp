@@ -122,6 +122,7 @@ describe('canales', () => {
       outcome: 'synced',
       message: null,
       unknownAccesses: [],
+      unconfirmedRemovals: [],
       deletionRequests: [],
       blockedServerChange: null,
     });
@@ -145,6 +146,25 @@ describe('canales', () => {
     await call(PLATFORM_IPC.platformRevoke, { contactId: clients.ana });
     const revoked = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
     expect(revoked.deletionRequests).toEqual([]);
+  });
+
+  it('al revocar sin conexión el pedido de borrado sigue hasta la confirmación', async () => {
+    start(SIGNAL);
+    await call(PLATFORM_IPC.platformInvite, { contactId: clients.ana });
+    server.addEvent(clientUid(db, clients.ana), deletionEvent());
+    await call(PLATFORM_IPC.platformSync);
+    server.faultOf = () => 'lose-request';
+    await call(PLATFORM_IPC.platformRevoke, { contactId: clients.ana });
+    const waiting = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
+    expect(waiting.deletionRequests).toMatchObject([
+      { contactId: clients.ana, isBeingRemoved: true },
+    ]);
+    await call(PLATFORM_IPC.platformInvite, { contactId: clients.ana });
+    const invitedAgain = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
+    expect(invitedAgain.deletionRequests).toHaveLength(1);
+    server.faultOf = () => null;
+    const confirmed = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
+    expect(confirmed.deletionRequests).toEqual([]);
   });
 
   it('cambia el nombre del coach y rechaza uno vacío', async () => {

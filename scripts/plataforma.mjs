@@ -4,18 +4,41 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadHistory } from './plataforma-historial.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SERVER_ONLY_OPTION = '--solo-servidor';
 const START_TIMEOUT_MS = 20_000;
 const CLOSE_TIMEOUT_MS = 6000;
+const PUBLISH_TIMEOUT_MS = 60_000;
+const KEPT_LINES = 40;
+const DETAIL_OPTION = '--detalle';
+const PUBLISHED_LINE = /PUT \/api\/coach\/clients\/:cliente\/snapshot 200/g;
 const DEMO_CLIENTS = [
-  ['Gabriela Ficticia Núñez', 'GABR-1E1A-F1CT-1C1A'],
-  ['Hugo Ficticio Araya', 'HVG0-F1CT-1C10-ARAY'],
+  {
+    name: 'Gabriela Ficticia Núñez',
+    code: 'GABR-1E1A-F1CT-1C1A',
+    summary: 'cuatro semanas de historial',
+    history: { restEvery: 3, asksPlan: false },
+  },
+  {
+    name: 'Hugo Ficticio Araya',
+    code: 'HVG0-F1CT-1C10-ARAY',
+    summary: 'cuatro semanas de historial y un plan pedido',
+    history: { restEvery: 2, asksPlan: true },
+  },
+  {
+    name: 'Karla Ficticia Brenes',
+    code: 'KAR1-AF1C-T1C1-ABRE',
+    summary: 'nunca entró: probá con ella la primera vez',
+    history: null,
+  },
 ];
 
 const isServerOnly = process.argv.includes(SERVER_ONLY_OPTION);
+const showsDetail = process.argv.includes(DETAIL_OPTION);
 const running = new Set();
+const outputs = new WeakMap();
 let dataFolder = null;
 let isClosing = false;
 
@@ -41,9 +64,25 @@ function startChild(name, args, { env = {}, stdio }) {
     close(1);
   });
   child.on('exit', () => running.delete(child));
-  child.stdout.pipe(process.stdout, { end: false });
-  child.stderr.pipe(process.stderr, { end: false });
+  keepOutput(child);
   return child;
+}
+
+function keepOutput(child) {
+  const lines = [];
+  outputs.set(child, lines);
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8');
+    stream.on('data', (text) => {
+      if (showsDetail) process.stdout.write(text);
+      lines.push(...text.split(/\r?\n/).filter((line) => line.trim() !== ''));
+      lines.splice(0, lines.length - KEPT_LINES);
+    });
+  }
+}
+
+function showOutput(child) {
+  if (!showsDetail) console.error(outputs.get(child).join('\n'));
 }
 
 function runBuild(name, configFile) {
@@ -54,8 +93,12 @@ function runBuild(name, configFile) {
       { stdio: ['ignore', 'pipe', 'pipe'] },
     );
     child.on('exit', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`No se pudo construir ${name}. Revisá el mensaje de arriba.`));
+      if (code === 0) {
+        resolve();
+        return;
+      }
+      if (!isClosing) showOutput(child);
+      reject(new Error(`No se pudo construir ${name}. Revisá el mensaje de arriba.`));
     });
   });
 }
@@ -81,6 +124,7 @@ function startServer(enrollmentKey) {
     });
     child.once('exit', () => {
       clearTimeout(timer);
+      if (!isClosing) showOutput(child);
       reject(new Error('El servidor se cerró antes de estar listo.'));
     });
   });
@@ -145,9 +189,37 @@ async function close(exitCode) {
   process.exit(exitCode);
 }
 
+function waitForPublications(server) {
+  return new Promise((resolve, reject) => {
+    let published = 0;
+    const finish = (settle) => {
+      clearTimeout(timer);
+      server.stdout.off('data', count);
+      settle();
+    };
+    const count = (text) => {
+      published += text.match(PUBLISHED_LINE)?.length ?? 0;
+      if (published >= DEMO_CLIENTS.length) finish(resolve);
+    };
+    const timer = setTimeout(
+      () => finish(() => reject(new Error('La app del coach no llegó a publicar los datos.'))),
+      PUBLISH_TIMEOUT_MS,
+    );
+    server.stdout.on('data', count);
+  });
+}
+
+async function loadHistories(serverUrl) {
+  for (const client of DEMO_CLIENTS) {
+    assertRunning();
+    if (client.history) await loadHistory(serverUrl, client);
+  }
+}
+
 function announce(urls, enrollmentKey) {
   const [localUrl] = urls;
-  const lines = ['', 'Plataforma de CoachDesk lista (solo datos ficticios)', ''];
+  const lines = ['', 'CoachDesk está listo. Todo es ficticio.', ''];
+  if (!isServerOnly) lines.push('  App del coach: ya se abrió en su ventana.');
   for (const url of urls) lines.push(`  App del cliente: ${url}`);
   lines.push('');
   if (isServerOnly) {
@@ -160,11 +232,24 @@ function announce(urls, enrollmentKey) {
       '  Los códigos de demostración funcionan cuando el escritorio sincroniza.',
     );
   }
-  lines.push('  Códigos de demostración:');
-  for (const [name, code] of DEMO_CLIENTS) {
-    lines.push(`    ${name}: ${code}`, `      ${localUrl}/entrar#codigo=${code}`);
+  lines.push('  Para entrar como cliente, abrí uno de estos enlaces en el navegador:');
+  for (const { name, code, summary } of DEMO_CLIENTS) {
+    lines.push(
+      '',
+      isServerOnly ? `    ${name}` : `    ${name} (${summary})`,
+      `      Código: ${code}`,
+      `      Enlace: ${localUrl}/entrar#codigo=${code}`,
+    );
   }
-  lines.push('', '  Para cerrar todo: Ctrl+C', '');
+  lines.push(
+    '',
+    '  Para ver a dos clientes a la vez, abrí el segundo en una ventana de incógnito.',
+    '  Lo que hagan aparece en la app del coach en menos de un minuto.',
+    '',
+    `  Para cerrar todo: Ctrl+C${isServerOnly ? '' : ', o cerrá la ventana del coach'}.`,
+    '  Al cerrar se borran los datos de esta prueba.',
+    '',
+  );
   console.log(lines.join('\n'));
 }
 
@@ -174,6 +259,7 @@ async function main() {
       'Falta la app del cliente (vite.client.config.ts) en esta rama. Integrala y volvé a intentar.',
     );
   }
+  console.log('Preparando la app del cliente y el servidor…');
   await runBuild('la app del cliente', 'vite.client.config.ts');
   assertRunning();
   await runBuild('el servidor', 'vite.server.config.ts');
@@ -188,7 +274,16 @@ async function main() {
     close(1);
   });
   if (!isServerOnly) {
-    startDesktop(urls[0], enrollmentKey).on('exit', (code) => close(code ?? 0));
+    console.log('Abriendo la app del coach con datos ficticios…');
+    const published = waitForPublications(server);
+    const desktop = startDesktop(urls[0], enrollmentKey);
+    desktop.on('exit', (code) => {
+      if (code && !isClosing) showOutput(desktop);
+      close(code ?? 0);
+    });
+    await published;
+    await loadHistories(urls[0]);
+    assertRunning();
   }
   announce(urls, enrollmentKey);
 }

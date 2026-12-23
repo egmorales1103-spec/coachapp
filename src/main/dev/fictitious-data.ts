@@ -324,7 +324,7 @@ export function loadFictitiousData(
     );
     recordLastOpening(db, loadDate);
     if (platformSignal) {
-      loadFictitiousPlatform({ db, signal: platformSignal, contactIds, required });
+      loadFictitiousPlatform({ db, signal: platformSignal, contactIds, loadDate, required });
     }
   }).immediate();
 }

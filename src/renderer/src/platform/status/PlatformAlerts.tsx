@@ -8,10 +8,13 @@ import { usePlatform } from '../shared/PlatformProvider';
 import styles from './PlatformAlerts.module.css';
 import {
   deletionRequestsNotice,
-  deletionRequestView,
   isCoachNameMissing,
+  pendingDeletionView,
   SERVER_CHANGE_LABEL,
   serverChangeView,
+  UNCONFIRMED_REMOVALS_DETAIL,
+  unconfirmedRemovalsNotice,
+  unconfirmedRemovalView,
   unknownAccessesNotice,
 } from './platform-alerts-view';
 
@@ -29,8 +32,10 @@ export function PlatformAlerts({ showsReminders, onReview, onOpenContact }: Plat
   const [error, setError] = useState<string | null>(null);
 
   if (!status?.isEnabled) return null;
-  const { blockedServerChange, unknownAccesses, deletionRequests } = status;
+  const { blockedServerChange, unknownAccesses, deletionRequests, unconfirmedRemovals } = status;
   const [deletion, ...otherDeletions] = showsReminders ? deletionRequests : [];
+  const [removal, ...otherRemovals] = showsReminders ? unconfirmedRemovals : [];
+  const removalContactId = removal?.contactId ?? null;
   const change = blockedServerChange && serverChangeView(blockedServerChange);
   const needsName = isCoachNameMissing(status);
   const hasUnknown = showsReminders && unknownAccesses.length > 0;
@@ -43,7 +48,8 @@ export function PlatformAlerts({ showsReminders, onReview, onOpenContact }: Plat
     setError(outcome.ok ? null : outcome.message);
   }
 
-  if (!change && !hasUnknown && !deletion && !needsName && !isNaming && !error) return null;
+  if (!change && !hasUnknown && !deletion && !removal && !needsName && !isNaming && !error)
+    return null;
 
   return (
     <div className={styles.alerts}>
@@ -67,7 +73,7 @@ export function PlatformAlerts({ showsReminders, onReview, onOpenContact }: Plat
       {deletion && otherDeletions.length === 0 && (
         <Notice
           tone="warning"
-          {...deletionRequestView(deletion.contactName, deletion.requestedAt, new Date())}
+          {...pendingDeletionView(deletion, new Date())}
           action={<Button onClick={() => onOpenContact(deletion.contactId)}>Ver ficha</Button>}
         />
       )}
@@ -75,9 +81,28 @@ export function PlatformAlerts({ showsReminders, onReview, onOpenContact }: Plat
         <Notice
           tone="warning"
           title={deletionRequestsNotice(deletionRequests.length)}
-          detail={
-            deletionRequestView(deletion.contactName, deletion.requestedAt, new Date()).detail
+          detail={pendingDeletionView(deletion, new Date()).detail}
+          action={<Button onClick={onReview}>Revisar</Button>}
+        />
+      )}
+      {removal && otherRemovals.length === 0 && (
+        <Notice
+          tone="warning"
+          {...unconfirmedRemovalView(removal, new Date())}
+          action={
+            removalContactId === null ? (
+              <Button onClick={onReview}>Revisar</Button>
+            ) : (
+              <Button onClick={() => onOpenContact(removalContactId)}>Ver ficha</Button>
+            )
           }
+        />
+      )}
+      {removal && otherRemovals.length > 0 && (
+        <Notice
+          tone="warning"
+          title={unconfirmedRemovalsNotice(unconfirmedRemovals.length)}
+          detail={UNCONFIRMED_REMOVALS_DETAIL}
           action={<Button onClick={onReview}>Revisar</Button>}
         />
       )}

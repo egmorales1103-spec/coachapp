@@ -10,11 +10,12 @@ import { type AppDatabase, openDatabase } from '../src/main/db/open';
 import { createKeyMaterial, KEY_FILE_NAME, writeKeyFile } from '../src/main/security/key-file';
 import { addClients, NOW } from './support/platform-fixtures';
 
+const THROUGH_SIX = MIGRATIONS.slice(0, 6);
 const STATEMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 let folder: string;
 let db: AppDatabase | undefined;
 
-const open = (migrations = MIGRATIONS) => {
+const open = (migrations = THROUGH_SIX) => {
   db = openDatabase(join(folder, 'datos.db'), migrations);
   return db;
 };
@@ -73,7 +74,7 @@ describe('migración 6', () => {
     let key: DatabaseKey;
     let keyFilePath: string;
     const TABLES = ['contacts', 'client_access', 'client_events', 'client_revocations'];
-    const openEncrypted = (migrations = MIGRATIONS, name = 'datos.db') => {
+    const openEncrypted = (migrations = THROUGH_SIX, name = 'datos.db') => {
       db = openDatabase(join(folder, name), migrations, {
         isDevelopment: true,
         key,
@@ -133,7 +134,7 @@ describe('migración 6', () => {
     it('conserva los datos y el archivo sigue cifrado', () => {
       const saved = prepareVersionFive();
       const migrated = describeDatabase(openEncrypted());
-      expect(migrated.version).toBe(MIGRATIONS.length);
+      expect(migrated.version).toBe(THROUGH_SIX.length);
       expect(migrated.rows).toEqual(saved.rows);
       db?.pragma('wal_checkpoint(TRUNCATE)');
       const file = readFileSync(join(folder, 'datos.db'));
@@ -173,7 +174,7 @@ describe('migración 6', () => {
         const previous = openEncrypted(MIGRATIONS.slice(0, 5), 'apagada/datos.db');
         expect(describeDatabase(previous)).toEqual(saved);
         previous.close();
-        expect(describeDatabase(openEncrypted(MIGRATIONS, 'apagada/datos.db')).rows).toEqual(
+        expect(describeDatabase(openEncrypted(THROUGH_SIX, 'apagada/datos.db')).rows).toEqual(
           saved.rows,
         );
       },

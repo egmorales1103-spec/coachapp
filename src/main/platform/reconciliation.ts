@@ -7,6 +7,7 @@ import {
   forgetSentInvitations,
   listCurrentAccesses,
   listKnownClientUids,
+  notePossibleAccess,
   raiseRevision,
   reopenRevocation,
   setJoined,
@@ -70,6 +71,7 @@ export function reconcileWithServer(
         const remote = remoteByUid.get(access.uid);
         setJoined(db, access.uid, remote?.joinedAt ?? null);
         if (remote === undefined) forgetSentInvitations(db, access.contact_id);
+        else notePossibleAccess(db, access.uid);
         const problem = reconcileRevision(context, access, remote?.publishedRevision ?? null);
         if (problem) problems.push(problem);
       }
