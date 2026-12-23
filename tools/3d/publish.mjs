@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFile
 import { join, resolve } from 'node:path';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { SkinnedBody } from './inspect-clips.ts';
-import { compress, io, pack } from './optimize.mjs';
+import { compress, io, packClip } from './optimize.mjs';
 
 const LEVELS = ['high', 'medium', 'low'];
 const VERSION = 1;
@@ -102,7 +102,7 @@ const describePhases = (timeline) => {
 const publishExercise = async (name) => {
   const definition = JSON.parse(readFileSync(join(definitions, name), 'utf8'));
   const file = `exercises/${definition.id}.glb`;
-  await publishPacked(join(build, 'exercises', `${definition.id}.glb`), join(output, file), pack);
+  await publishPacked(join(build, 'exercises', `${definition.id}.glb`), join(output, file), packClip);
   const phases = describePhases(definition.timeline);
   const lowest = phases.find(({ phase }) => phase === definition.keyPhase);
   return [

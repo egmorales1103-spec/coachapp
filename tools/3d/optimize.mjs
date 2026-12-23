@@ -24,6 +24,17 @@ const pack = (document) =>
     .setRequired(true)
     .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 
+const CLIP_STEP = 2 ** -16;
+
+const packClip = (document) => {
+  for (const accessor of document.getRoot().listAccessors())
+    accessor.setArray(accessor.getArray().map((value) => Math.round(value / CLIP_STEP) * CLIP_STEP));
+  document
+    .createExtension(EXTMeshoptCompression)
+    .setRequired(true)
+    .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+};
+
 const compress = async (document) => {
   await document.transform(
     prune({ keepLeaves: true, keepAttributes: true, keepExtras: true }),
@@ -45,4 +56,4 @@ if (import.meta.main) {
   }
 }
 
-export { compress, pack };
+export { compress, packClip };

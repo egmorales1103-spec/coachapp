@@ -6,18 +6,18 @@
   "body": {
     "high": {
       "file": "body-high.glb",
-      "triangles": 267540,
-      "bytes": 5914760
+      "triangles": 267560,
+      "bytes": 5900340
     },
     "medium": {
       "file": "body-medium.glb",
-      "triangles": 91863,
-      "bytes": 2300972
+      "triangles": 92003,
+      "bytes": 2320092
     },
     "low": {
       "file": "body-low.glb",
-      "triangles": 46319,
-      "bytes": 1253352
+      "triangles": 46473,
+      "bytes": 1310052
     }
   },
   "helpers": {},
@@ -73,203 +73,203 @@
       "nodes": ["adductors.L", "adductors.R"],
       "center": [0.0586, 0.5854, 0.1018],
       "radius": 0.2535,
-      "cameraDirection": [-0.7648, -0.0478, 0.6425]
+      "cameraDirection": [-0.7276, -0.0599, 0.6834]
     },
     {
       "id": "biceps-brachii",
       "nodes": ["biceps-brachii.L", "biceps-brachii.R"],
       "center": [0.1825, 1.1893, 0.0819],
       "radius": 0.1805,
-      "cameraDirection": [0.2253, -0.0263, 0.9739]
+      "cameraDirection": [0.2239, -0.0274, 0.9742]
     },
     {
       "id": "brachialis",
       "nodes": ["brachialis.L", "brachialis.R"],
       "center": [0.2084, 1.1319, 0.0695],
       "radius": 0.1141,
-      "cameraDirection": [0.671, 0.056, 0.7393]
+      "cameraDirection": [0.711, 0.0559, 0.701]
     },
     {
       "id": "brachioradialis",
       "nodes": ["brachioradialis.L", "brachioradialis.R"],
       "center": [0.2367, 1.0036, 0.0924],
       "radius": 0.1751,
-      "cameraDirection": [0.8313, 0.0786, 0.5502]
+      "cameraDirection": [0.8339, 0.0776, 0.5464]
     },
     {
       "id": "deltoid-anterior",
       "nodes": ["deltoid-anterior.L", "deltoid-anterior.R"],
       "center": [0.1438, 1.3041, 0.0912],
       "radius": 0.0962,
-      "cameraDirection": [0.2836, 0.1871, 0.9405]
+      "cameraDirection": [0.2814, 0.1808, 0.9424]
     },
     {
       "id": "deltoid-lateral",
       "nodes": ["deltoid-lateral.L", "deltoid-lateral.R"],
       "center": [0.1919, 1.3008, 0.0677],
       "radius": 0.0773,
-      "cameraDirection": [0.9691, 0.1818, 0.1666]
+      "cameraDirection": [0.9562, 0.2114, 0.2025]
     },
     {
       "id": "deltoid-posterior",
       "nodes": ["deltoid-posterior.L", "deltoid-posterior.R"],
       "center": [0.1548, 1.2876, 0.0368],
       "radius": 0.0954,
-      "cameraDirection": [0.6902, 0.0898, -0.718]
+      "cameraDirection": [0.6864, 0.089, -0.7218]
     },
     {
       "id": "erector-spinae",
       "nodes": ["erector-spinae.L", "erector-spinae.R"],
       "center": [0.0507, 1.1296, 0.037],
       "radius": 0.277,
-      "cameraDirection": [0.0099, 0.1102, 0.9939]
+      "cameraDirection": [-0.0923, 0.1187, 0.9886]
     },
     {
       "id": "forearm-extensors",
       "nodes": ["forearm-extensors.L", "forearm-extensors.R"],
       "center": [0.2385, 0.9766, 0.0854],
       "radius": 0.1544,
-      "cameraDirection": [0.3581, -0.039, -0.9329]
+      "cameraDirection": [0.3519, -0.0387, -0.9352]
     },
     {
       "id": "forearm-flexors",
       "nodes": ["forearm-flexors.L", "forearm-flexors.R"],
-      "center": [0.2179, 0.9589, 0.0827],
+      "center": [0.2179, 0.9589, 0.083],
       "radius": 0.1343,
-      "cameraDirection": [-0.7505, 0.0101, 0.6608]
+      "cameraDirection": [-0.7529, 0.0082, 0.658]
     },
     {
       "id": "gastrocnemius",
       "nodes": ["gastrocnemius.L", "gastrocnemius.R"],
       "center": [0.0826, 0.3451, 0.0373],
       "radius": 0.1528,
-      "cameraDirection": [-0.1929, 0.0359, -0.9806]
+      "cameraDirection": [-0.1843, 0.037, -0.9822]
     },
     {
       "id": "gluteus-maximus",
       "nodes": ["gluteus-maximus.L", "gluteus-maximus.R"],
       "center": [0.0723, 0.8179, 0.0364],
       "radius": 0.1427,
-      "cameraDirection": [0.3616, 0.0362, -0.9316]
+      "cameraDirection": [0.3745, 0.0329, -0.9267]
     },
     {
       "id": "gluteus-medius",
       "nodes": ["gluteus-medius.L", "gluteus-medius.R"],
       "center": [0.1027, 0.8852, 0.0748],
       "radius": 0.0902,
-      "cameraDirection": [0.4166, 0.2188, -0.8823]
+      "cameraDirection": [0.3887, 0.2051, -0.8983]
     },
     {
       "id": "hamstrings",
       "nodes": ["hamstrings.L", "hamstrings.R"],
       "center": [0.07, 0.5679, 0.0539],
       "radius": 0.2277,
-      "cameraDirection": [0.129, 0.0128, -0.9916]
+      "cameraDirection": [0.1571, 0.0091, -0.9875]
     },
     {
       "id": "infraspinatus",
       "nodes": ["infraspinatus.L", "infraspinatus.R"],
       "center": [0.1266, 1.3008, 0.0308],
       "radius": 0.0892,
-      "cameraDirection": [0.4702, -0.057, -0.8807]
+      "cameraDirection": [0.4714, -0.0575, -0.88]
     },
     {
       "id": "latissimus-dorsi",
       "nodes": ["latissimus-dorsi.L", "latissimus-dorsi.R"],
       "center": [0.0893, 1.1013, 0.0313],
       "radius": 0.2203,
-      "cameraDirection": [0.213, -0.0524, -0.9756]
+      "cameraDirection": [0.2121, -0.0535, -0.9758]
     },
     {
       "id": "obliques",
       "nodes": ["obliques.L", "obliques.R"],
       "center": [0.0852, 1.0389, 0.1237],
       "radius": 0.2104,
-      "cameraDirection": [0.8006, -0.0516, 0.5969]
+      "cameraDirection": [0.7968, -0.0532, 0.6019]
     },
     {
       "id": "pectoralis-major",
       "nodes": ["pectoralis-major.L", "pectoralis-major.R"],
       "center": [0.0993, 1.2502, 0.1509],
       "radius": 0.1273,
-      "cameraDirection": [0.3363, 0.1279, 0.933]
+      "cameraDirection": [0.3341, 0.128, 0.9338]
     },
     {
       "id": "quadriceps",
       "nodes": ["quadriceps.L", "quadriceps.R"],
       "center": [0.0937, 0.6232, 0.1097],
       "radius": 0.2647,
-      "cameraDirection": [0.0797, -0.0594, 0.995]
+      "cameraDirection": [0.0732, -0.0601, 0.9955]
     },
     {
       "id": "rectus-abdominis",
       "nodes": ["rectus-abdominis.L", "rectus-abdominis.R"],
-      "center": [0.0417, 1.0214, 0.1774],
-      "radius": 0.203,
-      "cameraDirection": [0.1599, -0.0279, 0.9867]
+      "center": [0.0417, 1.0213, 0.1774],
+      "radius": 0.2028,
+      "cameraDirection": [0.0919, -0.0109, 0.9957]
     },
     {
       "id": "rhomboids",
       "nodes": ["rhomboids.L", "rhomboids.R"],
       "center": [0.0422, 1.318, 0.0103],
       "radius": 0.1078,
-      "cameraDirection": [0.5887, -0.1718, 0.7899]
+      "cameraDirection": [0.6065, -0.17, 0.7767]
     },
     {
       "id": "serratus-anterior",
       "nodes": ["serratus-anterior.L", "serratus-anterior.R"],
       "center": [0.1027, 1.2449, 0.0744],
       "radius": 0.1372,
-      "cameraDirection": [0.9259, 0.0341, 0.3762]
+      "cameraDirection": [0.9298, 0.0339, 0.3666]
     },
     {
       "id": "soleus",
       "nodes": ["soleus.L", "soleus.R"],
       "center": [0.084, 0.2629, 0.0481],
       "radius": 0.1358,
-      "cameraDirection": [-0.7664, -0.1062, 0.6335]
+      "cameraDirection": [-0.8242, -0.1076, 0.556]
     },
     {
       "id": "teres-major",
       "nodes": ["teres-major.L", "teres-major.R"],
       "center": [0.1267, 1.2659, 0.0323],
       "radius": 0.0691,
-      "cameraDirection": [0.3346, 0.1227, -0.9343]
+      "cameraDirection": [0.3334, 0.124, -0.9346]
     },
     {
       "id": "tibialis-anterior",
       "nodes": ["tibialis-anterior.L", "tibialis-anterior.R"],
       "center": [0.0881, 0.2386, 0.0832],
       "radius": 0.1611,
-      "cameraDirection": [0.6127, -0.0228, 0.79]
+      "cameraDirection": [0.6176, -0.0226, 0.7862]
     },
     {
       "id": "trapezius-lower",
       "nodes": ["trapezius-lower.L", "trapezius-lower.R"],
       "center": [0.0664, 1.2276, 0.0016],
       "radius": 0.1585,
-      "cameraDirection": [-0.1516, 0.0149, -0.9883]
+      "cameraDirection": [-0.1487, 0.0144, -0.9888]
     },
     {
       "id": "trapezius-middle",
       "nodes": ["trapezius-middle.L", "trapezius-middle.R"],
       "center": [0.0793, 1.3658, 0.0279],
       "radius": 0.0956,
-      "cameraDirection": [0.2842, 0.2416, -0.9278]
+      "cameraDirection": [0.2596, 0.233, -0.9372]
     },
     {
       "id": "trapezius-upper",
       "nodes": ["trapezius-upper.L", "trapezius-upper.R"],
       "center": [0.0624, 1.4483, 0.0536],
       "radius": 0.101,
-      "cameraDirection": [0.7474, 0.3567, -0.5605]
+      "cameraDirection": [0.6531, 0.3674, -0.6622]
     },
     {
       "id": "triceps-brachii",
       "nodes": ["triceps-brachii.L", "triceps-brachii.R"],
       "center": [0.1797, 1.188, 0.0412],
       "radius": 0.1393,
-      "cameraDirection": [0.2894, -0.0424, -0.9563]
+      "cameraDirection": [0.2942, -0.0423, -0.9548]
     }
   ],
   "exercises": {

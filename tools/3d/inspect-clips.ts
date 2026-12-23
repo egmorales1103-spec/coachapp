@@ -12,6 +12,8 @@ export const LIMITS = {
   loop: 0.0005,
   imbalance: 0.045,
   bytes: 150_000,
+  acceleration: 7,
+  jolt: 2.5,
 };
 
 export interface Contact {
@@ -41,6 +43,8 @@ export interface ClipReport {
   equipment: Finding;
   loop: Finding;
   imbalance: Finding;
+  acceleration: Finding;
+  jolt: Finding;
 }
 
 interface Cylinder {
@@ -335,6 +339,36 @@ function imbalance(world: Map<string, Matrix4>, entry: ClipEntry): number {
   return new Line3(first, second).closestPointToPoint(center.setY(0), true, new Vector3()).distanceTo(center);
 }
 
+const FOLLOWED = ['pelvis', 'head', 'hand.L', 'hand.R', 'foot.L', 'foot.R', 'forearm.L', 'shin.L', 'shin.R'];
+
+export function measureMotion(clip: Clip, entry: ClipEntry): Pick<ClipReport, 'acceleration' | 'jolt'> {
+  const frames = clip.times.slice(0, -1).map((time) => clip.at(time));
+  const pace = frames.length / clip.duration;
+  const moving = entry.equipment.filter(({ position }) => !position).map(({ as }) => as);
+  const result = { acceleration: nothing(), jolt: nothing() };
+  for (const name of [...FOLLOWED, ...moving]) {
+    const places = frames.map((world) => new Vector3().setFromMatrixPosition(jointAt(world, name)));
+    const around = <T>(values: readonly T[], index: number): T => {
+      const value = values[(index + values.length) % values.length];
+      if (value === undefined) throw new Error('El clip no trae cuadros');
+      return value;
+    };
+    const accelerations = places.map((place, index) =>
+      around(places, index + 1)
+        .clone()
+        .add(around(places, index - 1))
+        .addScaledVector(place, -2)
+        .multiplyScalar(pace * pace),
+    );
+    accelerations.forEach((acceleration, index) => {
+      const where = `${name} ${(index / pace).toFixed(2)} s`;
+      result.acceleration = widest(result.acceleration, acceleration.length(), where);
+      result.jolt = widest(result.jolt, around(accelerations, index + 1).distanceTo(acceleration), where);
+    });
+  }
+  return result;
+}
+
 export function inspectClip(clip: Clip, body: SkinnedBody, entry: ClipEntry, bytes: number): ClipReport {
   for (const { as, position, quaternion } of entry.equipment)
     if (position) clip.place(as, position, quaternion ?? [0, 0, 0, 1]);
@@ -346,6 +380,7 @@ export function inspectClip(clip: Clip, body: SkinnedBody, entry: ClipEntry, byt
     equipment: nothing(),
     loop: nothing(),
     imbalance: nothing(),
+    ...measureMotion(clip, entry),
   };
   const first = clip.at(0);
   const anchors = entry.contacts.map((contact) => contactPoints(first, contact));
@@ -405,6 +440,10 @@ export function findProblems(report: ClipReport, duration: number): string[] {
   const problems = measured
     .filter(([, finding, limit]) => finding.value > limit)
     .map(([name, { value, where }]) => `${name}: ${(value * 1000).toFixed(1)} mm (${where})`);
+  if (report.acceleration.value > LIMITS.acceleration)
+    problems.push(`aceleración: ${report.acceleration.value.toFixed(1)} m/s² (${report.acceleration.where})`);
+  if (report.jolt.value > LIMITS.jolt)
+    problems.push(`tirón: ${report.jolt.value.toFixed(1)} m/s² entre cuadros (${report.jolt.where})`);
   if (report.bytes > LIMITS.bytes) problems.push(`pesa ${report.bytes} bytes`);
   if (Math.abs(report.duration - duration) > 0.001) problems.push('la duración no coincide');
   return problems;
@@ -434,6 +473,8 @@ if (script && import.meta.url === pathToFileURL(script).href) {
     console.log(id, `${report.duration.toFixed(2)} s`, `${report.bytes} bytes`);
     for (const key of ['slip', 'floor', 'equipment', 'loop', 'imbalance'] as const)
       console.log(' ', key, millimetres(report[key]));
+    for (const key of ['acceleration', 'jolt'] as const)
+      console.log(' ', key, `${report[key].value.toFixed(2)} m/s² ${report[key].where}`);
     for (const problem of report.problems) console.log('  PROBLEMA', problem);
   }
   if (failed) process.exitCode = 1;

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.integrate import cumulative_simpson
 
 
 @dataclass
@@ -15,8 +16,13 @@ def ease(t):
     return t * t * t * (t * (6 * t - 15) + 10)
 
 
+SAMPLES = np.linspace(0, 1, 2001)
+STEADY_PACE = cumulative_simpson(ease(np.clip(SAMPLES / 0.42, 0, 1)) * ease(np.clip((1 - SAMPLES) / 0.42, 0, 1)),
+                                 x=SAMPLES, initial=0)
+
+
 def controlled(t):
-    return 0.45 * ease(t) + 0.55 * t * t * (3 - 2 * t)
+    return float(np.interp(t, SAMPLES, STEADY_PACE / STEADY_PACE[-1]))
 
 
 def driven(t):

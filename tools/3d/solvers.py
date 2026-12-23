@@ -1,10 +1,11 @@
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicSpline
 from scipy.spatial.transform import Rotation
 
 from kinematics import Pose, frame, rotation
 from limbs import (ARM_HINGE, X, Y, Z, Grip, mirrored, mirrored_rotation, orient_limb, place_arm, place_leg)
 from surface import HEAD, LEGS, TRUNK
+from tempo import ease
 
 SIDES = (('R', -1), ('L', 1))
 BAR_RADIUS = 0.0143
@@ -144,12 +145,12 @@ class Solver:
 
     def balance(self, build, target, start=0.0):
         place, slope, previous = getattr(self, 'settled', start), 1.0, None
-        for _ in range(12):
+        for _ in range(20):
             pose, props, loads = build(place)
             error = target - mass_center(pose, loads)[2]
-            if abs(error) < 2e-5:
+            if abs(error) < 1e-7:
                 break
-            if previous and abs(place - previous[0]) > 1e-9:
+            if previous and abs(place - previous[0]) > 1e-12:
                 slope = np.clip((previous[1] - error) / (place - previous[0]), 0.3, 2.0)
             previous = place, error
             place += error / slope
@@ -261,7 +262,7 @@ class Hinge(Solver):
         for _ in range(7):
             gaps = np.array([self.clearance(*self.figure(level, 0, 0)) for level in levels])
             places = self.settle(levels, places + 0.53 * gaps)
-            self.margin = PchipInterpolator(levels, places)
+            self.margin = CubicSpline(levels, places)
 
     def settle(self, levels, places):
         return places
@@ -410,7 +411,7 @@ class Curl(Solver):
             pose.root = np.array([0, ankle[1] + np.sqrt(self.leg_length(9)**2 - side**2 - (place - ankle[2])**2), place])
             self.shoulders(pose.solve(), 6, 0.8 * moment.air - 1)
             self.plant(pose, self.feet)
-            twist = blend(*p['twist'], min(1.0, level * 1.6) ** 2 * (3 - 2 * min(1.0, level * 1.6)))
+            twist = blend(*p['twist'], ease(min(1.0, level * 1.4)))
             upper = (blend(*p['armOut'], level), -1, blend(*p['armForward'], level))
             forward = (blend(*p['aim'], level), 0, 1)
             props = {f'dumbbell.{side}': self.carry(pose, side, upper, forward, blend(*p['elbow'], level), twist, -4)
