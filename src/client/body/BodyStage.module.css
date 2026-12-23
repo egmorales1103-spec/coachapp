@@ -6,7 +6,7 @@
 }
 
 .body {
-  height: clamp(340px, calc(100dvh - 15.5rem), 860px);
+  height: max(17rem, clamp(340px, calc(100dvh - 15.5rem), 860px));
 }
 
 .exercise {

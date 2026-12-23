@@ -608,6 +608,31 @@
   }
 }
 
+@container visor (max-width: 14rem) {
+  .viewer > .canvasHost {
+    bottom: 8.5rem;
+  }
+
+  .controls {
+    grid-template-columns: 1fr auto;
+  }
+
+  .sides {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .segmented {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: var(--radio-l);
+  }
+
+  .sides .segment {
+    padding: 0 var(--esp-2);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .canvasHost,
   .labels > * {

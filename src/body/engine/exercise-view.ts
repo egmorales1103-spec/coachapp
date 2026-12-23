@@ -49,7 +49,10 @@ const SIDES_HEIGHT = 74;
 const MARGINS = { right: 0.03, bottom: 0.05, left: 0.03 };
 const FLESH = 0.095;
 const CROWN_HEIGHT = 0.13;
-const BARBELL_SIDE: Angle = { azimuth: -76 * DEGREE, elevation: 20 * DEGREE };
+const CLEAR_SIDES: Readonly<Record<string, Angle>> = {
+  barbell: { azimuth: -76 * DEGREE, elevation: 20 * DEGREE },
+  'pullup-bar': { azimuth: -118 * DEGREE, elevation: 8 * DEGREE },
+};
 const MAT_COLOR = 0.018;
 const EQUIPMENT_REACH = 0.12;
 const POSE_SAMPLES = 12;
@@ -119,7 +122,7 @@ const limitsFor = (box: Box, farthest: number): OrbitLimits => ({
 
 function anglesFrom(
   cameras: readonly ExerciseCamera[],
-  hasBarbell: boolean,
+  clearSide: Angle | undefined,
 ): Readonly<Record<CameraSide, Angle>> {
   const [opening, ...rest] = cameras;
   const near = (side: Side): Angle =>
@@ -129,7 +132,7 @@ function anglesFrom(
   return {
     free: opening ?? DEFAULT_ANGLES.free,
     front: near('front'),
-    side: hasBarbell ? BARBELL_SIDE : near('side'),
+    side: clearSide ?? near('side'),
     back: near('back'),
   };
 }
@@ -190,7 +193,7 @@ export class ExerciseView extends OrbitView {
     this.#events = options.events;
     this.#angles = anglesFrom(
       asset.cameras,
-      asset.equipment.some(({ node }) => node === 'barbell'),
+      asset.equipment.map(({ node }) => CLEAR_SIDES[node]).find(Boolean),
     );
     this.#points = points;
     this.#side = 'free';

@@ -5,14 +5,14 @@ import anatomy
 CENTRAL = ['pelvis', 'spine-lower', 'spine-middle', 'spine-upper', 'chest', 'neck', 'neck-upper', 'head']
 FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky']
 SIDE = [
-    'clavicle', 'scapula', 'shoulder-mid', 'upperarm', 'elbow-mid', 'forearm', 'radius', 'hand',
+    'clavicle', 'scapula', 'shoulder-mid', 'axilla', 'upperarm', 'elbow-mid', 'forearm', 'radius', 'hand',
     *[f'{finger}-{segment}' for finger in FINGERS for segment in (1, 2, 3)],
     'hip-mid', 'thigh', 'knee-mid', 'shin', 'foot', 'toes',
 ]
 PARENT = {
     'pelvis': None, 'spine-lower': 'pelvis', 'spine-middle': 'spine-lower', 'spine-upper': 'spine-middle',
     'chest': 'spine-upper', 'neck': 'chest', 'neck-upper': 'neck', 'head': 'neck-upper',
-    'clavicle': 'chest', 'scapula': 'clavicle', 'shoulder-mid': 'scapula', 'upperarm': 'scapula',
+    'clavicle': 'chest', 'scapula': 'clavicle', 'shoulder-mid': 'scapula', 'axilla': 'scapula', 'upperarm': 'scapula',
     'elbow-mid': 'upperarm', 'forearm': 'upperarm', 'radius': 'forearm', 'hand': 'radius',
     'hip-mid': 'pelvis', 'thigh': 'pelvis', 'knee-mid': 'thigh', 'shin': 'thigh', 'foot': 'shin', 'toes': 'foot',
 }
@@ -21,7 +21,7 @@ for finger in FINGERS:
     PARENT[f'{finger}-2'] = f'{finger}-1'
     PARENT[f'{finger}-3'] = f'{finger}-2'
 
-HELPERS = {'shoulder-mid': 'upperarm', 'elbow-mid': 'forearm', 'hip-mid': 'thigh', 'knee-mid': 'shin'}
+HELPERS = {'shoulder-mid': 'upperarm', 'axilla': 'upperarm', 'elbow-mid': 'forearm', 'hip-mid': 'thigh', 'knee-mid': 'shin'}
 
 LUMBAR = ['first', 'second', 'third', 'fourth', 'fifth']
 ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth',
