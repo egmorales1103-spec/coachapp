@@ -195,6 +195,7 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 
 **Avisos del servidor**
 - «Accesos sin dueño»: aviso en Inicio con «Revisar» y lista en Actividad, con el nombre publicado y desde cuándo ingresó. Retirar abre un diálogo.
+- Falta el nombre del coach: aviso con «Escribir tu nombre», que abre el dato ahí mismo.
 - Cambio de servidor en pausa: aviso en todas las secciones, porque nada se sincroniza hasta resolverlo.
 
 **Diálogo**
@@ -224,6 +225,8 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 - Una cápsula por serie. Menos repeticiones que las planeadas: color de aviso y flecha hacia abajo. Sin hacer: solo contorno y el texto «Sin hacer».
 
 Para ver estas pantallas con datos ficticios: `npx vite --config e2e/coach/vite.config.ts` y abrir `http://127.0.0.1:5199`. Con `?escenario=` se elige `normal`, `sin-internet`, `error`, `apagado`, `vacio`, `sin-nombre`, `pide-borrado`, `sin-dueno` o `cambio-servidor`. El recorrido automático es `npx playwright test -c e2e/coach/playwright.config.ts` y usa el Chrome instalado.
+
+El recorrido con la app y el servidor reales, en carpetas temporales, es `npm run humo:plataforma`. Las piezas para armar otros recorridos están en `e2e/support/`.
 
 ## 7. Íconos
 

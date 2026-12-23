@@ -25,6 +25,9 @@ export interface BlockedServerChange {
   currentAccesses: number;
 }
 
+export const COACH_NAME_MISSING_MESSAGE =
+  'Falta tu nombre de coach y no se pudo actualizar lo que ve una persona. Escribí tu nombre en Actividad y se envía solo.';
+
 export interface PlatformStatus {
   isEnabled: boolean;
   serverUrl: string | null;

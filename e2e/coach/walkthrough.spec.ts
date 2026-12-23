@@ -135,6 +135,19 @@ test('revoca a quien pidió borrar sus datos', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Volver a invitar' })).toBeVisible();
 });
 
+test('retira un acceso sin dueño y confirma un cambio de servidor', async ({ page }) => {
+  await open(page, 'Inicio', 'sin-dueno');
+  await page.getByRole('button', { name: 'Revisar' }).click();
+  await page.getByRole('button', { name: 'Retirar el acceso de Rosa Inventada Mora' }).click();
+  await page.getByRole('button', { name: 'Retirar y borrar del servidor' }).click();
+  await expect(page.getByText(/^Retiraste el acceso de Rosa/)).toBeVisible();
+  await expect(page.getByText('Todavía no ingresó')).toBeVisible();
+  await open(page, 'Planes', 'cambio-servidor');
+  await page.getByRole('button', { name: 'Usar el servidor nuevo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Usar el servidor nuevo' }).click();
+  await expect(page.getByText('La sincronización está en pausa')).toBeHidden();
+});
+
 test('marca un pedido de plan como atendido', async ({ page }) => {
   await open(page, 'Actividad');
   await page.getByRole('button', { name: 'Marcar como atendido' }).click();

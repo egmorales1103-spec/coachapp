@@ -185,7 +185,11 @@ export function createFakePlatform({ scenario, contactNames }: FakePlatformOptio
       outcome: 'rejected',
       pendingUploads: 2,
       message: 'Cambió la dirección del servidor de clientes.',
-      blockedServerChange: { previousUrl: 'http://192.168.0.20:4310', pendingRemovals: 2 },
+      blockedServerChange: {
+        previousUrl: 'http://192.168.0.20:4310',
+        pendingRemovals: 1,
+        currentAccesses: 3,
+      },
     };
   }
   if (isOffline) status = { ...status, outcome: 'offline' };

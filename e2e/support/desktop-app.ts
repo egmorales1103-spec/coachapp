@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { cpSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { _electron, type ElectronApplication, expect, type Page } from '@playwright/test';
 import type { AppApi } from '../../src/shared/ipc';
@@ -42,11 +43,19 @@ function environmentFor(
 
 export class DesktopApp {
   readonly problems: string[] = [];
-  readonly #password = randomBytes(12).toString('base64url');
+  #password = randomBytes(12).toString('base64url');
   #app: ElectronApplication | null = null;
   #page: Page | null = null;
 
   constructor(private readonly folder: string) {}
+
+  copyTo(folder: string): DesktopApp {
+    if (this.#app !== null) throw new Error('Cerrá la app antes de copiar su carpeta');
+    cpSync(this.folder, folder, { recursive: true });
+    const copy = new DesktopApp(folder);
+    copy.#password = this.#password;
+    return copy;
+  }
 
   get page(): Page {
     if (this.#page === null) throw new Error('La app no está abierta');

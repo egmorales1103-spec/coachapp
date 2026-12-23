@@ -1,6 +1,7 @@
 import type { PlatformStatus } from '../../../../shared/platform/coach-ipc';
 import { countLabel } from '../shared/form-view';
 import { elapsedLabel } from '../shared/time-view';
+import { isCoachNameMissing } from './platform-alerts-view';
 
 export type SyncTone = 'calm' | 'waiting' | 'problem';
 
@@ -32,7 +33,11 @@ export function syncView(status: PlatformStatus, failure: string | null, now: Da
       icon: 'cloud-alert',
       tone: 'problem',
       title: 'No se pudo sincronizar',
-      detail: failure ?? message ?? SYNC_FAILED_MESSAGE,
+      detail:
+        failure ??
+        (isCoachNameMissing(status)
+          ? 'Falta tu nombre de coach'
+          : (message ?? SYNC_FAILED_MESSAGE)),
     };
   }
   if (outcome === 'offline') {

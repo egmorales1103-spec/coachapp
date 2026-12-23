@@ -1,5 +1,9 @@
 import type { CoachStatusClient } from '../../shared/platform/api';
-import type { BlockedServerChange, SyncOutcome } from '../../shared/platform/coach-ipc';
+import {
+  type BlockedServerChange,
+  COACH_NAME_MISSING_MESSAGE,
+  type SyncOutcome,
+} from '../../shared/platform/coach-ipc';
 import type { VersionedSnapshot } from '../../shared/platform/snapshot';
 import { logError } from '../error-log/error-log';
 import {
@@ -46,8 +50,7 @@ const MESSAGES = {
     'El servidor de clientes no aceptó una parte de los cambios. Se vuelve a intentar solo; si sigue pasando, avisá al soporte.',
   serverFailure:
     'El servidor de clientes tuvo un problema con una parte de los cambios. Quedaron guardados y se vuelve a intentar solo.',
-  coachName:
-    'Falta tu nombre de coach y no se pudo actualizar lo que ve una persona. Escribí tu nombre en Actividad y se envía solo.',
+  coachName: COACH_NAME_MISSING_MESSAGE,
   clock:
     'El servidor no aceptó una invitación por la fecha. Revisá la fecha y la hora de esta computadora.',
   enrollment:

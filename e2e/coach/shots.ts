@@ -70,6 +70,15 @@ for (const viewport of SIZES) {
   await page.getByRole('heading', { name: 'Entrenamientos' }).waitFor();
   await shot('actividad');
 
+  await open(page, 'Inicio', 'cambio-servidor');
+  await page.getByText('La sincronización está en pausa').waitFor();
+  await shot('servidor');
+  await page.getByRole('button', { name: 'Usar el servidor nuevo' }).click();
+  await shot('servidor-confirmar');
+  await open(page, 'Actividad', 'sin-dueno');
+  await page.getByRole('heading', { name: 'Entrenamientos' }).waitFor();
+  await shot('sin-dueno');
+
   await open(page, 'Cuerpo');
   await page
     .getByRole('button', { name: /^Dorsal ancho/ })

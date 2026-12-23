@@ -13,15 +13,17 @@ import {
   workoutShare,
 } from '../src/renderer/src/platform/client/client-space-view';
 import {
+  isCoachNameMissing,
   serverChangeView,
   unknownAccessView,
 } from '../src/renderer/src/platform/status/platform-alerts-view';
 import { syncView } from '../src/renderer/src/platform/status/sync-view';
-import type {
-  PlanRequest,
-  PlatformStatus,
-  Program,
-  WorkoutResult,
+import {
+  COACH_NAME_MISSING_MESSAGE,
+  type PlanRequest,
+  type PlatformStatus,
+  type Program,
+  type WorkoutResult,
 } from '../src/shared/platform/coach-ipc';
 import { makeDate } from '../src/shared/rules/date';
 
@@ -234,15 +236,27 @@ describe('estado de sincronización', () => {
   });
 
   test('un cambio de servidor en pausa va antes que cualquier otro estado', () => {
-    const blockedServerChange = { previousUrl: 'http://127.0.0.1:4000', pendingRemovals: 1 };
+    const blockedServerChange = {
+      previousUrl: 'http://127.0.0.1:4000',
+      pendingRemovals: 0,
+      currentAccesses: 1,
+    };
     expect(syncView({ ...status, outcome: 'rejected', blockedServerChange }, null, NOW).title).toBe(
       'Sincronización en pausa',
     );
     const view = serverChangeView(blockedServerChange);
-    expect(view.detail).toContain(
-      'queda 1 acceso por retirar en el anterior (http://127.0.0.1:4000)',
-    );
-    expect(view.effects[0]).toContain('esa persona puede');
+    expect(view.detail).toContain('Accesos vigentes ahí: 1. Retiros sin enviar: 0.');
+    expect(view.effects[0]).toContain('siguen vigentes ahí');
+  });
+
+  test('si falta el nombre del coach lo dice corto', () => {
+    const nameless: PlatformStatus = {
+      ...status,
+      outcome: 'rejected',
+      message: COACH_NAME_MISSING_MESSAGE,
+    };
+    expect(isCoachNameMissing(nameless)).toBe(true);
+    expect(syncView(nameless, null, NOW).detail).toBe('Falta tu nombre de coach');
   });
 
   test('describe un acceso sin dueño con o sin nombre e ingreso', () => {

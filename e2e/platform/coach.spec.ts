@@ -10,7 +10,7 @@ const CLIENT = 'Clienta Ficticia Rojas';
 
 type World = {
   startServer: () => Promise<PlatformServerProcess>;
-  installApp: () => DesktopApp;
+  installApp: (earlierCopyOf?: DesktopApp) => DesktopApp;
 };
 
 const it = test.extend<World & { folder: string }>({
@@ -33,10 +33,10 @@ const it = test.extend<World & { folder: string }>({
   },
   installApp: async ({ folder }, use) => {
     const apps: DesktopApp[] = [];
-    await use(() => {
+    await use((earlierCopyOf) => {
       const appFolder = join(folder, `escritorio-${apps.length}`);
       mkdirSync(appFolder);
-      const app = new DesktopApp(appFolder);
+      const app = earlierCopyOf?.copyTo(appFolder) ?? new DesktopApp(appFolder);
       apps.push(app);
       return app;
     });
@@ -95,6 +95,12 @@ async function publish(page: Page): Promise<void> {
   await button(page, /^Publicar/).click();
 }
 
+async function publishNaming(page: Page): Promise<void> {
+  await publish(page);
+  await page.getByRole('dialog').getByRole('textbox').fill('Coach Ficticio');
+  await button(page, 'Guardar y publicar').click();
+}
+
 async function invite(page: Page): Promise<string> {
   await button(page, /^(Invitar|Generar otro código|Volver a invitar)/).click();
   const code = await page.getByLabel(/^Código/).inputValue();
@@ -119,9 +125,7 @@ async function prepareClient(app: DesktopApp, server: PlatformServerProcess) {
   await assignTemplate(app, 'Rutinas', CLIENT);
   await assignTemplate(app, 'Dietas', CLIENT);
   await app.openContact(CLIENT);
-  await publish(page);
-  await page.getByRole('dialog').getByRole('textbox').fill('Coach Ficticio');
-  await button(page, 'Guardar y publicar').click();
+  await publishNaming(page);
   await expect(page.getByText('Publicado hace un momento')).toBeVisible();
   const device = new ClientDevice(server.url);
   await device.join(await invite(page));
@@ -184,7 +188,7 @@ it('sin servidor se sigue trabajando y todo sube cuando vuelve', async ({
   await button(page, /^Volver a la ficha/).click();
   await publish(page);
   await expect(page.getByText('Sin internet', { exact: true })).toBeVisible();
-  await expect(page.getByText('Pendiente de subir')).toBeVisible();
+  await expect(page.getByText('Pendiente de subir', { exact: true })).toBeVisible();
   await expect(page.getByText('1 cambio pendiente de subir')).toBeVisible();
 
   await app.close();
@@ -196,7 +200,7 @@ it('sin servidor se sigue trabajando y todo sube cuando vuelve', async ({
   await server.start();
   await app.synchronize();
   await expect(app.page.getByText('Al día', { exact: true })).toBeVisible();
-  await expect(app.page.getByText('Pendiente de subir')).toBeHidden();
+  await expect(app.page.getByText('Pendiente de subir', { exact: true })).toBeHidden();
   expect((await device.readSnapshot()).routines.map(({ name }) => name)).toEqual(['Fuerza nueva']);
 });
 
@@ -205,13 +209,18 @@ it('un acceso que no está en esta computadora se avisa y se retira', async ({
   installApp,
 }) => {
   const server = await startServer();
-  const previous = installApp();
-  await openNewInstallation(previous, server);
-  const device = await prepareClient(previous, server);
-  await previous.close();
+  const current = installApp();
+  await openNewInstallation(current, server);
+  await expect(current.page.getByText('Al día', { exact: true })).toBeVisible();
+  await current.close();
+  const app = installApp(current);
+  await current.open(server);
+  await current.unlock();
+  const device = await prepareClient(current, server);
+  await current.close();
 
-  const app = installApp();
-  await openNewInstallation(app, server);
+  await app.open(server);
+  await app.unlock();
   const { page } = app;
   await expect(page.getByText('Hay 1 acceso que no corresponde a ningún contacto')).toBeVisible();
   await button(page, 'Revisar').click();
@@ -221,6 +230,38 @@ it('un acceso que no está en esta computadora se avisa y se retira', async ({
   await button(page, 'Retirar y borrar del servidor').click();
   await expect(page.getByRole('heading', { name: 'Accesos sin dueño' })).toBeHidden();
   await expect.poll(() => device.statusOfMySpace()).toBe(401);
+});
+
+it('si falta el nombre del coach, el aviso permite escribirlo y se envía solo', async ({
+  startServer,
+  installApp,
+}) => {
+  const server = await startServer();
+  const current = installApp();
+  await openNewInstallation(current, server);
+  await current.createClient(CLIENT);
+  await current.openContact(CLIENT);
+  await invite(current.page);
+  await current.close();
+  const app = installApp(current);
+  await current.open(server);
+  await current.unlock();
+  await createRoutine(current, 'Fuerza inicial');
+  await assignTemplate(current, 'Rutinas', CLIENT);
+  await current.openContact(CLIENT);
+  await publishNaming(current.page);
+  await expect(current.page.getByText('Al día', { exact: true })).toBeVisible();
+  await expect(current.page.getByText('Publicado hace un momento')).toBeVisible();
+  await current.close();
+
+  await app.open(server);
+  await app.unlock();
+  const { page } = app;
+  await button(page, 'Escribir tu nombre').click();
+  await page.getByRole('dialog').getByRole('textbox').fill('Coach Ficticio');
+  await button(page, 'Guardar').click();
+  await expect(page.getByText('Al día', { exact: true })).toBeVisible();
+  await expect(button(page, 'Escribir tu nombre')).toBeHidden();
 });
 
 it('un retiro pendiente frena el cambio de servidor hasta confirmarlo', async ({
