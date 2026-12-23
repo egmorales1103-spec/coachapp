@@ -20,6 +20,8 @@ import {
 } from '../routines/routine-view';
 
 export const BODY_TITLE = 'Cuerpo';
+export const ALL_EXERCISES_TITLE = 'Todos los ejercicios';
+export const NO_ANIMATION_MESSAGE = 'Todavía no tiene animación. Seguí los pasos.';
 export const VIEWER_FAILED_TITLE = 'El cuerpo en 3D no se pudo cargar.';
 export const VIEWER_FAILED_DETAIL = 'La lista de músculos y ejercicios funciona igual.';
 
@@ -58,7 +60,7 @@ export const exercisesForMuscle = (
   }));
 
 export const muscleTitle = (muscle: MuscleId | null): string =>
-  muscle === null ? 'Todos los ejercicios' : (findMuscle(muscle)?.name ?? muscle);
+  muscle === null ? ALL_EXERCISES_TITLE : (findMuscle(muscle)?.name ?? muscle);
 
 export type RoutineProgram = { name: string; body: RoutineBody };
 

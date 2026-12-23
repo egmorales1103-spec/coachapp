@@ -6,7 +6,9 @@ const config: Configuration = {
   productName: APP_NAME,
   directories: { output: 'dist' },
   files: [
-    'out/**/*',
+    'out/main/**',
+    'out/preload/**',
+    'out/renderer/**',
     'package.json',
     '!node_modules/better-sqlite3-multiple-ciphers/{deps,src}/**',
     '!node_modules/better-sqlite3-multiple-ciphers/prebuilds/!(win32-x64.node)',

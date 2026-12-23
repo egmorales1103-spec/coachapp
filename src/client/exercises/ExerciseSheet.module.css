@@ -87,3 +87,22 @@
 .muscles dd + dt {
   margin-top: var(--esp-3);
 }
+
+@media (min-width: 56.25em) {
+  .content:has(canvas, fieldset) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    column-gap: var(--esp-6);
+    align-items: start;
+  }
+
+  .content:has(canvas, fieldset) > * {
+    grid-column: 2;
+  }
+
+  .content:has(canvas, fieldset) > .stage {
+    position: sticky;
+    top: 0;
+    grid-row: 1 / span 6;
+    grid-column: 1;
+  }
+}

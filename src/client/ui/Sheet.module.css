@@ -88,6 +88,11 @@
       opacity 160ms ease-out;
   }
 
+  .wide {
+    width: min(1120px, calc(100vw - 80px));
+    max-height: calc(100dvh - 48px);
+  }
+
   .header,
   .content,
   .footer {

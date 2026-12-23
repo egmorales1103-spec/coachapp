@@ -1,8 +1,10 @@
 import { type HTMLAttributes, type KeyboardEvent, useId, useState } from 'react';
+import { findExercise } from '../../../../shared/platform/exercises';
 import { PROGRAM_LIMITS } from '../../../../shared/platform/programs';
 import { Icon } from '../../components/Icon';
 import { IconButton } from '../../components/IconButton';
 import { tidyTypedText } from '../../components/tidy-typed-text';
+import { ExerciseDialog } from '../body/ExerciseDialog';
 import { type FieldErrors, fieldKey } from '../shared/form-view';
 import styles from './ExerciseRow.module.css';
 import { type ExerciseForm, exerciseName } from './routine-view';
@@ -57,6 +59,8 @@ export function ExerciseRow({
 }: ExerciseRowProps) {
   const id = useId();
   const [isNoteOpen, setIsNoteOpen] = useState(exercise.note !== '');
+  const [isShown, setIsShown] = useState(false);
+  const shown = isShown ? findExercise(exercise.exerciseId) : undefined;
   const name = exerciseName(exercise.exerciseId);
   const errorOf = (field: CheckedField) => errors[fieldKey(exercise.id, field)];
   const shownErrors = CHECKED_FIELDS.flatMap((field) => {
@@ -101,7 +105,14 @@ export function ExerciseRow({
       <div className={styles.identity}>
         <span className={styles.name}>
           <span className={styles.position}>{position}</span>
-          {name}
+          <button
+            type="button"
+            className={styles.open}
+            title="Ver cómo se hace"
+            onClick={() => setIsShown(true)}
+          >
+            {name}
+          </button>
         </span>
         {!isNoteOpen && (
           <button type="button" className={styles.noteToggle} onClick={() => setIsNoteOpen(true)}>
@@ -183,6 +194,7 @@ export function ExerciseRow({
           onBlur={() => setIsNoteOpen(exercise.note.trim() !== '')}
         />
       )}
+      {shown && <ExerciseDialog exercise={shown} onClose={() => setIsShown(false)} />}
       {shownErrors.length > 0 && (
         <div className={styles.errors}>
           {shownErrors.map(({ field, message }) => (

@@ -9,6 +9,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
+  '.glb': 'model/gltf-binary',
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
 };

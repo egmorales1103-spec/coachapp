@@ -7,9 +7,17 @@ type DialogProps = {
   actions: ReactNode;
   onClose: () => void;
   isWide?: boolean;
+  isStage?: boolean;
 };
 
-export function Dialog({ title, children, actions, onClose, isWide = false }: DialogProps) {
+export function Dialog({
+  title,
+  children,
+  actions,
+  onClose,
+  isWide = false,
+  isStage = false,
+}: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -26,7 +34,7 @@ export function Dialog({ title, children, actions, onClose, isWide = false }: Di
   return (
     <dialog
       ref={dialogRef}
-      className={`${styles.dialog} ${isWide ? styles.wide : ''}`}
+      className={`${styles.dialog} ${isWide ? styles.wide : ''} ${isStage ? styles.stage : ''}`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import type { Exercise } from '../../../../shared/platform/exercises';
 import { Icon } from '../../components/Icon';
+import { IconButton } from '../../components/IconButton';
+import { ExerciseDialog } from '../body/ExerciseDialog';
 import { FilterSelect } from '../shared/FilterSelect';
 import styles from './ExerciseLibrary.module.css';
 import {
@@ -30,6 +32,7 @@ function targetLabel(dayName: string | null, isFull: boolean): string {
 
 export function ExerciseLibrary({ dayName, isFull, timesInDay, onAdd }: ExerciseLibraryProps) {
   const [query, setQuery] = useState<LibraryQuery>(EMPTY_LIBRARY_QUERY);
+  const [shown, setShown] = useState<Exercise | null>(null);
   const searchId = useId();
   const exercises = searchLibrary(query);
   const canAdd = dayName !== null && !isFull;
@@ -97,7 +100,7 @@ export function ExerciseLibrary({ dayName, isFull, timesInDay, onAdd }: Exercise
           {exercises.map((exercise) => {
             const times = timesInDay.get(exercise.id) ?? 0;
             return (
-              <li key={exercise.id}>
+              <li key={exercise.id} className={styles.item}>
                 <button
                   type="button"
                   className={styles.exercise}
@@ -116,11 +119,17 @@ export function ExerciseLibrary({ dayName, isFull, timesInDay, onAdd }: Exercise
                   )}
                   <Icon name="plus" className={styles.plus} />
                 </button>
+                <IconButton
+                  icon="play"
+                  label={`Ver cómo se hace ${exercise.name}`}
+                  onClick={() => setShown(exercise)}
+                />
               </li>
             );
           })}
         </ul>
       )}
+      {shown && <ExerciseDialog exercise={shown} onClose={() => setShown(null)} />}
     </aside>
   );
 }

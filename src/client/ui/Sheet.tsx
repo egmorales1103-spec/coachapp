@@ -7,9 +7,10 @@ interface SheetProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  isWide?: boolean;
 }
 
-export function Sheet({ title, onClose, children, footer }: SheetProps) {
+export function Sheet({ title, onClose, children, footer, isWide = false }: SheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -29,7 +30,7 @@ export function Sheet({ title, onClose, children, footer }: SheetProps) {
   return (
     <dialog
       ref={dialogRef}
-      className={styles.sheet}
+      className={`${styles.sheet} ${isWide ? styles.wide : ''}`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

@@ -70,7 +70,7 @@ const SECTION_GROUPS: readonly SectionGroup[] = [
   { id: 'data', label: null, links: [{ id: 'backup', label: 'Respaldo', icon: 'hard-drive' }] },
 ];
 
-const WIDE_SECTIONS: readonly Section[] = ['routines', 'diets', 'body'];
+const WIDE_SECTIONS: readonly Section[] = ['routines', 'diets'];
 
 export function App() {
   return (
@@ -139,7 +139,11 @@ function AppShell() {
         </nav>
         <SyncIndicator />
       </aside>
-      <main className={styles.main} data-wide={WIDE_SECTIONS.includes(section) || undefined}>
+      <main
+        className={styles.main}
+        data-wide={WIDE_SECTIONS.includes(section) || undefined}
+        data-stage={section === 'body' || undefined}
+      >
         <BackupNotice controller={backup} showActionMessage={section !== 'backup'} />
         <PlatformAlerts
           showsReminders={section === 'dashboard'}

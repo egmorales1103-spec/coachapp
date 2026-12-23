@@ -1,0 +1,129 @@
+{
+  "id": "flexion",
+  "solver": "push-up",
+  "equipment": [],
+  "ready": true,
+  "view": "side",
+  "keyPhase": "pause",
+  "balanced": false,
+  "load": 0,
+  "contacts": [
+    {
+      "joint": "toes.L",
+      "to": "floor"
+    },
+    {
+      "joint": "toes.R",
+      "to": "floor"
+    },
+    {
+      "joint": "hand.L",
+      "to": "floor"
+    },
+    {
+      "joint": "hand.R",
+      "to": "floor"
+    }
+  ],
+  "cameras": [
+    {
+      "azimuth": -55,
+      "elevation": 14,
+      "distance": 3.9,
+      "target": [
+        0,
+        0.3,
+        0.75
+      ]
+    },
+    {
+      "azimuth": -90,
+      "elevation": 5,
+      "distance": 3.9,
+      "target": [
+        0,
+        0.3,
+        0.75
+      ]
+    },
+    {
+      "azimuth": 20,
+      "elevation": 12,
+      "distance": 3.9,
+      "target": [
+        0,
+        0.3,
+        0.75
+      ]
+    },
+    {
+      "azimuth": -140,
+      "elevation": 20,
+      "distance": 3.9,
+      "target": [
+        0,
+        0.3,
+        0.75
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "phase": "brace",
+      "seconds": 0.35,
+      "to": 0,
+      "curve": "steady",
+      "air": 1
+    },
+    {
+      "phase": "eccentric",
+      "seconds": 1.7,
+      "to": 1,
+      "curve": "controlled",
+      "air": 1
+    },
+    {
+      "phase": "pause",
+      "seconds": 0.2,
+      "to": 1,
+      "curve": "steady",
+      "air": 1
+    },
+    {
+      "phase": "concentric",
+      "seconds": 1.0,
+      "to": 0,
+      "curve": "driven",
+      "air": 0.45
+    },
+    {
+      "phase": "exhale",
+      "seconds": 0.4,
+      "to": 0,
+      "curve": "steady",
+      "air": 0
+    }
+  ],
+  "parameters": {
+    "handWidth": 0.52,
+    "palmHeight": 0.0275,
+    "handPlace": -0.02,
+    "handTurn": 8,
+    "droop": [
+      0.02,
+      0.03,
+      0.02
+    ],
+    "retraction": [
+      -8,
+      14
+    ],
+    "neck": 5,
+    "ankle": 8,
+    "angle": [
+      18.5,
+      5.2
+    ],
+    "ballLift": 0
+  }
+}

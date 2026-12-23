@@ -1,0 +1,138 @@
+{
+  "id": "abdominal-crunch",
+  "solver": "crunch",
+  "equipment": [
+    {
+      "node": "mat",
+      "as": "mat",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "ready": true,
+  "view": "side",
+  "keyPhase": "pause",
+  "balanced": false,
+  "load": 0,
+  "contacts": [
+    {
+      "joint": "foot.L",
+      "to": "floor"
+    },
+    {
+      "joint": "foot.R",
+      "to": "floor"
+    }
+  ],
+  "cameras": [
+    {
+      "azimuth": -55,
+      "elevation": 16,
+      "distance": 3.3,
+      "target": [
+        0,
+        0.25,
+        -0.1
+      ]
+    },
+    {
+      "azimuth": -90,
+      "elevation": 6,
+      "distance": 3.3,
+      "target": [
+        0,
+        0.25,
+        -0.1
+      ]
+    },
+    {
+      "azimuth": 20,
+      "elevation": 16,
+      "distance": 3.3,
+      "target": [
+        0,
+        0.25,
+        -0.1
+      ]
+    },
+    {
+      "azimuth": -140,
+      "elevation": 22,
+      "distance": 3.3,
+      "target": [
+        0,
+        0.25,
+        -0.1
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "phase": "brace",
+      "seconds": 0.5,
+      "to": 0,
+      "curve": "steady",
+      "air": 1
+    },
+    {
+      "phase": "concentric",
+      "seconds": 1.1,
+      "to": 1,
+      "curve": "driven",
+      "air": 0.3
+    },
+    {
+      "phase": "pause",
+      "seconds": 0.4,
+      "to": 1,
+      "curve": "steady",
+      "air": 0
+    },
+    {
+      "phase": "eccentric",
+      "seconds": 1.6,
+      "to": 0,
+      "curve": "controlled",
+      "air": 0.6
+    }
+  ],
+  "parameters": {
+    "feetWidth": 0.24,
+    "feetPlace": 0.5,
+    "hipPlace": 0.05,
+    "tilt": 5,
+    "curl": [
+      7,
+      10,
+      11,
+      9
+    ],
+    "nod": 13,
+    "protraction": [
+      0,
+      -8
+    ],
+    "armStart": [
+      0.24,
+      0.1,
+      1
+    ],
+    "armEnd": [
+      0.2,
+      0.16,
+      1
+    ],
+    "elbow": 8,
+    "twist": 85,
+    "lay": 2.6
+  }
+}

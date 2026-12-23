@@ -21,6 +21,7 @@ async function expectNothingCut(page: Page, place: string): Promise<void> {
       (getComputedStyle(element).overflowX === 'auto' || isScrollable(element.parentElement));
     const isHidden = (element: Element): boolean =>
       element.closest('.visually-hidden, input') !== null ||
+      getComputedStyle(element).clipPath === 'inset(50%)' ||
       getComputedStyle(element).textOverflow === 'ellipsis';
     const root = document.querySelector('dialog[open]') ?? document.body;
     const outside = [...root.querySelectorAll('*')].filter((element) => {
@@ -77,6 +78,7 @@ test('con letra al 200 % en 320 px todo cabe', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await openSection(page, 'Cuerpo');
   await page.getByRole('link', { name: /Glúteo mayor/ }).click();
+  await expect(page.locator('[data-ready="true"] canvas')).toBeVisible({ timeout: 20_000 });
   await check('músculo');
   await openSection(page, 'Rutinas');
   await page.getByRole('link', { name: /Pierna y glúteo/ }).click();

@@ -270,10 +270,50 @@ test('agrega un ejercicio desde el cuerpo solo con el teclado', async ({ page })
   await expect(page.getByText('Agregaste Dominada a «Torso y pierna», Empuje.')).toBeVisible();
 });
 
+test('el cuerpo lleva del músculo a la animación del ejercicio', async ({ page }) => {
+  await open(page, 'Cuerpo');
+  await page.getByRole('button', { name: /^Cuádriceps/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Ejercicios' });
+  await expect(panel.getByRole('heading', { name: 'Cuádriceps' })).toBeVisible();
+  await panel.getByLabel('Equipo').selectOption({ label: 'Mancuernas' });
+  await expect(panel.getByRole('button', { name: /^Sentadilla con barra/ })).toBeHidden();
+  await panel.getByLabel('Equipo').selectOption({ index: 0 });
+  await panel.getByRole('button', { name: /^Sentadilla con barra/ }).click();
+  await expect(panel.getByRole('heading', { name: 'Errores comunes' })).toBeVisible();
+  await expect(page.getByLabel('Avance del movimiento')).toBeVisible();
+  await panel.getByRole('button', { name: 'Cuádriceps' }).first().click();
+  await panel.getByRole('button', { name: 'Cerrar y ver todo el cuerpo' }).click();
+  await expect(panel).toBeHidden();
+  await page.getByRole('button', { name: 'Ocultar la lista de músculos' }).click();
+  await expect(page.getByRole('navigation', { name: 'Músculos' })).toBeHidden();
+});
+
+test('el constructor de rutinas muestra cómo se hace un ejercicio', async ({ page }) => {
+  await page.route(/body-assets\/manifest\.json/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll('dominada', 'sin-animacion');
+    await route.fulfill({ response, body });
+  });
+  await open(page, 'Rutinas');
+  await page.getByRole('button', { name: 'Editar' }).first().click();
+  await page.getByRole('button', { name: 'Ver cómo se hace Sentadilla con barra' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sentadilla con barra' });
+  await expect(dialog.getByLabel('Avance del movimiento')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Ver cómo se hace Dominada' }).click();
+  const withoutAnimation = page.getByRole('dialog', { name: 'Dominada' });
+  await expect(withoutAnimation.getByText('Todavía no tiene animación.')).toBeVisible();
+  await expect(withoutAnimation.getByRole('heading', { name: 'Cómo se hace' })).toBeVisible();
+  await expect(withoutAnimation.locator('canvas')).toHaveCount(0);
+});
+
 test('las listas vacías explican el primer paso', async ({ page }) => {
   await open(page, 'Rutinas', 'vacio');
   await expect(page.getByText('Todavía no hay rutinas')).toBeVisible();
   await goTo(page, 'Cuerpo');
+  await page.getByRole('button', { name: 'Todos los ejercicios' }).click();
+  await page.getByRole('button', { name: /^Dominada/ }).click();
   await page.getByRole('button', { name: 'Agregar a una rutina' }).click();
   await expect(page.getByLabel('Nombre de la rutina')).toBeVisible();
 });

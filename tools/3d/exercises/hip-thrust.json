@@ -1,0 +1,141 @@
+{
+  "id": "hip-thrust",
+  "solver": "hip-thrust",
+  "equipment": [
+    {
+      "node": "barbell",
+      "as": "barbell"
+    },
+    {
+      "node": "bench",
+      "as": "bench",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0.70710678,
+        0,
+        0.70710678
+      ]
+    }
+  ],
+  "ready": true,
+  "view": "side",
+  "keyPhase": "pause",
+  "balanced": false,
+  "load": 0,
+  "contacts": [
+    {
+      "joint": "foot.L",
+      "to": "floor"
+    },
+    {
+      "joint": "foot.R",
+      "to": "floor"
+    },
+    {
+      "joint": "hand.L",
+      "to": "barbell"
+    },
+    {
+      "joint": "hand.R",
+      "to": "barbell"
+    }
+  ],
+  "cameras": [
+    {
+      "azimuth": -55,
+      "elevation": 14,
+      "distance": 3.8,
+      "target": [
+        0,
+        0.4,
+        0.3
+      ]
+    },
+    {
+      "azimuth": -90,
+      "elevation": 6,
+      "distance": 3.8,
+      "target": [
+        0,
+        0.4,
+        0.3
+      ]
+    },
+    {
+      "azimuth": 20,
+      "elevation": 12,
+      "distance": 3.8,
+      "target": [
+        0,
+        0.4,
+        0.3
+      ]
+    },
+    {
+      "azimuth": -140,
+      "elevation": 20,
+      "distance": 3.8,
+      "target": [
+        0,
+        0.4,
+        0.3
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "phase": "brace",
+      "seconds": 0.45,
+      "to": 0,
+      "curve": "steady",
+      "air": 1
+    },
+    {
+      "phase": "concentric",
+      "seconds": 1.0,
+      "to": 1,
+      "curve": "driven",
+      "air": 0.3
+    },
+    {
+      "phase": "pause",
+      "seconds": 0.7,
+      "to": 1,
+      "curve": "steady",
+      "air": 0
+    },
+    {
+      "phase": "eccentric",
+      "seconds": 1.6,
+      "to": 0,
+      "curve": "controlled",
+      "air": 0.6
+    }
+  ],
+  "parameters": {
+    "stanceWidth": 0.32,
+    "toeOut": 12,
+    "feetPlace": 0.8,
+    "backHeight": 1.2,
+    "pitch": [
+      -42,
+      -90
+    ],
+    "tuck": 5,
+    "neck": [
+      10,
+      36
+    ],
+    "barSeat": [
+      0,
+      0.885,
+      0.2
+    ],
+    "gripWidth": 0.8
+  }
+}

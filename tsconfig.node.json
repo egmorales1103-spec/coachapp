@@ -15,5 +15,5 @@
     "noEmit": true
   },
   "include": ["src/main", "src/preload", "src/server", "src/shared", "tests", "*.config.ts"],
-  "exclude": ["tests/client-*.test.ts"]
+  "exclude": ["tests/client-*.test.ts", "tests/body-*.test.ts"]
 }

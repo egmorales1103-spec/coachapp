@@ -456,6 +456,8 @@ it('con el acceso apagado quedan el cuerpo y las plantillas, sin nada de cliente
   await expect(button(page, 'Rutina sin clientes')).toBeVisible();
   await expect(button(page, /^Asignar/)).toBeHidden();
   await app.goTo('Cuerpo');
+  await page.getByRole('button', { name: /^Cuádriceps/ }).click();
+  await page.getByRole('button', { name: /^Sentadilla con barra/ }).click();
   await button(page, 'Agregar a una rutina').click();
   await button(page, 'Agregar').click();
   await expect(page.getByText(/^Agregaste /)).toBeVisible();
@@ -465,4 +467,24 @@ it('con el acceso apagado quedan el cuerpo y las plantillas, sin nada de cliente
   await app.openContact(CLIENT);
   await expect(page.getByRole('heading', { name: 'Membresías y cobros' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Espacio del cliente' })).toBeHidden();
+});
+
+it('el cuerpo y la sentadilla se dibujan en 3D dentro de la app', async ({
+  installApp,
+}, testInfo) => {
+  const app = installApp();
+  await openNewInstallation(app, null);
+  const { page } = app;
+  const isDrawn = page.locator('[data-ready="true"] canvas');
+  await app.goTo('Cuerpo');
+  await expect(isDrawn).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: /^Cuádriceps/ }).click();
+  await page.waitForTimeout(2_000);
+  await page.screenshot({ path: testInfo.outputPath('cuerpo-electron.png') });
+  await page.getByRole('button', { name: /^Sentadilla con barra/ }).click();
+  await expect(page.getByLabel('Avance del movimiento')).toBeVisible();
+  await expect(isDrawn).toBeVisible();
+  await page.waitForTimeout(2_300);
+  await page.screenshot({ path: testInfo.outputPath('sentadilla-electron.png') });
+  expect(app.problems).toEqual([]);
 });

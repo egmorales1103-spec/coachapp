@@ -3,7 +3,7 @@ import type { MuscleId } from '../../shared/platform/muscles';
 
 export interface BodyViewerProps {
   selectedMuscle: MuscleId | null;
-  onSelectMuscle: (muscle: MuscleId) => void;
+  onSelectMuscle: (muscle: MuscleId | null) => void;
 }
 
 export interface ExerciseViewerProps {

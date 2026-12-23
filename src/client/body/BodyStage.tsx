@@ -33,7 +33,7 @@ class ViewerBoundary extends Component<{ children: ReactNode }, { hasFailed: boo
 
 interface BodyStageProps {
   selectedMuscle: MuscleId | null;
-  onSelectMuscle: (muscle: MuscleId) => void;
+  onSelectMuscle: (muscle: MuscleId | null) => void;
 }
 
 export function BodyStage(props: BodyStageProps) {

@@ -3,14 +3,13 @@ import type { Exercise } from '../../shared/platform/exercises';
 import { findMuscle, type Muscle } from '../../shared/platform/muscles';
 import { ExerciseSheet, equipmentNames, levelName } from '../exercises/ExerciseSheet';
 import { countOf } from '../format';
-import { useMediaQuery, WIDE_QUERY } from '../shell/client-context';
 import { goTo } from '../shell/route';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { PillGroup } from '../ui/PillGroup';
 import { ActionRow, LinkRow } from '../ui/Row';
-import { BackLink, SplitView } from '../ui/SplitView';
+import { BackLink } from '../ui/SplitView';
 import { List, Section } from '../ui/Surface';
 import styles from './BodyScreen.module.css';
 import { BodyStage } from './BodyStage';
@@ -48,7 +47,7 @@ function Filters({ filter, onChange }: FilterProps) {
   );
 }
 
-function MuscleList({ filter, selected }: { filter: BodyFilter; selected: Muscle | null }) {
+function MuscleList({ filter }: { filter: BodyFilter }) {
   return muscleGroups(filter).map((group) => (
     <Section key={group.id} title={group.name}>
       <List>
@@ -56,7 +55,6 @@ function MuscleList({ filter, selected }: { filter: BodyFilter; selected: Muscle
           <LinkRow
             key={muscle.id}
             href={`#/cuerpo/${muscle.id}`}
-            isSelected={muscle.id === selected?.id}
             title={muscle.name}
             detail={
               exerciseCount === 0
@@ -119,61 +117,38 @@ function MuscleExercises({ muscle, filter, onChange }: { muscle: Muscle } & Filt
 
 export function BodyScreen({ muscleId }: { muscleId: string | null }) {
   const [filter, setFilter] = useState(NO_FILTER);
-  const isWide = useMediaQuery(WIDE_QUERY);
   const chosen = muscleId ? (findMuscle(muscleId) ?? null) : null;
-  const filters = <Filters filter={filter} onChange={setFilter} />;
-  const stage = (
-    <BodyStage
-      selectedMuscle={chosen?.id ?? null}
-      onSelectMuscle={(muscle) => goTo('cuerpo', muscle)}
-    />
-  );
-
-  if (isWide) {
-    const shown = chosen ?? findMuscle('pectoralis-major') ?? null;
-    return (
-      <>
-        <ScreenHeader title="Cuerpo" subtitle="Elegí un músculo y mirá con qué se trabaja." />
-        {filters}
-        <SplitView
-          list={<MuscleList filter={filter} selected={shown} />}
-          detail={
-            <>
-              {stage}
-              {shown && (
-                <div className={styles.muscle}>
-                  <h2>{shown.name}</h2>
-                  <p>{shown.action}</p>
-                  <MuscleExercises muscle={shown} filter={filter} onChange={setFilter} />
-                </div>
-              )}
-            </>
-          }
-        />
-      </>
-    );
-  }
-  if (chosen) {
-    return (
-      <>
-        <BackLink href="#/cuerpo" label="Cuerpo" />
-        <ScreenHeader key={chosen.id} title={chosen.name} subtitle={chosen.action} />
-        <MuscleExercises muscle={chosen} filter={filter} onChange={setFilter} />
-      </>
-    );
-  }
   return (
-    <>
-      <ScreenHeader
-        key="list"
-        title="Cuerpo"
-        subtitle="Elegí un músculo y mirá con qué se trabaja."
-      />
-      {stage}
-      {filters}
-      <div className={styles.groups}>
-        <MuscleList filter={filter} selected={null} />
+    <div className={styles.screen}>
+      <div className={styles.header}>
+        {chosen && <BackLink href="#/cuerpo" label="Cuerpo" />}
+        <ScreenHeader
+          key={chosen?.id ?? 'list'}
+          title={chosen?.name ?? 'Cuerpo'}
+          subtitle={chosen?.action ?? 'Elegí un músculo y mirá con qué se trabaja.'}
+        />
       </div>
-    </>
+      <div className={styles.stage}>
+        <BodyStage
+          selectedMuscle={chosen?.id ?? null}
+          onSelectMuscle={(muscle) => goTo('cuerpo', muscle ?? undefined)}
+        />
+      </div>
+      <div className={styles.side}>
+        {chosen ? (
+          <div className={styles.groups}>
+            <MuscleExercises muscle={chosen} filter={filter} onChange={setFilter} />
+            <Filters filter={filter} onChange={setFilter} />
+          </div>
+        ) : (
+          <>
+            <Filters filter={filter} onChange={setFilter} />
+            <div className={styles.groups}>
+              <MuscleList filter={filter} />
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
