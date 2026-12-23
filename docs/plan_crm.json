@@ -1023,7 +1023,7 @@
       "workstream": "entrega_0",
       "jornada": null,
       "title": "T-04 Crear el tablero y cargar las Entregas 0 y 1",
-      "description": "Crear el tablero (Por definir, Lista, En curso con límite 2, En revisión con límite 3, Integrada y Entregada) y cargar las Entregas 0 y 1. Depende de: aprobación del plan. Sin fecha propia: se entrega con E0 Cimientos (referencia 2026-11-29). Estado actual: Tablero creado (GitHub Projects n.º 5). Falta fijar a mano los límites de columna y confirmar el agrupamiento por estado.",
+      "description": "Crear el tablero (Por definir, Lista, En curso con límite 2, En revisión con límite 3, Integrada y Entregada) y cargar las Entregas 0 y 1. Depende de: aprobación del plan. Sin fecha propia: se entrega con E0 Cimientos (referencia 2026-11-29). Estado actual (23 dic 2026): el tablero (GitHub Projects n.º 5) tiene las 6 columnas correctas y las 22 tareas de las Entregas 0 y 1 ya cargadas (T-01 a T-22). Falta solo fijar a mano el límite numérico de «En curso» (2) y «En revisión» (3): la API/CLI de GitHub Projects no expone esa configuración de la vista de tablero, solo el menú «…» de la cabecera de columna en la web.",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
