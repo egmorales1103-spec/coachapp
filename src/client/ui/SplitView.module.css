@@ -1,0 +1,29 @@
+.split {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: var(--esp-6);
+  align-items: start;
+}
+
+.list,
+.detail {
+  display: grid;
+  gap: var(--esp-6);
+  min-width: 0;
+}
+
+.detail {
+  position: sticky;
+  top: 40px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque);
+  margin: calc(var(--esp-2) * -1) 0 var(--esp-2) -6px;
+  padding-right: var(--esp-3);
+  border-radius: var(--radio-m);
+  color: var(--color-texto-2);
+  font-weight: 500;
+}

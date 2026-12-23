@@ -1,0 +1,47 @@
+.terms {
+  display: grid;
+  gap: var(--esp-5);
+  margin-bottom: var(--esp-5);
+}
+
+.terms li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--esp-4);
+}
+
+.terms svg {
+  margin-top: 1px;
+  color: var(--color-texto-2);
+}
+
+.terms h2 {
+  margin-bottom: var(--esp-1);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.terms p {
+  color: var(--color-texto-2);
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+
+.advice {
+  margin-bottom: var(--esp-5);
+}
+
+.actions {
+  display: grid;
+  gap: var(--esp-2);
+}
+
+.leaving {
+  display: grid;
+  gap: var(--esp-3);
+  margin-top: var(--esp-7);
+}
+
+.leaving h2 {
+  font-size: 1.0625rem;
+}

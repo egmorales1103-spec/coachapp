@@ -1,0 +1,17 @@
+.layout,
+.column {
+  display: grid;
+  gap: var(--esp-6);
+  align-content: start;
+  min-width: 0;
+}
+
+.column:empty {
+  display: none;
+}
+
+@media (min-width: 56.25em) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

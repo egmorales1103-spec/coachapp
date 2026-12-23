@@ -1,0 +1,83 @@
+.training {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+.card {
+  display: grid;
+  padding: var(--esp-5) var(--relleno) var(--relleno);
+  border-radius: var(--radio-xl);
+  background: var(--color-superficie-1);
+}
+
+.kicker {
+  margin-bottom: var(--esp-1);
+  color: var(--color-texto-2);
+  font-size: 0.9375rem;
+}
+
+.name {
+  margin-bottom: var(--esp-2);
+  font-size: 1.875rem;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.facts {
+  margin-bottom: var(--esp-5);
+  color: var(--color-texto-2);
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
+.look {
+  display: grid;
+  place-items: center;
+  min-height: var(--toque);
+  margin: var(--esp-2) 0 calc(var(--esp-2) * -1);
+  border-radius: var(--radio-l);
+  color: var(--color-texto-2);
+  font-weight: 500;
+}
+
+.progress {
+  width: 100%;
+  height: 6px;
+  margin: calc(var(--esp-3) * -1) 0 var(--esp-5);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radio-pildora);
+  background: var(--color-superficie-3);
+  appearance: none;
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--color-superficie-3);
+}
+
+.progress::-webkit-progress-value {
+  border-radius: var(--radio-pildora);
+  background: var(--color-texto);
+}
+
+.progress::-moz-progress-bar {
+  border-radius: var(--radio-pildora);
+  background: var(--color-texto);
+}
+
+@media (min-width: 56.25em) {
+  .card {
+    padding: var(--esp-6);
+  }
+
+  .name {
+    font-size: 2.25rem;
+  }
+}
+
+@media (hover: hover) {
+  .look:hover {
+    color: var(--color-texto);
+  }
+}

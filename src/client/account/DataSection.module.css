@@ -1,0 +1,16 @@
+.explanation {
+  display: grid;
+  gap: var(--esp-3);
+  color: var(--color-texto-2);
+}
+
+.steps {
+  display: grid;
+  gap: var(--esp-3);
+  padding-left: var(--esp-5);
+  list-style: decimal;
+}
+
+.steps li::marker {
+  color: var(--color-texto-2);
+}

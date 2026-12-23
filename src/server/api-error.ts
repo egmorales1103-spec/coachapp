@@ -3,7 +3,7 @@ import type { ApiFailure } from '../shared/platform/api';
 import type { Result } from '../shared/result';
 
 interface ApiErrorDetails {
-  extra?: Readonly<Record<string, number>>;
+  extra?: Readonly<Record<string, number | string>>;
   headers?: OutgoingHttpHeaders;
 }
 

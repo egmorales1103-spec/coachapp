@@ -1,0 +1,82 @@
+.row,
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--esp-3) var(--relleno);
+}
+
+.action {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--rapido) ease-out;
+}
+
+.action:active,
+.action[aria-current] {
+  background: var(--color-superficie-3);
+}
+
+.action:focus-visible {
+  border-radius: var(--radio-tarjeta);
+  box-shadow: inset 0 0 0 2px var(--color-acento);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-3);
+  color: var(--color-texto-2);
+}
+
+.text {
+  display: grid;
+  flex: 1 1 4.8rem;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--color-texto-2);
+  font-size: var(--texto-s);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: var(--esp-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-texto-3);
+}
+
+@media (hover: hover) {
+  .action:hover {
+    background: var(--color-superficie-2);
+  }
+
+  .action[aria-current]:hover {
+    background: var(--color-superficie-3);
+  }
+}

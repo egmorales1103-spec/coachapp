@@ -1,0 +1,116 @@
+.button,
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--rapido) ease-out,
+    background-color var(--rapido) ease-out;
+}
+
+.button {
+  gap: var(--esp-2);
+  min-height: var(--alto-control);
+  padding: var(--esp-2) var(--esp-5);
+  border-radius: var(--radio-l);
+  font: 600 var(--texto-base) / 1.25 var(--fuente);
+  text-align: center;
+}
+
+.button:active:enabled,
+.iconButton:active:enabled {
+  transform: scale(0.97);
+}
+
+.block {
+  width: 100%;
+  padding-inline: var(--esp-4);
+  overflow-wrap: anywhere;
+}
+
+.compact {
+  min-height: var(--toque);
+  padding-inline: 14px;
+  font-size: 0.9375rem;
+}
+
+.large {
+  min-height: 58px;
+  border-radius: var(--radio-tarjeta);
+  font-size: 1.125rem;
+}
+
+.primary {
+  background: var(--color-acento);
+  color: var(--color-sobre-acento);
+}
+
+.secondary {
+  background: var(--color-superficie-3);
+  color: var(--color-texto);
+}
+
+.quiet {
+  min-height: var(--toque);
+  padding-inline: var(--esp-3);
+  background: transparent;
+  color: var(--color-texto-2);
+}
+
+.danger {
+  background: var(--color-peligro-fondo);
+  color: var(--color-peligro);
+}
+
+.iconButton {
+  width: var(--toque);
+  height: var(--toque);
+  padding: 0;
+  border-radius: var(--radio-pildora);
+  background: var(--color-superficie-2);
+  color: var(--color-texto);
+}
+
+.button:disabled {
+  background: var(--color-superficie-2);
+  color: var(--color-texto-desactivado);
+  cursor: not-allowed;
+}
+
+.quiet:disabled {
+  background: transparent;
+}
+
+.button[aria-busy="true"] {
+  color: var(--color-texto-2);
+  cursor: progress;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (hover: hover) {
+  .primary:hover:enabled {
+    background: var(--color-acento-hover);
+  }
+
+  .secondary:hover:enabled,
+  .iconButton:hover:enabled {
+    background: var(--color-superficie-4);
+  }
+
+  .quiet:hover:enabled {
+    color: var(--color-texto);
+  }
+}

@@ -5,6 +5,9 @@ import {
   type ClientSpace,
   CONSENT_VERSION,
   type EventsAccepted,
+  type RedeemAccepted,
+  SPACE_HEADER,
+  SPACE_MISMATCH_CODE,
 } from '../shared/platform/api';
 import { parseEventBatch } from '../shared/platform/client-events';
 import { field } from '../shared/platform/input';
@@ -51,7 +54,20 @@ export function createClientRoutes({ client, originPolicy }: Services): Route[] 
     return token ? client.findSession(hashSecret(token), now.toISOString()) : undefined;
   };
 
-  const requireSession = ({ request, now }: RouteInput): ClientSession => {
+  const assertSpace = ({ request }: RouteInput, { spaceId }: ClientSession): void => {
+    const declared = request.headers[SPACE_HEADER];
+    const mayOmit = request.method === 'GET' && declared === undefined;
+    if (!mayOmit && declared !== spaceId) {
+      throw new ApiError(
+        409,
+        SPACE_MISMATCH_CODE,
+        'En este dispositivo se abrió otro espacio. No se guardó nada.',
+      );
+    }
+  };
+
+  const requireSession = (input: RouteInput): ClientSession => {
+    const { request, now } = input;
     const session = findSession(request, now);
     if (!session) {
       throw new ApiError(
@@ -60,6 +76,7 @@ export function createClientRoutes({ client, originPolicy }: Services): Route[] 
         'Tu acceso venció o fue retirado. Pedile un enlace nuevo a tu coach.',
       );
     }
+    assertSpace(input, session);
     return session;
   };
 
@@ -69,6 +86,7 @@ export function createClientRoutes({ client, originPolicy }: Services): Route[] 
         403,
         'consent-required',
         'Antes de ver tu espacio, leé cómo se guardan tus datos y aceptalo.',
+        { extra: { spaceId: session.spaceId } },
       );
     }
   };
@@ -119,22 +137,27 @@ export function createClientRoutes({ client, originPolicy }: Services): Route[] 
         if (!code.ok) throw rejectedCode();
         client.deleteExpiredSessions(now.toISOString());
         const token = createToken();
-        const outcome = client.redeem(hashSecret(code.value), findSession(request, now), {
+        const current = findSession(request, now);
+        const outcome = client.redeem(hashSecret(code.value), current, {
           tokenHash: hashSecret(token),
           now: now.toISOString(),
           expiresAt: sessionExpiry(now),
         });
         if (outcome === 'rejected') throw rejectedCode();
-        return outcome === 'kept'
-          ? EMPTY_REPLY
-          : { ...EMPTY_REPLY, headers: newCookie(request, token) };
+        const session =
+          outcome === 'kept' ? current : client.findSession(hashSecret(token), now.toISOString());
+        if (!session) throw new Error('El canje no dejó una sesión abierta');
+        return {
+          body: { spaceId: session.spaceId } satisfies RedeemAccepted,
+          headers: outcome === 'kept' ? {} : newCookie(request, token),
+        };
       },
     },
     sessionRoute(
       { method: 'GET', template: CLIENT_API.me, takesBody: false },
       requireConsent,
-      ({ clientId, consentVersion }) => ({
-        body: { consentVersion, ...client.readSpace(clientId) } satisfies ClientSpace,
+      ({ clientId, consentVersion, spaceId }) => ({
+        body: { spaceId, consentVersion, ...client.readSpace(clientId) } satisfies ClientSpace,
       }),
     ),
     sessionRoute(

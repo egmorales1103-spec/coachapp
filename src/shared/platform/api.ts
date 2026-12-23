@@ -31,6 +31,9 @@ export const CLIENT_API = {
   logout: '/api/client/logout',
 } as const;
 
+export const SPACE_HEADER = 'x-coachdesk-space';
+export const SPACE_MISMATCH_CODE = 'space-mismatch';
+
 export interface ApiFailure {
   error: { code: string; message: string };
 }
@@ -92,7 +95,20 @@ export interface RedeemRequest {
   code: string;
 }
 
+export interface RedeemAccepted {
+  spaceId: string;
+}
+
+export interface ConsentRequiredFailure extends ApiFailure {
+  spaceId: string;
+}
+
+export interface ConsentRequest {
+  version: number;
+}
+
 export interface ClientSpace {
+  spaceId: string;
   consentVersion: number | null;
   published: VersionedSnapshot | null;
   events: ClientEvent[];

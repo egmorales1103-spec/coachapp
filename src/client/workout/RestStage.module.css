@@ -1,0 +1,56 @@
+.rest {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+.clock {
+  position: relative;
+  width: min(100%, 300px, 40dvh);
+  margin: 0 auto var(--esp-3);
+}
+
+.clock svg {
+  display: block;
+  width: 100%;
+  transform: rotate(-90deg);
+}
+
+.track,
+.progress {
+  fill: none;
+  stroke-width: 10;
+}
+
+.track {
+  stroke: var(--color-superficie-2);
+}
+
+.progress {
+  stroke: var(--color-acento);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 220ms linear;
+}
+
+.reading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--color-texto-2);
+  text-align: center;
+}
+
+.time {
+  color: var(--color-texto);
+  font-size: clamp(56px, 11dvh, min(var(--texto-reloj), 25vw));
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--esp-3);
+}
