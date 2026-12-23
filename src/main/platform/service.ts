@@ -246,7 +246,10 @@ export function createPlatform({
       [IPC.programsSaveAsTemplate, (input) => saveProgramAsTemplateHandler(context, input)],
       [IPC.platformStatus, getStatus],
       [IPC.platformSync, syncNow],
-      [IPC.platformRename, (input) => renameCoachHandler(context, input, connection())],
+      [
+        IPC.platformRename,
+        thenSync((_context, input) => renameCoachHandler(context, input, connection())),
+      ],
       [IPC.platformActivity, () => getPlatformActivityHandler(context)],
       [IPC.platformClient, (input) => getClientSpaceHandler(context, input)],
       [IPC.platformInvite, invite],
