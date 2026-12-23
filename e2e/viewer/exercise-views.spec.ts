@@ -10,6 +10,7 @@ const COVERED_MUSCLE_PIXELS = 40;
 const CLOSE_TO_BEST = 0.85;
 const LEAST_PER_MUSCLE = 0.15;
 const BRIGHT = 62;
+const ABOVE_BACKGROUND = 48;
 
 async function open(page: Page, exerciseId: string): Promise<void> {
   await page.goto(`/?ejercicio=${exerciseId}`);
@@ -51,7 +52,7 @@ interface Area {
   bottom: number;
 }
 
-type PixelKind = 'bright' | 'highlighted';
+type PixelKind = 'bright' | 'content' | 'highlighted';
 
 const WHOLE: Area = { left: 0, right: 1, top: 0, bottom: 1 };
 
@@ -74,7 +75,9 @@ async function findPixels(page: Page, kind: PixelKind, area: Area) {
           const at = (y * width + x) * 4;
           const [red = 0, green = 0, blue = 0] = pixels.slice(at, at + 3);
           const isWanted =
-            wanted === 'bright' ? red >= bright : green >= red && green > 80 && blue < green * 0.75;
+            wanted === 'highlighted'
+              ? green >= red && green > 80 && blue < green * 0.75
+              : red >= bright;
           if (!isWanted) continue;
           count += 1;
           box.left = Math.min(box.left, x);
@@ -89,7 +92,7 @@ async function findPixels(page: Page, kind: PixelKind, area: Area) {
         height: (box.bottom - box.top) / height,
       };
     },
-    [image, kind, area, BRIGHT] as const,
+    [image, kind, area, kind === 'content' ? ABOVE_BACKGROUND : BRIGHT] as const,
   );
 }
 
@@ -107,13 +110,14 @@ test('la figura llena su cuadro', async ({ page, isMobile }) => {
   await open(page, isMobile ? 'abdominal-crunch' : 'curl-mancuernas');
   await page.getByRole('button', { name: 'Pausar' }).click();
   if (isMobile) {
-    const { width } = await findPixels(page, 'bright', {
+    const { width } = await findPixels(page, 'content', {
       left: 0,
       right: 1,
       top: 0.22,
       bottom: 0.85,
     });
     expect(width).toBeGreaterThan(0.7);
+    expect(width).toBeLessThan(0.98);
   } else {
     const { height } = await findPixels(page, 'bright', {
       left: 0.3,
