@@ -92,6 +92,19 @@
   max-width: 1480px;
 }
 
+.main[data-stage] {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 0;
+}
+
+.main[data-stage] > :not(:last-child) {
+  margin: var(--esp-4) var(--esp-4) 0;
+}
+
 @media (max-height: 760px) {
   .sidebar {
     gap: var(--esp-3);

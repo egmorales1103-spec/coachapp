@@ -456,6 +456,8 @@ it('con el acceso apagado quedan el cuerpo y las plantillas, sin nada de cliente
   await expect(button(page, 'Rutina sin clientes')).toBeVisible();
   await expect(button(page, /^Asignar/)).toBeHidden();
   await app.goTo('Cuerpo');
+  await page.getByRole('button', { name: /^Cuádriceps/ }).click();
+  await page.getByRole('button', { name: /^Sentadilla con barra/ }).click();
   await button(page, 'Agregar a una rutina').click();
   await button(page, 'Agregar').click();
   await expect(page.getByText(/^Agregaste /)).toBeVisible();

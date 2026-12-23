@@ -80,11 +80,17 @@
   scrollbar-width: thin;
 }
 
+.item {
+  display: flex;
+  align-items: center;
+}
+
 .exercise {
   display: flex;
   align-items: center;
+  flex: 1;
   gap: var(--esp-2);
-  width: 100%;
+  min-width: 0;
   padding: var(--esp-2);
   border: 0;
   border-radius: var(--radio-m);

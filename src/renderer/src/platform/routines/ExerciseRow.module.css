@@ -42,6 +42,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.open {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-s);
+  background: none;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--color-texto-3);
+  text-underline-offset: 3px;
+}
+
 .noteToggle {
   margin-left: 1.4em;
   padding: 0;

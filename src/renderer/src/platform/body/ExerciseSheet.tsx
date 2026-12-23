@@ -1,19 +1,25 @@
 import type { Exercise } from '../../../../shared/platform/exercises';
 import { findMuscle, type MuscleId } from '../../../../shared/platform/muscles';
 import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icon';
 import { equipmentLabel, levelLabel } from '../routines/exercise-library-view';
 import styles from './ExerciseSheet.module.css';
+import { ExerciseTechnique } from './ExerciseTechnique';
 
 type ExerciseSheetProps = {
   exercise: Exercise;
-  selectedMuscle: MuscleId | null;
+  backLabel: string;
+  note: string | null;
+  onBack: () => void;
   onSelectMuscle: (muscle: MuscleId) => void;
   onAddToRoutine: () => void;
 };
 
 export function ExerciseSheet({
   exercise,
-  selectedMuscle,
+  backLabel,
+  note,
+  onBack,
   onSelectMuscle,
   onAddToRoutine,
 }: ExerciseSheetProps) {
@@ -23,11 +29,7 @@ export function ExerciseSheet({
       <ul>
         {muscles.map((id) => (
           <li key={id}>
-            <button
-              type="button"
-              aria-pressed={id === selectedMuscle}
-              onClick={() => onSelectMuscle(id)}
-            >
+            <button type="button" onClick={() => onSelectMuscle(id)}>
               {findMuscle(id)?.name ?? id}
             </button>
           </li>
@@ -38,38 +40,26 @@ export function ExerciseSheet({
 
   return (
     <article className={styles.sheet} aria-labelledby="exercise-sheet-title">
+      <button type="button" className={styles.back} onClick={onBack}>
+        <Icon name="arrow-left" />
+        {backLabel}
+      </button>
       <header className={styles.header}>
-        <div>
-          <h2 id="exercise-sheet-title">{exercise.name}</h2>
-          <p>
-            {equipmentLabel(exercise)} · {levelLabel(exercise)}
-          </p>
-        </div>
-        <Button variant="primary" icon="plus" onClick={onAddToRoutine}>
-          Agregar a una rutina
-        </Button>
+        <h2 id="exercise-sheet-title" tabIndex={-1}>
+          {exercise.name}
+        </h2>
+        <p>
+          {equipmentLabel(exercise)} · {levelLabel(exercise)}
+        </p>
+        {note && <p className={styles.note}>{note}</p>}
       </header>
+      <Button variant="primary" icon="plus" onClick={onAddToRoutine}>
+        Agregar a una rutina
+      </Button>
+      <ExerciseTechnique exercise={exercise} />
       <div className={styles.muscles}>
         {muscleList('Músculos principales', exercise.primary)}
         {exercise.secondary.length > 0 && muscleList('También trabajan', exercise.secondary)}
-      </div>
-      <div className={styles.technique}>
-        <section>
-          <h3>Cómo se hace</h3>
-          <ol>
-            {exercise.steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-        </section>
-        <section>
-          <h3>Errores comunes</h3>
-          <ul>
-            {exercise.mistakes.map((mistake) => (
-              <li key={mistake}>{mistake}</li>
-            ))}
-          </ul>
-        </section>
       </div>
     </article>
   );

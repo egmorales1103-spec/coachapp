@@ -91,6 +91,7 @@ for (const viewport of SIZES) {
     .first()
     .click();
   await shot('cuerpo');
+  await page.getByRole('button', { name: /^Dominada/ }).click();
   await page.getByRole('button', { name: 'Agregar a una rutina' }).click();
   await page.getByLabel('Día', { exact: true }).waitFor();
   await shot('agregar');

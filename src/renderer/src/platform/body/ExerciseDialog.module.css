@@ -1,0 +1,22 @@
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--esp-5);
+}
+
+.stage {
+  height: min(760px, calc(100vh - 196px));
+  min-height: 300px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+@media (max-width: 860px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
