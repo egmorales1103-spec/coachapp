@@ -56,13 +56,13 @@ Las llamadas y los triángulos incluyen las sombras. El cuerpo quieto dibuja 0 c
 
 - En el escritorio, el cuerpo y los 14 ejercicios van a 60 cuadros por segundo. Cada cuadro cuesta de 2,7 a 3,6 ms en los ejercicios: queda margen de sobra.
 - El celular emulado promedia de 58 a 60. En algunas vistas hubo un cuadro suelto de 33 a 50 ms.
-- Sin límite, el ejercicio más pesado del celular emulado fue press-banca, con un p95 de 30,8 ms: por encima de 16,7 y por debajo de 33,3. En un teléfono más lento que el emulado, ese probablemente sería el primero en bajar de 60.
+- Los tiempos sin límite del celular emulado cambian mucho con la carga de la computadora (de 16 a 31 ms de p95 en el mismo ejercicio entre corridas), así que sirven como orden de magnitud y no para comparar ejercicios.
 - Sin límite, el escritorio tuvo cuadros aislados de 100 a 830 ms en ocho ejercicios. Con sincronía no aparecieron. No se investigó la causa.
 
 ## Límites de esta medición
 
 - El celular es **emulado**: pantalla de 390x844 y procesador frenado 4 veces, pero con la GPU de la computadora. No reemplaza la prueba en un teléfono real.
-- El nivel bajo del modelo no se midió: es el de teléfonos con poca memoria o con ahorro de datos.
+- El nivel bajo (teléfonos con poca memoria o ahorro de datos) se midió aparte, simulando 2 GB, en el cuerpo y 6 de los 14 ejercicios, tres corridas cada uno: 16,7 ms con sincronía (p95 17,1), primer cuadro entre 2,0 y 3,1 s, descarga de 2,5 a 2,7 MB y entre 115 y 243 mil triángulos.
 - La computadora no estaba dedicada: tenía otros programas abiertos y por momentos corrieron pruebas de otras tareas. El uso del procesador, mirado tres veces, estuvo entre 10 y 22 %.
 - El primer cuadro no incluye el tiempo de internet: los archivos salen del mismo equipo.
 - La memoria de la GPU no se midió: el navegador no la informa.
