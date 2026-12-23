@@ -10,7 +10,7 @@ npm run plataforma -- --solo-servidor   # sin abrir el escritorio
 npm run build:servidor                  # construye dist-plataforma/server
 ```
 
-`npm run plataforma` crea una clave al azar y una base nueva en una carpeta temporal. Al cerrar la app o con Ctrl+C termina sus procesos y borra esa carpeta.
+`npm run plataforma` crea una clave al azar y usa una carpeta temporal para la base del servidor y los datos del escritorio: no toca los datos de desarrollo. Al cerrar la app o con Ctrl+C termina sus procesos y borra esa carpeta.
 
 ## Variables
 

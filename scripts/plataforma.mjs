@@ -86,6 +86,7 @@ const startDesktop = (serverUrl, enrollmentKey) =>
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       COACHDESK_DATOS_FICTICIOS: '1',
+      COACHDESK_CARPETA_DATOS: join(dataFolder, 'escritorio'),
       COACHDESK_ACCESO_CLIENTES: '1',
       COACHDESK_SERVIDOR_URL: serverUrl,
       COACHDESK_CLAVE_INSCRIPCION: enrollmentKey,
