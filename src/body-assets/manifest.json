@@ -502,6 +502,87 @@
       "balanced": true,
       "load": 0.4
     },
+    "flexion": {
+      "file": "exercises/flexion.glb",
+      "duration": 3.65,
+      "ready": true,
+      "keyPoses": [0, 2.05],
+      "view": "side",
+      "phases": [
+        {
+          "phase": "brace",
+          "start": 0,
+          "end": 0.35
+        },
+        {
+          "phase": "eccentric",
+          "start": 0.35,
+          "end": 2.05
+        },
+        {
+          "phase": "pause",
+          "start": 2.05,
+          "end": 2.25
+        },
+        {
+          "phase": "concentric",
+          "start": 2.25,
+          "end": 3.25
+        },
+        {
+          "phase": "exhale",
+          "start": 3.25,
+          "end": 3.65
+        }
+      ],
+      "equipment": [],
+      "cameras": [
+        {
+          "azimuth": -55,
+          "elevation": 14,
+          "distance": 3.9,
+          "target": [0, 0.3, 0.75]
+        },
+        {
+          "azimuth": -90,
+          "elevation": 5,
+          "distance": 3.9,
+          "target": [0, 0.3, 0.75]
+        },
+        {
+          "azimuth": 20,
+          "elevation": 12,
+          "distance": 3.9,
+          "target": [0, 0.3, 0.75]
+        },
+        {
+          "azimuth": -140,
+          "elevation": 20,
+          "distance": 3.9,
+          "target": [0, 0.3, 0.75]
+        }
+      ],
+      "contacts": [
+        {
+          "joint": "toes.L",
+          "to": "floor"
+        },
+        {
+          "joint": "toes.R",
+          "to": "floor"
+        },
+        {
+          "joint": "hand.L",
+          "to": "floor"
+        },
+        {
+          "joint": "hand.R",
+          "to": "floor"
+        }
+      ],
+      "balanced": false,
+      "load": 0
+    },
     "hip-thrust": {
       "file": "exercises/hip-thrust.glb",
       "duration": 3.75,
