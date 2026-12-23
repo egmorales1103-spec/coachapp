@@ -4,7 +4,8 @@ import type { VersionedSnapshot } from './snapshot';
 export const API_VERSION = 1;
 export const CONSENT_VERSION = 1;
 export const EVENTS_PAGE_SIZE = 100;
-export const MAX_REQUEST_BYTES = 1_000_000;
+export const MAX_REQUEST_BYTES = 1_500_000;
+export const EVENTS_BATCH_BYTES = 500_000;
 
 export const COACH_API = {
   enroll: '/api/coach/enroll',

@@ -38,8 +38,8 @@ Tres piezas en un mismo repositorio, que comparten tipos, validaciones y diseño
 - **Cliente:** cookie de sesión `HttpOnly`, `SameSite=Strict` y `Secure` fuera de desarrollo. El servidor guarda solo la huella SHA-256. El cliente sale de la sesión, **nunca de la petición**: no existe una ruta de cliente que reciba un identificador de otra persona.
 - **Coach:** un token aleatorio de 256 bits por instalación, guardado en la base cifrada del coach y como huella en el servidor. Toda consulta filtra por el espacio de trabajo de ese token.
 - **Invitación:** 16 caracteres al azar (80 bits), vence en 72 horas, sirve hasta en 3 dispositivos y se puede revocar. Tres, porque en iPhone el navegador y la app instalada no comparten sesión. El código viaja en el fragmento del enlace (`#codigo=`), que el navegador no envía al servidor ni queda en sus registros.
-- Revocar cierra las sesiones y borra del servidor la publicación y los registros de ese cliente.
-- Límite de intentos por dirección, cuerpo máximo de 1 MB, comprobación de origen en cada escritura y ningún dato personal en los registros.
+- Revocar cierra las sesiones y borra del servidor la publicación y los registros de ese cliente. Antes, el escritorio baja los registros que le faltan. El servidor recuerda solo el identificador revocado y responde 410 si alguien vuelve a publicarlo: así, restaurar un respaldo viejo no resucita los datos de quien pidió borrarlos. Volver a invitar crea un identificador nuevo.
+- Límite de intentos por dirección, cuerpo máximo de 1,5 MB, comprobación de origen en cada escritura y ningún dato personal en los registros.
 
 ### Encendido
 
@@ -63,4 +63,4 @@ El acceso de clientes está **apagado por defecto**. Se enciende solo con `COACH
 - El servidor puede leer lo publicado. Antes de usar datos reales hacen falta HTTPS, disco cifrado y el criterio de D18 y D32.
 - `platform_settings.server_token` viaja en los respaldos del coach, que están cifrados.
 - Si el coach revoca y vuelve a invitar, el cliente empieza sin historial en el servidor. El historial del coach se conserva.
-- La migración 5 agrega cinco tablas y no toca las existentes. No siembra filas, porque el arranque cifrado decide si una base tiene datos contando filas.
+- La migración 5 agrega seis tablas y no toca las existentes. No siembra filas, porque el arranque cifrado decide si una base tiene datos contando filas.
