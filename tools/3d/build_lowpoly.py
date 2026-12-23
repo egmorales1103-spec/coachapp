@@ -1,0 +1,201 @@
+import argparse
+from pathlib import Path
+
+import bpy
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+
+import mesh_ops as ops
+
+BUDGET = {
+    'muscle': 82000, 'passive.muscles': 14000, 'passive.tendons': 5000, 'passive.bones': 10000,
+    'passive.fascia': 7000, 'head': 10000, 'hand': 5200, 'foot': 4200,
+}
+TEXEL_DENSITY = {'passive.bones': 0.45, 'passive.fascia': 0.16, 'passive.skin': 0.4, 'passive.tendons': 0.7,
+                 'passive.muscles': 0.75}
+HIDDEN_DENSITY = 0.28
+
+
+def budget_key(node, name):
+    if node == 'passive.skin':
+        return name
+    return node if node in BUDGET else 'muscle'
+
+
+def to_blender(points):
+    return np.stack([points[:, 0], -points[:, 2], points[:, 1]], axis=1)
+
+
+def from_blender(points):
+    return np.stack([points[:, 0], points[:, 2], -points[:, 1]], axis=1)
+
+
+def create_object(name, points, triangles, colors=None):
+    mesh = bpy.data.meshes.new(name)
+    mesh.vertices.add(len(points))
+    mesh.vertices.foreach_set('co', to_blender(points).ravel().astype(np.float32))
+    mesh.loops.add(triangles.size)
+    mesh.loops.foreach_set('vertex_index', triangles.ravel().astype(np.int32))
+    mesh.polygons.add(len(triangles))
+    mesh.polygons.foreach_set('loop_start', np.arange(0, triangles.size, 3, dtype=np.int32))
+    mesh.update(calc_edges=True)
+    mesh.polygons.foreach_set('use_smooth', np.ones(len(triangles), dtype=bool))
+    if colors is not None:
+        linear = np.where(colors < 0.04045, colors / 12.92, ((colors + 0.055) / 1.055) ** 2.4)
+        layer = mesh.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT')
+        layer.data.foreach_set('color', np.c_[linear, np.ones(len(linear))].ravel().astype(np.float32))
+    body = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(body)
+    return body
+
+
+def read_mesh(mesh):
+    points = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertices.foreach_get('co', points)
+    corners = np.empty(len(mesh.loops), dtype=np.int32)
+    mesh.loops.foreach_get('vertex_index', corners)
+    return from_blender(points.reshape(-1, 3).astype(np.float64)), corners.reshape(-1, 3).astype(np.int64)
+
+
+def select_only(*bodies):
+    bpy.ops.object.select_all(action='DESELECT')
+    for body in bodies:
+        body.select_set(True)
+    bpy.context.view_layer.objects.active = bodies[0]
+
+
+def decimate(points, triangles, target):
+    body = create_object('source', ops.taubin(points, triangles, 8), triangles)
+    select_only(body)
+    modifier = body.modifiers.new('decimate', 'DECIMATE')
+    modifier.ratio = min(1.0, target / len(triangles))
+    modifier.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+    result = read_mesh(body.data)
+    mesh = body.data
+    bpy.data.objects.remove(body)
+    bpy.data.meshes.remove(mesh)
+    return result
+
+
+def scene_caster(parts):
+    pieces, faces, offset = [], [], 0
+    for part in parts:
+        sides = [1.0] if part['central'] else [1.0, -1.0]
+        for side in sides:
+            pieces.append(part['points'] * [side, 1, 1])
+            faces.append(part['triangles'] + offset)
+            offset += len(part['points'])
+    return ops.caster(np.concatenate(pieces), np.concatenate(faces))
+
+
+def face_visibility(points, triangles, intersector, samples):
+    normals = ops.face_normals(points, triangles)
+    areas = np.linalg.norm(normals, axis=1) / 2
+    normals = normals / np.maximum(areas[:, None] * 2, 1e-20)
+    return ops.openness(points[triangles].mean(axis=1), normals, intersector, samples=samples), areas
+
+
+def island_labels(corners, uvs):
+    keys = np.concatenate([corners.reshape(-1, 1).astype(np.float64), np.round(uvs * 1e6)], axis=1)
+    _, inverse = np.unique(keys, axis=0, return_inverse=True)
+    linked = inverse.reshape(-1, 3)
+    edges = np.concatenate([linked[:, [0, 1]], linked[:, [1, 2]]])
+    size = inverse.max() + 1
+    graph = coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), shape=(size, size))
+    _, labels = connected_components(graph, directed=False)
+    return labels[linked[:, 0]]
+
+
+def unwrap(body, node, visibility, areas):
+    select_only(body)
+    points, triangles = read_mesh(body.data)
+    relaxed = ops.smooth_values(points, triangles, 60)
+    body.data.vertices.foreach_set('co', to_blender(relaxed).ravel().astype(np.float32))
+    body.data.update()
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=1.48, island_margin=0.0, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    body.data.vertices.foreach_set('co', to_blender(points).ravel().astype(np.float32))
+    body.data.update()
+    layer = body.data.uv_layers.active.data
+    uvs = np.empty(len(layer) * 2, dtype=np.float32)
+    layer.foreach_get('uv', uvs)
+    uvs = uvs.reshape(-1, 2).astype(np.float64)
+    _, corners = read_mesh(body.data)
+    labels = island_labels(corners, uvs)
+    triangles = uvs.reshape(-1, 3, 2)
+    first, second = triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]
+    uv_area = np.abs(first[:, 0] * second[:, 1] - first[:, 1] * second[:, 0]) / 2
+    count = labels.max() + 1
+    world = np.bincount(labels, weights=areas, minlength=count)
+    flat = np.bincount(labels, weights=uv_area, minlength=count)
+    seen = np.bincount(labels, weights=areas * visibility, minlength=count) / np.maximum(world, 1e-20)
+    density = TEXEL_DENSITY.get(node, 1.0) * (HIDDEN_DENSITY + (1 - HIDDEN_DENSITY) * ops.smoothstep(0.0, 0.10, seen))
+    scale = np.sqrt(world / np.maximum(flat, 1e-20)) * density
+    columns = np.arange(count) % 97
+    triangles = triangles * scale[labels][:, None, None] + columns[labels][:, None, None]
+    layer.foreach_set('uv', triangles.reshape(-1).astype(np.float32))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('high', type=Path)
+    parser.add_argument('output', type=Path)
+    arguments = parser.parse_args()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    files = sorted(arguments.high.glob('*.npz'))
+    parts = []
+    for file in files:
+        data = np.load(file)
+        part = {'file': file.stem, 'node': str(data['node']), 'name': str(data['name']), 'central': bool(data['central'])}
+        part['points'] = data['points'].astype(np.float64)
+        part['triangles'] = data['triangles'].astype(np.int64)
+        parts.append(part)
+    intersector = scene_caster(parts)
+    shares = {}
+    for part in parts:
+        step = max(1, len(part['triangles']) // 6000)
+        seen, areas = face_visibility(part['points'], part['triangles'][::step], intersector, 24)
+        weight = float((areas * (0.22 + ops.smoothstep(0.0, 0.08, seen))).sum() * step)
+        part['share'] = weight
+        key = budget_key(part['node'], part['name'])
+        shares[key] = shares.get(key, 0.0) + weight
+    del intersector
+    bodies = []
+    for part in parts:
+        key = budget_key(part['node'], part['name'])
+        target = max(80 if key == 'passive.bones' else 160, int(BUDGET[key] * part['share'] / shares[key]))
+        part['points'], part['triangles'] = decimate(part['points'], part['triangles'], target)
+    intersector = scene_caster(parts)
+    for part in parts:
+        seen, areas = face_visibility(part['points'], part['triangles'], intersector, 48)
+        body = create_object(part['file'], part['points'], part['triangles'])
+        body['node'], body['part'], body['central'] = part['node'], part['name'], part['central']
+        unwrap(body, part['node'], seen, areas)
+        bodies.append(body)
+        print(part['file'], len(part['triangles']), flush=True)
+    select_only(*bodies)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=0.0009, shape_method='CONVEX')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    arguments.output.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(arguments.output.resolve()))
+    uvs = []
+    for body in bodies:
+        layer = body.data.uv_layers.active.data
+        flat = np.empty(len(layer) * 2, dtype=np.float32)
+        layer.foreach_get('uv', flat)
+        uvs.append(flat.reshape(-1, 3, 2))
+    joined = np.concatenate(uvs)
+    first, second = joined[:, 1] - joined[:, 0], joined[:, 2] - joined[:, 0]
+    islands = sum(len(np.unique(island_labels(read_mesh(body.data)[1], uv.reshape(-1, 2)))) for body, uv in zip(bodies, uvs))
+    print('islands', islands, 'triangles', len(joined), 'uv usage', np.abs(first[:, 0] * second[:, 1] - first[:, 1] * second[:, 0]).sum() / 2)
+
+
+if __name__ == '__main__':
+    main()

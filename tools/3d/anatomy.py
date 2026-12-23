@@ -116,7 +116,7 @@ BONE = re.compile(
     r'vertebra$|^atlas$|^axis$|intervertebral disk|costal cartilage|\brib$|manubrium|sternum|xiphoid|sacrum|hip bone'
     r'|clavicle|scapula$|humerus|radius$|ulna$|scaphoid|lunate|triquetral|pisiform|trapezium$|trapezoid$|capitate'
     r'|hamate|metacarpal|phalanx|femur|patella|tibia$|fibula$|talus|calcaneus|cuneiform bone|navicular|cuboid'
-    r'|metatarsal|mandible|maxilla|\bbone$|vomer|ethmoid|tooth|hyoid|nasal concha|thyroid cartilage|sesamoid'
+    r'|metatarsal|mandible|maxilla|\bbone$|vomer|ethmoid|tooth|^hyoid|nasal concha|thyroid cartilage|sesamoid'
 )
 
 
