@@ -25,4 +25,17 @@ describe('carpeta de datos', () => {
       }),
     ).toBe(development);
   });
+
+  it('en desarrollo nunca abre la carpeta de la app instalada', () => {
+    const installed = join(appDataPath, 'coachapp');
+    for (const path of [installed, `${installed}/`, join(installed, 'x', '..')]) {
+      expect(
+        resolveDataFolder({
+          appDataPath,
+          isPackaged: false,
+          env: { [DATA_FOLDER_VARIABLE]: path },
+        }),
+      ).toBe(join(appDataPath, 'coachapp-dev'));
+    }
+  });
 });

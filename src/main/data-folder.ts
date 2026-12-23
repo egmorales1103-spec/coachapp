@@ -1,4 +1,4 @@
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { DATA_FOLDER } from '../shared/app-config';
 
 export const DATA_FOLDER_VARIABLE = 'COACHDESK_CARPETA_DATOS';
@@ -10,7 +10,9 @@ export interface DataFolderSource {
 }
 
 export function resolveDataFolder({ appDataPath, isPackaged, env }: DataFolderSource): string {
-  if (isPackaged) return join(appDataPath, DATA_FOLDER);
+  const installedFolder = join(appDataPath, DATA_FOLDER);
+  if (isPackaged) return installedFolder;
   const chosen = env[DATA_FOLDER_VARIABLE];
-  return chosen && isAbsolute(chosen) ? chosen : join(appDataPath, `${DATA_FOLDER}-dev`);
+  const isUsable = chosen && isAbsolute(chosen) && relative(installedFolder, chosen) !== '';
+  return isUsable ? chosen : join(appDataPath, `${DATA_FOLDER}-dev`);
 }
