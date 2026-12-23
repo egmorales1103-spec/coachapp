@@ -5,6 +5,6 @@
     "types": ["vite/client", "node"],
     "jsx": "react-jsx"
   },
-  "include": ["src/client", "tests/client-*.test.ts", "e2e/client", "e2e/platform"],
+  "include": ["src/client", "tests/client-*.test.ts", "e2e/client", "e2e/client-platform"],
   "exclude": ["src/client/service-worker.ts"]
 }

@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: import.meta.dirname,
-  outputDir: '../../test-results/platform',
+  outputDir: '../../test-results/client-platform',
   workers: 1,
   timeout: 90_000,
   expect: { timeout: 10_000 },
