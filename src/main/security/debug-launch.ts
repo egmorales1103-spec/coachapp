@@ -1,4 +1,12 @@
-export const DEBUGGING_SWITCHES = ['remote-debugging-port', 'remote-debugging-pipe'] as const;
+export const DEBUGGING_SWITCHES = [
+  'remote-debugging-port',
+  'remote-debugging-pipe',
+  'gpu-launcher',
+  'renderer-cmd-prefix',
+  'utility-cmd-prefix',
+  'browser-subprocess-path',
+  'no-sandbox',
+] as const;
 
 const SWITCH_PATTERN = new RegExp(`^(?:--|-|/)(?:${DEBUGGING_SWITCHES.join('|')})(?:=|$)`, 'i');
 
