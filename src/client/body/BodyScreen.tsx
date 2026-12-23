@@ -161,7 +161,9 @@ export function BodyScreen({ muscleId }: { muscleId: string | null }) {
         title={chosen?.name ?? 'Cuerpo'}
         subtitle={chosen?.action ?? 'Elegí un músculo y mirá con qué se trabaja.'}
       />
-      <div key="stage">{stage}</div>
+      <div key="stage" className={styles.phoneStage}>
+        {stage}
+      </div>
       {chosen ? (
         <MuscleExercises muscle={chosen} filter={filter} onChange={setFilter} />
       ) : (

@@ -31,6 +31,7 @@ async function removeOldCaches(): Promise<void> {
 }
 
 async function removeOldModels(): Promise<void> {
+  if (!(await caches.has(MODEL_CACHE))) return;
   const cache = await caches.open(MODEL_CACHE);
   const saved = await cache.keys();
   await Promise.all(

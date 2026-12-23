@@ -4,21 +4,10 @@ import {
   fakeInvitationPath,
   OTHER_FAKE_CODE,
 } from '../../tests/support/fake-client-platform';
-import { enterWithLink, expect, openSection, test } from './client-test';
+import { enterWithLink, expect, openSection, test, waitForOfflineReady } from './client-test';
 
 const eventsOf = (platform: { clients: Map<string, { events: { type: string }[] }> }) =>
   platform.clients.get(FAKE_CODE)?.events ?? [];
-
-async function waitForOfflineReady(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) {
-      await new Promise((resolve) =>
-        navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }),
-      );
-    }
-  });
-}
 
 const progressText = (page: Page, done: number) =>
   page.getByText(`${done} de 16 series`, { exact: true });

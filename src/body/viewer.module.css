@@ -149,6 +149,15 @@
   white-space: nowrap;
 }
 
+.hiddenText button {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
 .notice {
   position: absolute;
   right: 0;
@@ -231,7 +240,7 @@
 
 .segment {
   min-width: 44px;
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 var(--esp-3);
   border-radius: var(--radio-pildora);
   background: transparent;
@@ -248,7 +257,7 @@
 }
 
 .chip {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: var(--radio-pildora);
   background: var(--color-superficie-3);
@@ -265,8 +274,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-radius: 50%;
   background: var(--color-superficie-3);
@@ -301,7 +310,7 @@
 }
 
 .quietButton {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--esp-1);
   border-radius: var(--radio-s);
   background: none;
@@ -514,23 +523,6 @@
 
   .timeline {
     flex-basis: 60%;
-  }
-}
-
-@media (pointer: coarse) {
-  .segment {
-    min-height: 40px;
-  }
-
-  .round,
-  .chip,
-  .quietButton {
-    min-height: 44px;
-  }
-
-  .round {
-    width: 44px;
-    height: 44px;
   }
 }
 

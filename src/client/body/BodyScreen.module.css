@@ -1,3 +1,7 @@
+.phoneStage {
+  margin-bottom: var(--esp-5);
+}
+
 .filters,
 .groups,
 .exercises,
