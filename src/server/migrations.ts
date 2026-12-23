@@ -24,6 +24,13 @@ CREATE TABLE clients (
   CHECK ((consent_version IS NULL) = (consented_at IS NULL))
 );
 
+CREATE TABLE revoked_clients (
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  uid TEXT NOT NULL CHECK (length(uid) = 36),
+  revoked_at TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, uid)
+) WITHOUT ROWID;
+
 CREATE TABLE invitations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
@@ -62,7 +69,7 @@ CREATE TABLE events (
 export const SERVER_MIGRATIONS: readonly Migration[] = [
   {
     version: 1,
-    description: 'espacios de trabajo, clientes, invitaciones, sesiones y registros',
+    description: 'espacios de trabajo, clientes, revocaciones, invitaciones, sesiones y registros',
     up: (db) => {
       db.exec(SCHEMA);
     },

@@ -1,0 +1,71 @@
+# Servidor de la plataforma
+
+Estado: **solo desarrollo, con datos ficticios.** Las decisiones están en el [ADR 0003](../adr/0003-plataforma-de-dos-lados.md); qué datos toca, en [privacidad.md](privacidad.md).
+
+## Cómo correrlo
+
+```bash
+npm run plataforma                      # cliente, servidor y escritorio ficticio
+npm run plataforma -- --solo-servidor   # sin abrir el escritorio
+npm run build:servidor                  # construye dist-plataforma/server
+```
+
+`npm run plataforma` crea una clave al azar y una base nueva en una carpeta temporal. Al cerrar la app o con Ctrl+C termina sus procesos y borra esa carpeta.
+
+## Variables
+
+| Variable | Para qué | Si falta |
+|---|---|---|
+| `COACHDESK_ACCESO_CLIENTES` | Debe ser `1` | No arranca |
+| `COACHDESK_ENTORNO` | Debe ser `desarrollo` | No arranca |
+| `COACHDESK_CLAVE_INSCRIPCION` | Clave para conectar un escritorio, de 24 caracteres o más | No arranca |
+| `COACHDESK_SERVIDOR_HOST` | Dirección donde escucha | `127.0.0.1` |
+| `COACHDESK_SERVIDOR_PUERTO` | Puerto | `4310` |
+| `COACHDESK_SERVIDOR_BASE` | Archivo de la base | `datos-servidor/plataforma.db` |
+| `COACHDESK_SERVIDOR_RED_LOCAL_SIN_HTTPS` | Con `1`, la cookie funciona sin HTTPS fuera de esta computadora | Apagada |
+
+Para probar en un celular de la misma red: `COACHDESK_SERVIDOR_HOST=0.0.0.0` y `COACHDESK_SERVIDOR_RED_LOCAL_SIN_HTTPS=1`. Sin HTTPS el celular no puede instalar la app ni usarla sin conexión, y cualquiera en esa red puede leer lo que viaja. Usalo solo con datos ficticios.
+
+## Rutas
+
+Toda respuesta de `/api` es JSON. Las que no devuelven datos responden `200 {}`. Los errores tienen la forma `{ "error": { "code", "message" } }`. POST y PUT exigen `Content-Type: application/json`, también para salir.
+
+### Coach (`Authorization: Bearer <token>`)
+
+| Ruta | Respuesta |
+|---|---|
+| `POST /api/coach/enroll` | `{ token }`. No lleva token; usa la clave de inscripción |
+| `GET /api/coach/status` | `{ apiVersion, acknowledgedThrough }` |
+| `PUT /api/coach/clients/:id/snapshot` | `{ revision }`; 409 `revision-stale` con `currentRevision`; 410 `access-revoked` |
+| `PUT /api/coach/clients/:id/invitation` | `{}`; cancela las anteriores; 409 `invitation-conflict`; 410 `access-revoked` |
+| `DELETE /api/coach/clients/:id/access` | `{}`; borra todo lo del cliente y recuerda solo el identificador retirado |
+| `GET /api/coach/events?after=N` | `{ events, hasMore }`, por secuencia |
+| `POST /api/coach/events/ack` | `{}`; 409 `acknowledge-ahead`. No borra registros |
+
+### Cliente (cookie de sesión)
+
+| Ruta | Respuesta |
+|---|---|
+| `POST /api/client/redeem` | `{}` y la cookie; 400 `code-invalid` para todo código que no sirva |
+| `GET /api/client/me` | `ClientSpace` |
+| `POST /api/client/consent` | `{}`; 400 `consent-outdated` si la versión no es la vigente |
+| `POST /api/client/events` | `{ accepted }`; los repetidos también cuentan como aceptados |
+| `GET /api/client/export` | Archivo JSON con todo lo guardado |
+| `POST /api/client/logout` | `{}`; cierra solo este dispositivo |
+
+- **401 `session-required`:** no hay sesión. **403 `consent-required`:** hay sesión y falta aceptar.
+- Los POST del cliente exigen que `Origin` sea del mismo sitio; si no, 403 `origin-rejected`.
+- La sesión dura 90 días y se renueva con el uso. Volver a abrir el enlace en el mismo dispositivo no gasta otro de los tres usos.
+- Límites por dirección: 10 intentos cada 10 minutos en `enroll` y en `redeem`, y 600 solicitudes por minuto en total. Al pasarse: 429 con `Retry-After`.
+- Cada cliente puede guardar hasta 20 MB de registros; después, 507 `storage-full`.
+
+`GET /salud` responde `{ "estado": "ok" }`. El resto sirve la app construida en `dist-plataforma/client`, que se lee al arrancar: si la reconstruís, reiniciá el servidor.
+
+## Qué falta para publicarlo
+
+1. **D18 y D32 resueltas** con el abogado. Antes, ningún dato real.
+2. Dominio y HTTPS, con `Strict-Transport-Security`.
+3. Si hay un proxy delante, leer de él la dirección real: hoy todos sus visitantes contarían como uno en los límites.
+4. Disco o base cifrada, y respaldos cifrados con una restauración probada. Restaurar un respaldo viejo repite números de secuencia y revive datos borrados: hace falta un procedimiento para ambos casos.
+5. Permitir otro entorno además de `desarrollo`, y quitar la opción sin HTTPS.
+6. Forma de retirar el token de un escritorio perdido.

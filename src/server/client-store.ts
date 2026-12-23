@@ -64,12 +64,12 @@ const toPublished = ({ revision, snapshot }: ClientRow): VersionedSnapshot | nul
 
 export function createClientStore(db: ServerDatabase): ClientStore {
   const selectInvitation = db.prepare<
-    [string, string, number],
+    [number, string, string],
     { id: number; clientId: number; isExhausted: number }
   >(
-    `SELECT id, client_id AS clientId, uses >= ?3 AS isExhausted
+    `SELECT id, client_id AS clientId, uses >= ? AS isExhausted
      FROM invitations
-     WHERE code_hash = ?1 AND cancelled_at IS NULL AND expires_at > ?2
+     WHERE code_hash = ? AND cancelled_at IS NULL AND expires_at > ?
      ORDER BY id DESC LIMIT 1`,
   );
   const useInvitation = db.prepare<[number]>('UPDATE invitations SET uses = uses + 1 WHERE id = ?');
@@ -129,7 +129,7 @@ export function createClientStore(db: ServerDatabase): ClientStore {
 
   const redeem = db.transaction(
     (codeHash: string, current: ClientSession | undefined, session: NewSession) => {
-      const invitation = selectInvitation.get(codeHash, session.now, INVITATION_MAX_DEVICES);
+      const invitation = selectInvitation.get(INVITATION_MAX_DEVICES, codeHash, session.now);
       if (!invitation) return 'rejected';
       if (current?.clientId === invitation.clientId) return 'kept';
       if (invitation.isExhausted) return 'rejected';
