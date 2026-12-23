@@ -4,6 +4,7 @@ import {
   Raycaster,
   Scene,
   Vector2,
+  type Vector3,
   type WebGLRenderer,
 } from 'three';
 import type { Lens } from '../logic/framing';
@@ -195,6 +196,16 @@ export abstract class OrbitView implements StageView {
     return this.#raycaster.intersectObjects(objects, false);
   }
 
+  protected isInSight(
+    eye: Vector3,
+    point: Vector3,
+    target: Object3D,
+    objects: Object3D[],
+  ): boolean {
+    this.#raycaster.set(eye, point.clone().sub(eye).normalize());
+    return this.#raycaster.intersectObjects(objects, false)[0]?.object === target;
+  }
+
   #turnFor(pixels: number): number {
     return (-pixels / this.width) * RADIANS_PER_WIDTH * Math.min(1, this.width / 520 + 0.25);
   }
@@ -226,7 +237,7 @@ export abstract class OrbitView implements StageView {
       (event) => {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         this.slot.activate();
-        this.#keyboard?.focus({ preventScroll: true });
+        if (event.pointerType === 'mouse') this.#keyboard?.focus({ preventScroll: true });
         host.setPointerCapture(event.pointerId);
         this.gestures.press(this.#sample(event));
       },

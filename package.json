@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.client-worker.json",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
+    "mapa:cuerpo": "node tools/body-map.mjs",
     "lab:visor": "vite --config vite.lab.config.ts",
     "test": "vitest run",
     "e2e:cliente": "npm run build:cliente && playwright test --config e2e/client/playwright.config.ts",

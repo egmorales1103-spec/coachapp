@@ -255,6 +255,12 @@
   color: var(--color-texto);
 }
 
+.leave {
+  position: absolute;
+  top: var(--esp-3);
+  right: var(--esp-3);
+}
+
 .round {
   display: grid;
   flex: none;

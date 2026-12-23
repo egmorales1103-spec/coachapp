@@ -22,7 +22,7 @@ export function BodyMap({
   onSelect,
 }: BodyMapProps) {
   const mapRef = useRef<SVGSVGElement>(null);
-  const { width, height, shapes } = BODY_MAP[side];
+  const { width, height, shapes, deep } = BODY_MAP[side];
 
   useEffect(() => {
     const map = mapRef.current;
@@ -59,6 +59,19 @@ export function BodyMap({
             data-muscle={id}
             data-role={roleOf(muscle.id)}
             data-focused={id === focused}
+          />
+        );
+      })}
+      {deep.map(({ id, path }) => {
+        const muscle = findMuscle(id);
+        const role = muscle ? roleOf(muscle.id) : 'resting';
+        return role === 'resting' ? null : (
+          <path
+            key={`${id}-deep`}
+            d={path}
+            className={styles.muscle}
+            data-muscle={id}
+            data-role={role}
           />
         );
       })}

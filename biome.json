@@ -6,6 +6,8 @@
       "tests/**",
       "e2e/**",
       "scripts/**",
+      "tools/*.mjs",
+      "tools/visor-lab/**",
       "*.ts",
       "*.json",
       "!package-lock.json",

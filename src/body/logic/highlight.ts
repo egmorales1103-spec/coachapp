@@ -16,7 +16,7 @@ export const RESTING: Highlight = { glow: 0, stripes: 0, hover: 0, dim: 0, ghost
 
 const FOCUS_DIM = 0.72;
 const EXERCISE_DIM = 0.55;
-const SECONDARY_GLOW = 0.55;
+const SECONDARY_GLOW = 0.82;
 const EASE_PER_SECOND = 9;
 const SETTLED = 0.004;
 

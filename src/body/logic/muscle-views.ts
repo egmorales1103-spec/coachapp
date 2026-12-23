@@ -10,18 +10,19 @@ export interface MuscleView {
   coveredBy: readonly string[];
 }
 
+const INNER_LAYER = 'passive.fascia';
 const DEGREE = Math.PI / 180;
 
 const view = (
   azimuth: number,
   elevation: number,
   framesBothSides: boolean,
-  coveredBy: readonly string[] = [],
+  muscles: readonly MuscleId[] = [],
 ): MuscleView => ({
   azimuth: azimuth * DEGREE,
   elevation: elevation * DEGREE,
   framesBothSides,
-  coveredBy,
+  coveredBy: muscles.length > 0 ? [...muscles, INNER_LAYER] : [],
 });
 
 export const MUSCLE_VIEWS: Readonly<Record<MuscleId, MuscleView>> = {
@@ -39,13 +40,12 @@ export const MUSCLE_VIEWS: Readonly<Record<MuscleId, MuscleView>> = {
   rhomboids: view(164, 8, true, ['trapezius-middle', 'trapezius-lower', 'trapezius-upper']),
   'latissimus-dorsi': view(156, 2, true),
   'teres-major': view(148, 4, false),
-  infraspinatus: view(152, 6, false, ['trapezius-lower', 'trapezius-middle']),
+  infraspinatus: view(152, 6, false, ['trapezius-lower', 'trapezius-middle', 'deltoid-posterior']),
   'erector-spinae': view(166, 2, true, [
     'latissimus-dorsi',
     'trapezius-middle',
     'trapezius-lower',
     'rhomboids',
-    'passive.fascia',
   ]),
   'deltoid-anterior': view(34, 8, false),
   'deltoid-lateral': view(82, 8, false),
@@ -61,7 +61,7 @@ export const MUSCLE_VIEWS: Readonly<Record<MuscleId, MuscleView>> = {
   'gluteus-maximus': view(154, 2, true),
   'gluteus-medius': view(112, 8, false, ['gluteus-maximus']),
   quadriceps: view(20, 2, true),
-  adductors: view(-10, -4, true, ['quadriceps']),
+  adductors: view(-6, -4, true),
   hamstrings: view(160, 0, true),
   gastrocnemius: view(156, 0, true),
   soleus: view(136, 0, false, ['gastrocnemius']),

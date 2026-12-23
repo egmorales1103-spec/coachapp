@@ -125,7 +125,7 @@ export function BodyScreen({ muscleId }: { muscleId: string | null }) {
   const stage = (
     <BodyStage
       selectedMuscle={chosen?.id ?? null}
-      onSelectMuscle={(muscle) => goTo('cuerpo', muscle)}
+      onSelectMuscle={(muscle) => goTo('cuerpo', muscle ?? undefined)}
     />
   );
 
@@ -153,27 +153,25 @@ export function BodyScreen({ muscleId }: { muscleId: string | null }) {
       </>
     );
   }
-  if (chosen) {
-    return (
-      <>
-        <BackLink href="#/cuerpo" label="Cuerpo" />
-        <ScreenHeader key={chosen.id} title={chosen.name} subtitle={chosen.action} />
-        <MuscleExercises muscle={chosen} filter={filter} onChange={setFilter} />
-      </>
-    );
-  }
   return (
     <>
+      {chosen && <BackLink href="#/cuerpo" label="Cuerpo" />}
       <ScreenHeader
-        key="list"
-        title="Cuerpo"
-        subtitle="Elegí un músculo y mirá con qué se trabaja."
+        key={chosen?.id ?? 'list'}
+        title={chosen?.name ?? 'Cuerpo'}
+        subtitle={chosen?.action ?? 'Elegí un músculo y mirá con qué se trabaja.'}
       />
-      {stage}
-      {filters}
-      <div className={styles.groups}>
-        <MuscleList filter={filter} selected={null} />
-      </div>
+      <div key="stage">{stage}</div>
+      {chosen ? (
+        <MuscleExercises muscle={chosen} filter={filter} onChange={setFilter} />
+      ) : (
+        <>
+          {filters}
+          <div className={styles.groups}>
+            <MuscleList filter={filter} selected={null} />
+          </div>
+        </>
+      )}
     </>
   );
 }

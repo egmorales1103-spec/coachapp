@@ -9,7 +9,7 @@ import {
   PropertyBinding,
 } from 'three';
 import type { Exercise } from '../../shared/platform/exercises';
-import { type Box, boxCenter, frameBox, joinBoxes } from '../logic/framing';
+import { type Box, boxCenter, frameBox, joinBoxes, trimBox } from '../logic/framing';
 import { exerciseHighlight } from '../logic/highlight';
 import type { EquipmentPlacement, ExerciseAsset, ExerciseView as Side } from '../logic/manifest';
 import { clamp, type OrbitLimits, type OrbitPose } from '../logic/orbit';
@@ -31,8 +31,9 @@ const OPENING_TURN: Readonly<Record<Side, number>> = {
   side: -24 * DEGREE,
   back: -32 * DEGREE,
 };
-const MARGINS = { top: 0.06, right: 0.05, bottom: 0.06, left: 0.05 };
+const MARGINS = { top: 0.1, right: 0.03, bottom: 0.03, left: 0.03 };
 const FLESH = 0.1;
+const EQUIPMENT_REACH = 0.1;
 const POSE_SAMPLES = 12;
 const MIN_ELEVATION = -0.05;
 const MAX_ELEVATION = 1.1;
@@ -120,9 +121,10 @@ export class ExerciseView extends OrbitView {
     };
     const bounds = Array.from({ length: POSE_SAMPLES }, (_, index) => {
       showAt((clip.duration * index) / POSE_SAMPLES);
+      const body = boneBox(model.bones, FLESH);
       return equipment
-        .map((item) => toBox(new Box3().setFromObject(item)))
-        .reduce(joinBoxes, boneBox(model.bones, FLESH));
+        .map((item) => trimBox(toBox(new Box3().setFromObject(item)), body, EQUIPMENT_REACH))
+        .reduce(joinBoxes, body);
     }).reduce(joinBoxes);
     const pose = frameBox(bounds, 0, 0, { fieldOfView: 0.42, aspect: 1 });
     super({ ...options, pose, limits: limitsFor(bounds, pose.distance) });

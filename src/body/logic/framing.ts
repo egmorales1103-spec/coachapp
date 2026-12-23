@@ -38,6 +38,17 @@ export const joinBoxes = (first: Box, second: Box): Box => ({
   ],
 });
 
+export function trimBox({ min, max }: Box, around: Box, reach: number): Box {
+  const [lowX, lowY, lowZ] = around.min;
+  const [highX, highY, highZ] = around.max;
+  const trim = ([x, y, z]: Vector): Vector => [
+    clamp(x, lowX - reach, highX + reach),
+    clamp(y, lowY - reach, highY + reach),
+    clamp(z, lowZ - reach, highZ + reach),
+  ];
+  return { min: trim(min), max: trim(max) };
+}
+
 const boxCorners = ({ min, max }: Box): Vector[] =>
   [min[0], max[0]].flatMap((x) =>
     [min[1], max[1]].flatMap((y) => [min[2], max[2]].map((z): Vector => [x, y, z])),

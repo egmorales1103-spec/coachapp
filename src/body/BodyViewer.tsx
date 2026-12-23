@@ -121,16 +121,16 @@ function BodyStage3D({
         {isReady && selectedMuscle ? `${muscleName(selectedMuscle)}, resaltado en el cuerpo` : ''}
       </p>
       <StageNotice status={status} label="Preparando el cuerpo…" />
+      {isReady && (selectedMuscle || !isOverview) && (
+        <button type="button" className={`${styles.chip} ${styles.leave}`} onClick={leave}>
+          Ver todo
+        </button>
+      )}
       {isReady && (
         <div className={styles.controls}>
           <Credits />
           <Segmented label="Lado del cuerpo" options={SIDES} value={side} onChange={face} />
           <div className={styles.zoom}>
-            {(selectedMuscle || !isOverview) && (
-              <button type="button" className={styles.chip} onClick={leave}>
-                Ver todo
-              </button>
-            )}
             <button
               type="button"
               className={styles.round}

@@ -3,11 +3,14 @@ const worker = globalThis as unknown as ServiceWorkerGlobalScope;
 interface PrecacheManifest {
   version: string;
   urls: string[];
+  models: string[];
 }
 
-const { version, urls }: PrecacheManifest = JSON.parse('__CLIENT_PRECACHE__');
+const { version, urls, models }: PrecacheManifest = JSON.parse('__CLIENT_PRECACHE__');
 const CACHE_PREFIX = 'coachdesk-cliente-';
 const SHELL_CACHE = `${CACHE_PREFIX}${version}`;
+const MODEL_CACHE = 'coachdesk-modelos-3d';
+const MODEL_URLS = new Set(models);
 const SHELL_URL = '/';
 const API_PREFIX = '/api/';
 const HASHED_PREFIX = '/assets/';
@@ -24,6 +27,16 @@ async function removeOldCaches(): Promise<void> {
     names
       .filter((name) => name.startsWith(CACHE_PREFIX) && name !== SHELL_CACHE)
       .map((name) => caches.delete(name)),
+  );
+}
+
+async function removeOldModels(): Promise<void> {
+  const cache = await caches.open(MODEL_CACHE);
+  const saved = await cache.keys();
+  await Promise.all(
+    saved
+      .filter(({ url }) => !MODEL_URLS.has(new URL(url).pathname))
+      .map((request) => cache.delete(request)),
   );
 }
 
@@ -48,12 +61,33 @@ async function answerAsset(request: Request): Promise<Response> {
   return response;
 }
 
+async function saveModel(request: Request, response: Response): Promise<void> {
+  try {
+    const cache = await caches.open(MODEL_CACHE);
+    await cache.put(request.url, response);
+  } catch (error) {
+    console.warn('No quedó espacio para guardar el modelo 3D', error);
+  }
+}
+
+async function answerModel(event: FetchEvent): Promise<Response> {
+  const { request } = event;
+  const cache = await caches.open(MODEL_CACHE);
+  const saved = await cache.match(request.url);
+  if (saved) return saved;
+  const response = await fetch(request);
+  if (isStorable(response)) event.waitUntil(saveModel(request, response.clone()));
+  return response;
+}
+
 worker.addEventListener('install', (event) => {
   event.waitUntil(precacheShell());
 });
 
 worker.addEventListener('activate', (event) => {
-  event.waitUntil(removeOldCaches().then(() => worker.clients.claim()));
+  event.waitUntil(
+    Promise.all([removeOldCaches(), removeOldModels()]).then(() => worker.clients.claim()),
+  );
 });
 
 worker.addEventListener('message', (event) => {
@@ -66,5 +100,9 @@ worker.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== worker.location.origin) return;
   if (url.pathname.startsWith(API_PREFIX)) return;
   if (request.headers.has('range')) return;
+  if (MODEL_URLS.has(url.pathname)) {
+    event.respondWith(answerModel(event));
+    return;
+  }
   event.respondWith(request.mode === 'navigate' ? answerNavigation(request) : answerAsset(request));
 });

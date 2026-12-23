@@ -7,11 +7,18 @@ import {
   FACING_AZIMUTH,
   type FacingSide,
   facingSide,
+  MUSCLE_VIEWS,
   muscleName,
   nearestHalf,
   viewFor,
 } from '../logic/muscle-views';
-import { clamp, type OrbitLimits, type OrbitPose, type Vector } from '../logic/orbit';
+import {
+  cameraPosition,
+  clamp,
+  type OrbitLimits,
+  type OrbitPose,
+  type Vector,
+} from '../logic/orbit';
 import { BodyModel, type PartIdentity } from './body-model';
 import { type LabelElements, MuscleLabel } from './muscle-label';
 import { OrbitView } from './orbit-view';
@@ -27,6 +34,7 @@ const MAX_ELEVATION = 0.9;
 const CLOSEST = 0.55;
 const FARTHEST_SHARE = 1.06;
 const ANCHOR_SAMPLES = 160;
+const SIGHT_CHECKS = 24;
 
 export interface BodyViewEvents {
   onPick: (muscle: MuscleId | null) => void;
@@ -215,7 +223,10 @@ export class BodyView extends OrbitView {
 
   #homePose(side: FacingSide): OrbitPose {
     const muscle = this.#selected;
-    if (!muscle) return this.#overview(FACING_AZIMUTH[side]);
+    return muscle ? this.#focusPose(muscle) : this.#overview(FACING_AZIMUTH[side]);
+  }
+
+  #focusPose(muscle: MuscleId): OrbitPose {
     const { azimuth, elevation, halves } = viewFor(muscle, this.#half);
     const box = this.#model.muscleBox(muscle, halves) ?? this.#bounds;
     const pose = frameBox(box, azimuth, elevation, this.lens, FOCUS_MARGINS);
@@ -254,7 +265,18 @@ export class BodyView extends OrbitView {
     });
     const box = this.#model.muscleBox(muscle, [this.#half]);
     const center = box ? boxCenter(box) : boxCenter(this.#bounds);
-    return mesh ? (middleFacingPoint(mesh, azimuth) ?? center) : center;
+    if (!mesh) return center;
+    const points = facingPoints(mesh, azimuth);
+    const eye = new Vector3(...cameraPosition(this.#focusPose(muscle)));
+    const { coveredBy } = MUSCLE_VIEWS[muscle];
+    const solid = this.#model.meshes.filter(
+      (item) => !coveredBy.includes(this.#model.identityOf(item)?.id ?? ''),
+    );
+    const best = points
+      .slice(0, SIGHT_CHECKS)
+      .find((point) => this.isInSight(eye, point, mesh, solid));
+    const anchor = best ?? points[0];
+    return anchor ? [anchor.x, anchor.y, anchor.z] : center;
   }
 
   #halfFor(muscle: MuscleId): BodyHalf {
@@ -273,9 +295,9 @@ function facingAnchor([x, , z]: Vector, { azimuth }: OrbitPose): boolean {
   return (x * Math.sin(azimuth) + (z - 0.08) * Math.cos(azimuth)) / reach > -0.35;
 }
 
-function middleFacingPoint(mesh: Mesh, azimuth: number): Vector | null {
+function facingPoints(mesh: Mesh, azimuth: number): Vector3[] {
   const { position, normal } = mesh.geometry.attributes;
-  if (!position || !normal) return null;
+  if (!position || !normal) return [];
   const stride = Math.max(1, Math.floor(position.count / ANCHOR_SAMPLES));
   const toward = new Vector3(Math.sin(azimuth), 0, Math.cos(azimuth));
   const facing = new Vector3();
@@ -288,8 +310,7 @@ function middleFacingPoint(mesh: Mesh, azimuth: number): Vector | null {
   const middle = points
     .reduce((total, point) => total.add(point), new Vector3())
     .divideScalar(Math.max(points.length, 1));
-  const [nearest] = points.sort(
+  return points.sort(
     (first, second) => first.distanceToSquared(middle) - second.distanceToSquared(middle),
   );
-  return nearest ? [nearest.x, nearest.y, nearest.z] : null;
 }

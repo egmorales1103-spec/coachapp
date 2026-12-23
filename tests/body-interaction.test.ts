@@ -1,0 +1,156 @@
+import { describe, expect, it, vi } from 'vitest';
+import { GestureTracker } from '../src/body/logic/gestures';
+import {
+  bodyHighlight,
+  easeHighlight,
+  exerciseHighlight,
+  type Highlight,
+  RESTING,
+} from '../src/body/logic/highlight';
+import { advance, nextKeyPose, speedLabel } from '../src/body/logic/playback';
+import { chooseDetail, ResolutionGovernor } from '../src/body/logic/quality';
+import { runViewKey } from '../src/body/view-keys';
+
+const createTracker = () => {
+  const handlers = {
+    onGrab: vi.fn(),
+    onRotate: vi.fn(),
+    onPinch: vi.fn(),
+    onPan: vi.fn(),
+    onRelease: vi.fn(),
+    onTap: vi.fn(),
+  };
+  return { tracker: new GestureTracker(handlers), handlers };
+};
+const finger = (x: number, y: number, time: number, id = 1, isTouch = true) => ({
+  id,
+  x,
+  y,
+  time,
+  isTouch,
+});
+
+describe('gestos', () => {
+  it('distingue un toque con temblor de un arrastre', () => {
+    const { tracker, handlers } = createTracker();
+    tracker.press(finger(100, 100, 0));
+    tracker.move(finger(106, 104, 40));
+    tracker.lift(finger(106, 104, 120));
+    expect(handlers.onTap).toHaveBeenCalledWith(106, 104, true);
+    expect(handlers.onRotate).not.toHaveBeenCalled();
+  });
+
+  it('un arrastre gira, no toca, y suelta con velocidad', () => {
+    const { tracker, handlers } = createTracker();
+    tracker.press(finger(0, 0, 0, 1, false));
+    for (let step = 1; step <= 6; step += 1)
+      tracker.move(finger(step * 10, 0, step * 16, 1, false));
+    tracker.lift(finger(60, 0, 98, 1, false));
+    expect(handlers.onTap).not.toHaveBeenCalled();
+    expect(handlers.onRotate).toHaveBeenCalledWith(10, 0);
+    expect(handlers.onRelease.mock.calls[0]?.[0]).toBeGreaterThan(200);
+  });
+
+  it('dos dedos acercan sin seleccionar', () => {
+    const { tracker, handlers } = createTracker();
+    tracker.press(finger(0, 0, 0, 1));
+    tracker.press(finger(100, 0, 10, 2));
+    tracker.move(finger(200, 0, 30, 2));
+    expect(handlers.onPinch).toHaveBeenCalledWith(2, 100, 0);
+    tracker.lift(finger(200, 0, 40, 2));
+    tracker.lift(finger(0, 0, 50, 1));
+    expect(handlers.onTap).not.toHaveBeenCalled();
+  });
+
+  it('un gesto cancelado por el navegador no selecciona', () => {
+    const { tracker, handlers } = createTracker();
+    tracker.press(finger(0, 0, 0));
+    tracker.cancel(1);
+    expect(tracker.isActive).toBe(false);
+    expect(handlers.onTap).not.toHaveBeenCalled();
+  });
+});
+
+describe('resaltado', () => {
+  it('ilumina el elegido, atenúa el resto y abre los que tapan', () => {
+    expect(bodyHighlight('rhomboids', 'rhomboids', null).glow).toBe(1);
+    expect(bodyHighlight('trapezius-middle', 'rhomboids', null).ghost).toBe(1);
+    expect(bodyHighlight('quadriceps', 'rhomboids', null)).toMatchObject({ ghost: 0, glow: 0 });
+    expect(bodyHighlight('quadriceps', 'rhomboids', null).dim).toBeGreaterThan(0);
+    expect(bodyHighlight('quadriceps', null, 'quadriceps')).toEqual({ ...RESTING, hover: 1 });
+  });
+
+  it('diferencia principales y secundarios también con un patrón', () => {
+    const primary = exerciseHighlight('quadriceps', ['quadriceps'], ['adductors']);
+    const secondary = exerciseHighlight('adductors', ['quadriceps'], ['adductors']);
+    expect(primary.stripes).toBe(0);
+    expect(secondary.stripes).toBe(1);
+    expect(secondary.glow).toBeLessThan(primary.glow);
+  });
+
+  it('la transición termina', () => {
+    let current: Highlight = RESTING;
+    let isMoving = true;
+    for (let frame = 0; frame < 120 && isMoving; frame += 1) {
+      ({ value: current, isMoving } = easeHighlight(current, { ...RESTING, glow: 1 }, 1 / 60));
+    }
+    expect(isMoving).toBe(false);
+    expect(current.glow).toBe(1);
+  });
+});
+
+describe('reproductor', () => {
+  it('avanza en bucle según la velocidad', () => {
+    expect(advance(3.9, 0.4, 0.5, 4)).toBeCloseTo(0.1);
+    expect(speedLabel(0.25)).toBe('0,25×');
+  });
+
+  it('salta entre posiciones clave y da la vuelta', () => {
+    expect(nextKeyPose(0, [0, 1.6], 1)).toBe(1.6);
+    expect(nextKeyPose(1.6, [0, 1.6], 1)).toBe(0);
+    expect(nextKeyPose(0, [0, 1.6], -1)).toBe(1.6);
+  });
+});
+
+describe('calidad', () => {
+  const desktop = { isTouch: false, cores: 16, memoryGigabytes: 16, savesData: false };
+
+  it('elige el nivel según el equipo', () => {
+    expect(chooseDetail(desktop)).toBe('high');
+    expect(chooseDetail({ ...desktop, cores: 4 })).toBe('medium');
+    expect(chooseDetail({ ...desktop, isTouch: true, cores: 8, memoryGigabytes: 4 })).toBe('low');
+    expect(chooseDetail({ ...desktop, savesData: true })).toBe('low');
+  });
+
+  it('baja la resolución si los cuadros tardan y la recupera con calma', () => {
+    const governor = new ResolutionGovernor();
+    for (let frame = 0; frame < 24; frame += 1) governor.record(33);
+    const lowered = governor.scale;
+    expect(lowered).toBeLessThan(1);
+    for (let frame = 0; frame < 24 * 6; frame += 1) governor.record(16.6);
+    expect(governor.scale).toBeGreaterThan(lowered);
+    for (let frame = 0; frame < 24 * 40; frame += 1) governor.record(60);
+    expect(governor.scale).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
+describe('teclado', () => {
+  const press = (key: string, extra = {}) => ({
+    key,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    ...extra,
+  });
+
+  it('las flechas giran, más y menos acercan, y Escape solo se usa si hay a dónde volver', () => {
+    const actions = { turn: vi.fn(), zoom: vi.fn(), leave: vi.fn(() => false) };
+    expect(runViewKey(press('ArrowLeft'), actions)).toBe(true);
+    expect(actions.turn).toHaveBeenCalledWith(-1, 0);
+    expect(runViewKey(press('+'), actions)).toBe(true);
+    expect(actions.zoom).toHaveBeenCalledWith(1);
+    expect(runViewKey(press('Escape'), actions)).toBe(false);
+    expect(runViewKey(press('+', { ctrlKey: true }), actions)).toBe(false);
+    expect(runViewKey(press('Tab'), actions)).toBe(false);
+  });
+});

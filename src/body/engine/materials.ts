@@ -39,22 +39,22 @@ float partOcclusion = vColor.r;
 partLuma = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
 diffuseColor.rgb = max( mix( vec3( partLuma ), diffuseColor.rgb, uRichness ), 0.0 ) * uDepth;
 diffuseColor.rgb *= mix( 0.62, 1.0, partOcclusion );
-float stripeWave = ( vPartPosition.y + vPartPosition.x * 0.55 ) * 95.0;
+float stripeWave = ( vPartPosition.y + vPartPosition.x * 0.55 ) * 52.0;
 float stripeWidth = max( fwidth( stripeWave ), 0.0001 );
 float stripeEdge = abs( fract( stripeWave ) - 0.5 );
-partStripe = mix( 1.0, smoothstep( 0.25 - stripeWidth, 0.25 + stripeWidth, stripeEdge ), uStripes );
-float partGlow = uGlow * mix( 0.42, 1.0, partStripe );
+partStripe = mix( 1.0, smoothstep( 0.27 - stripeWidth, 0.27 + stripeWidth, stripeEdge ), uStripes );
+float partGlow = uGlow;
 vec3 quiet = mix( diffuseColor.rgb, vec3( partLuma ), 0.55 ) * 0.42;
 diffuseColor.rgb = mix( diffuseColor.rgb, quiet, uDim );
 float partGrain = clamp( ( partLuma - 0.045 ) * 6.5, 0.0, 1.0 );
-vec3 lit = uAccent * mix( 0.2, 0.86, partGrain ) * mix( 0.5, 1.0, partOcclusion );
+vec3 lit = uAccent * mix( 0.2, 0.86, partGrain ) * mix( 0.5, 1.0, partOcclusion ) * mix( 0.24, 1.0, partStripe );
 diffuseColor.rgb = mix( diffuseColor.rgb, lit, partGlow * 0.92 );
 diffuseColor.rgb *= 1.0 + uHover * 0.55;
 `;
 
 const EMIT = `
 float partRim = pow( 1.0 - saturate( dot( normalize( vViewPosition ), normal ) ), 2.4 );
-totalEmissiveRadiance += uAccent * partGlow * ( 0.02 + partLuma * 0.22 + partRim * 0.2 );
+totalEmissiveRadiance += uAccent * partGlow * partStripe * ( 0.02 + partLuma * 0.22 + partRim * 0.2 );
 totalEmissiveRadiance += vec3( 0.95, 0.9, 0.82 ) * uHover * ( 0.012 + partRim * 0.2 );
 `;
 
