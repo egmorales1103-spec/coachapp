@@ -2,22 +2,39 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type Rolldown } from 'vite';
 import { DEFAULT_SERVER_URL, SERVER_URL_VARIABLE } from './src/shared/platform/feature';
 
 const PROJECT_ROOT = import.meta.dirname;
 const CLIENT_ROOT = join(PROJECT_ROOT, 'src', 'client');
 const PUBLIC_ROOT = join(CLIENT_ROOT, 'public');
+const FAKE_PLATFORM_MODULE = join(PROJECT_ROOT, 'tests', 'support', 'fake-client-platform.ts');
 const WORKER_NAME = 'service-worker';
 const PRECACHE_PLACEHOLDER = '__CLIENT_PRECACHE__';
 const PRECACHED_ASSET = /\.(?:js|css|woff2)$/;
-const MAX_PRECACHED_BYTES = 300_000;
+const MAX_DEFERRED_BYTES = 300_000;
 const DEVELOPMENT_PORT = 4320;
 
 const listFiles = (directory: string): string[] =>
   readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
+
+type Bundle = Rolldown.OutputBundle;
+
+function shellFiles(bundle: Bundle): ReadonlySet<string> {
+  const files = new Set<string>();
+  const visit = (fileName: string) => {
+    const output = bundle[fileName];
+    if (output?.type !== 'chunk' || files.has(fileName)) return;
+    files.add(fileName);
+    output.imports.forEach(visit);
+  };
+  for (const output of Object.values(bundle)) {
+    if (output.type === 'chunk' && output.isEntry) visit(output.fileName);
+  }
+  return files;
+}
 
 function precacheServiceWorker(): Plugin {
   return {
@@ -31,11 +48,13 @@ function precacheServiceWorker(): Plugin {
       if (worker?.type !== 'chunk') throw new Error('Falta el service worker en la compilación');
       const hash = createHash('sha256').update(worker.code);
       const urls = ['/'];
+      const shell = shellFiles(bundle);
       for (const [fileName, output] of Object.entries(bundle)) {
         if (output === worker) continue;
         const content = output.type === 'chunk' ? output.code : output.source;
         hash.update(fileName).update(content);
-        if (PRECACHED_ASSET.test(fileName) && content.length <= MAX_PRECACHED_BYTES) {
+        const isLight = content.length <= MAX_DEFERRED_BYTES;
+        if (shell.has(fileName) || (PRECACHED_ASSET.test(fileName) && isLight)) {
           urls.push(`/${fileName}`);
         }
       }
@@ -44,11 +63,11 @@ function precacheServiceWorker(): Plugin {
         urls.push(`/${relative(PUBLIC_ROOT, file).split(sep).join('/')}`);
       }
       const manifest = JSON.stringify({ version: hash.digest('hex').slice(0, 16), urls });
-      const code = worker.code.replace(
-        new RegExp(`(["'\`])${PRECACHE_PLACEHOLDER}\\1`),
-        () => JSON.stringify(manifest),
+      const code = worker.code.replace(new RegExp(`(["'\`])${PRECACHE_PLACEHOLDER}\\1`), () =>
+        JSON.stringify(manifest),
       );
-      if (code === worker.code) throw new Error('El service worker no recibió su lista de archivos');
+      if (code === worker.code)
+        throw new Error('El service worker no recibió su lista de archivos');
       worker.code = code;
     },
   };
@@ -59,14 +78,14 @@ function fictitiousServer(): Plugin {
     name: 'client-fictitious-server',
     apply: 'serve',
     async configureServer(server) {
-      const { createFakePlatform } = await import('./tests/support/fake-client-platform');
-      const platform = createFakePlatform();
+      const support = await server.ssrLoadModule(FAKE_PLATFORM_MODULE);
+      const platform = support.createFakePlatform();
       server.middlewares.use((request, response, next) => {
         if (!request.url?.startsWith('/api/')) {
           next();
           return;
         }
-        platform.handle(request, response).catch(next);
+        void platform.handle(request, response).catch(next);
       });
     },
   };

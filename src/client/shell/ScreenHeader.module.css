@@ -1,0 +1,28 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-5);
+}
+
+.text {
+  display: grid;
+  gap: var(--esp-1);
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--texto-titulo);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.subtitle {
+  color: var(--color-texto-2);
+}

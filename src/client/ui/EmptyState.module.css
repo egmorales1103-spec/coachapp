@@ -1,0 +1,26 @@
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-7) var(--margen);
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-superficie-1);
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-3);
+  color: var(--color-texto-2);
+}
+
+.detail {
+  max-width: 34ch;
+  margin-bottom: var(--esp-2);
+  color: var(--color-texto-2);
+  text-wrap: pretty;
+}

@@ -1,0 +1,46 @@
+.body,
+.exercise {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-superficie-2);
+}
+
+.body {
+  height: min(62dvh, 560px);
+}
+
+.exercise {
+  aspect-ratio: 4 / 3;
+}
+
+.note {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--esp-3);
+  min-height: 180px;
+  padding: var(--esp-5);
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-superficie-1);
+  color: var(--color-texto-2);
+  text-align: center;
+}
+
+.exercise .note {
+  background: transparent;
+}
+
+.missing {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  color: var(--color-texto-2);
+  font-size: 15px;
+}
+
+.missing svg {
+  flex: none;
+  margin-top: 2px;
+}

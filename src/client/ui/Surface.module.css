@@ -1,0 +1,55 @@
+.section {
+  display: grid;
+  gap: var(--esp-3);
+  align-content: start;
+  min-width: 0;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+.sectionNote {
+  color: var(--color-texto-2);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  padding: var(--esp-4) var(--margen);
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-superficie-1);
+}
+
+.list {
+  overflow: hidden;
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-superficie-1);
+}
+
+.list > li + li {
+  position: relative;
+}
+
+.list > li + li::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--margen);
+  height: 1px;
+  background: var(--color-borde-suave);
+  content: "";
+}
+
+@media (min-width: 900px) {
+  .card {
+    padding: var(--esp-5);
+  }
+
+  .list > li + li::before {
+    left: var(--esp-5);
+  }
+}

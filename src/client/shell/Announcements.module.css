@@ -1,0 +1,61 @@
+.region {
+  position: fixed;
+  z-index: 2;
+  right: var(--esp-3);
+  bottom: calc(var(--alto-pestanas) + var(--seguro-abajo) + var(--esp-3));
+  left: var(--esp-3);
+  display: grid;
+  gap: var(--esp-2);
+  justify-items: center;
+  pointer-events: none;
+}
+
+.region[data-training] {
+  top: calc(var(--seguro-arriba) + 64px);
+  bottom: auto;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  max-width: 480px;
+  min-height: 52px;
+  padding: var(--esp-1) var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-4);
+  font-size: 15px;
+  line-height: 1.4;
+  pointer-events: auto;
+  animation: appear 220ms var(--curva-entrada);
+}
+
+.toast svg {
+  flex: none;
+}
+
+.toast button {
+  color: var(--color-texto);
+}
+
+.success {
+  color: var(--color-exito);
+}
+
+.problem {
+  color: var(--color-peligro);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (min-width: 900px) {
+  .region {
+    bottom: var(--esp-5);
+    left: calc(var(--ancho-lateral) + var(--esp-3));
+  }
+}

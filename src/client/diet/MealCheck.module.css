@@ -1,0 +1,36 @@
+.check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--toque);
+  height: var(--toque);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-pildora);
+  background: transparent;
+  cursor: pointer;
+}
+
+.circle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--color-borde-campo);
+  border-radius: var(--radio-pildora);
+  color: transparent;
+  transition:
+    transform var(--rapido) ease-out,
+    background-color var(--rapido) ease-out,
+    border-color var(--rapido) ease-out;
+}
+
+.check:active .circle {
+  transform: scale(0.88);
+}
+
+.check[aria-pressed="true"] .circle {
+  border-color: var(--color-acento);
+  background: var(--color-acento);
+  color: var(--color-sobre-acento);
+}

@@ -65,6 +65,10 @@ export interface RedeemRequest {
   code: string;
 }
 
+export interface ConsentRequest {
+  version: number;
+}
+
 export interface ClientSpace {
   consentVersion: number | null;
   published: VersionedSnapshot | null;

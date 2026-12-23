@@ -1,0 +1,90 @@
+:root {
+  --texto-base: 16px;
+  --texto-destacado: 24px;
+  --texto-titulo: 34px;
+  --texto-cifra: 52px;
+  --texto-reloj: 80px;
+
+  --alto-control: 50px;
+  --toque: 44px;
+  --alto-pestanas: 60px;
+  --ancho-lateral: 232px;
+  --margen: 20px;
+  --radio-tarjeta: 18px;
+
+  --seguro-arriba: env(safe-area-inset-top, 0px);
+  --seguro-derecha: env(safe-area-inset-right, 0px);
+  --seguro-abajo: env(safe-area-inset-bottom, 0px);
+  --seguro-izquierda: env(safe-area-inset-left, 0px);
+
+  --curva-entrada: cubic-bezier(0.32, 0.72, 0, 1);
+  --rapido: 140ms;
+  --medio: 320ms;
+}
+
+@media (min-width: 900px) {
+  :root {
+    --margen: 40px;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  font-size: var(--texto-base);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+[tabindex="-1"]:focus-visible {
+  box-shadow: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}

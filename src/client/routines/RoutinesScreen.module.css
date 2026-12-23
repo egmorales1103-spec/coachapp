@@ -1,0 +1,91 @@
+.routines,
+.day,
+.exercises {
+  display: grid;
+}
+
+.routines {
+  gap: var(--esp-6);
+}
+
+.day {
+  gap: var(--esp-5);
+}
+
+.dayHeader {
+  display: grid;
+  gap: var(--esp-2);
+}
+
+.dayHeader h2 {
+  font-size: 28px;
+}
+
+.dayHeader p {
+  color: var(--color-texto-2);
+}
+
+.exercises {
+  gap: var(--esp-3);
+}
+
+.exercise {
+  display: grid;
+  gap: var(--esp-1);
+  width: 100%;
+  padding: var(--esp-4) var(--margen);
+  border: 0;
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-superficie-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--rapido) ease-out;
+}
+
+.exercise:active {
+  background: var(--color-superficie-3);
+}
+
+.exerciseName {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.exerciseName svg {
+  flex: none;
+  color: var(--color-texto-3);
+}
+
+.dose {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--esp-4);
+  color: var(--color-texto-2);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dose strong {
+  color: var(--color-texto);
+  font-weight: 600;
+}
+
+.note {
+  margin-top: var(--esp-1);
+  color: var(--color-texto-2);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (hover: hover) {
+  .exercise:hover {
+    background: var(--color-superficie-2);
+  }
+}

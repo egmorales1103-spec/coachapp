@@ -1,0 +1,13 @@
+.empty,
+.facts {
+  color: var(--color-texto-2);
+}
+
+.facts {
+  margin-bottom: var(--esp-4);
+}
+
+.sets > ul {
+  padding: 0;
+  background: transparent;
+}

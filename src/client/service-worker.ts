@@ -1,4 +1,4 @@
-declare const self: ServiceWorkerGlobalScope;
+const worker = globalThis as unknown as ServiceWorkerGlobalScope;
 
 interface PrecacheManifest {
   version: string;
@@ -48,22 +48,22 @@ async function answerAsset(request: Request): Promise<Response> {
   return response;
 }
 
-self.addEventListener('install', (event) => {
+worker.addEventListener('install', (event) => {
   event.waitUntil(precacheShell());
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(removeOldCaches().then(() => self.clients.claim()));
+worker.addEventListener('activate', (event) => {
+  event.waitUntil(removeOldCaches().then(() => worker.clients.claim()));
 });
 
-self.addEventListener('message', (event) => {
-  if (event.data === ACTIVATE_MESSAGE) event.waitUntil(self.skipWaiting());
+worker.addEventListener('message', (event) => {
+  if (event.data === ACTIVATE_MESSAGE) event.waitUntil(worker.skipWaiting());
 });
 
-self.addEventListener('fetch', (event) => {
+worker.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.method !== 'GET' || url.origin !== worker.location.origin) return;
   if (url.pathname.startsWith(API_PREFIX)) return;
   if (request.headers.has('range')) return;
   event.respondWith(request.mode === 'navigate' ? answerNavigation(request) : answerAsset(request));
