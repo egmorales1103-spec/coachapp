@@ -289,6 +289,11 @@ test('el cuerpo lleva del músculo a la animación del ejercicio', async ({ page
 });
 
 test('el constructor de rutinas muestra cómo se hace un ejercicio', async ({ page }) => {
+  await page.route(/body-assets\/manifest\.json/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll('dominada', 'sin-animacion');
+    await route.fulfill({ response, body });
+  });
   await open(page, 'Rutinas');
   await page.getByRole('button', { name: 'Editar' }).first().click();
   await page.getByRole('button', { name: 'Ver cómo se hace Sentadilla con barra' }).click();

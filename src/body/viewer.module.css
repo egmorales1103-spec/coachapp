@@ -609,6 +609,10 @@
 }
 
 @container visor (max-width: 14rem) {
+  .viewer > .canvasHost {
+    bottom: 8.5rem;
+  }
+
   .controls {
     grid-template-columns: 1fr auto;
   }
