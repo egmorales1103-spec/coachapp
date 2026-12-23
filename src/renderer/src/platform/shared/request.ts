@@ -1,6 +1,8 @@
 import type { Result } from '../../../../shared/result';
 
-export type Outcome<T> = { ok: true; value: T } | { ok: false; message: string };
+export type Outcome<T> =
+  | { ok: true; value: T }
+  | { ok: false; message: string; code: string | null };
 
 export type Load<T> =
   | { status: 'loading' }
@@ -13,9 +15,11 @@ export async function request<T>(
 ): Promise<Outcome<T>> {
   try {
     const result = await call();
-    return result.ok ? result : { ok: false, message: result.errors[0]?.message ?? fallback };
+    if (result.ok) return result;
+    const [error] = result.errors;
+    return { ok: false, message: error?.message ?? fallback, code: error?.code ?? null };
   } catch {
-    return { ok: false, message: fallback };
+    return { ok: false, message: fallback, code: null };
   }
 }
 

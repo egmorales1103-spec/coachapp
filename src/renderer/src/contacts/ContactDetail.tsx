@@ -3,6 +3,9 @@ import type { Contact } from '../../../shared/contact';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
 import { MembershipsSection } from '../memberships/MembershipsSection';
+import { ClientSpaceSection } from '../platform/client/ClientSpaceSection';
+import { usePlatform } from '../platform/shared/PlatformProvider';
+import { ProgramBuilder, type ProgramEditing } from '../platform/templates/ProgramBuilder';
 import styles from './ContactDetail.module.css';
 import { ContactForm } from './ContactForm';
 import {
@@ -41,6 +44,9 @@ export function ContactDetail({
   const [isEditing, setIsEditing] = useState(false);
   const [stageSectionChanges, setStageSectionChanges] = useState(0);
   const [membershipsStageChanges, setMembershipsStageChanges] = useState(0);
+  const [programEditing, setProgramEditing] = useState<ProgramEditing | null>(null);
+  const [returnsToClientSpace, setReturnsToClientSpace] = useState(false);
+  const { isClientAccessEnabled } = usePlatform();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   const fetchContact = useCallback(async () => {
@@ -132,6 +138,22 @@ export function ContactDetail({
     setIsEditing(false);
   }
 
+  function openProgram(editing: ProgramEditing) {
+    setProgramEditing(editing);
+    setReturnsToClientSpace(true);
+  }
+
+  if (programEditing) {
+    return (
+      <ProgramBuilder
+        editing={programEditing}
+        owner={contact}
+        backLabel={`Volver a la ficha de ${contact.name}`}
+        onBack={() => setProgramEditing(null)}
+      />
+    );
+  }
+
   return (
     <section className={styles.detail} aria-labelledby="contact-detail-title">
       <div className={styles.actions}>{backButton}</div>
@@ -160,6 +182,13 @@ export function ContactDetail({
         onRefresh={refreshContact}
         onGoToPlans={onGoToPlans}
       />
+      {isClientAccessEnabled && contact.stage === 'cliente' && (
+        <ClientSpaceSection
+          contact={contact}
+          focusOnMount={returnsToClientSpace}
+          onEditProgram={openProgram}
+        />
+      )}
       <MembershipsSection
         key={`memberships-${stageSectionChanges}`}
         contactId={contact.id}

@@ -1,0 +1,108 @@
+.space {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  margin-bottom: var(--esp-1);
+}
+
+.header h2:focus-visible {
+  box-shadow: none;
+}
+
+.loading {
+  margin: 0;
+  color: var(--color-texto-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--esp-3);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  min-width: 0;
+  padding: var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  min-width: 0;
+}
+
+.column > .card:last-child {
+  flex: 1;
+}
+
+.state {
+  display: flex;
+  flex: 1;
+  gap: var(--esp-3);
+}
+
+.stateIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-3);
+  color: var(--color-texto-2);
+}
+
+.stateText {
+  display: flex;
+  flex-direction: column;
+}
+
+.stateTitle {
+  font-weight: 600;
+}
+
+.stateDetail {
+  color: var(--color-texto-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.blocker {
+  flex: 1 1 160px;
+  font-size: var(--texto-xs);
+  color: var(--color-texto-2);
+}
+
+.workouts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--esp-2));
+  padding: 0;
+  list-style: none;
+}
+
+.effects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding-left: var(--esp-4);
+}

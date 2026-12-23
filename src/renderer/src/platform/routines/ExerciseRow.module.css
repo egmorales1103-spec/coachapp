@@ -1,0 +1,160 @@
+.row {
+  display: grid;
+  grid-template-areas:
+    "handle identity actions"
+    "handle fields fields"
+    ". note note"
+    ". errors errors";
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 0 var(--esp-2);
+  align-items: center;
+  padding: var(--esp-3) var(--esp-3) var(--esp-3) var(--esp-2);
+}
+
+.handle {
+  display: grid;
+  grid-area: handle;
+  place-items: center;
+  align-self: stretch;
+  color: var(--color-texto-3);
+  cursor: grab;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.identity {
+  grid-area: identity;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.position {
+  display: inline-block;
+  min-width: 1.4em;
+  color: var(--color-texto-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.noteToggle {
+  margin-left: 1.4em;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-s);
+  background: none;
+  font-size: var(--texto-xs);
+  color: var(--color-texto-3);
+  cursor: pointer;
+}
+
+.noteToggle:hover {
+  color: var(--color-texto);
+}
+
+.fields {
+  display: grid;
+  grid-area: fields;
+  grid-template-columns: 52px 116px 84px minmax(72px, 1fr);
+  gap: var(--esp-2);
+  padding-top: var(--esp-2);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--texto-xs);
+  color: var(--color-texto-2);
+}
+
+.range {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-1);
+  color: var(--color-texto-3);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--esp-2);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-2);
+  color: var(--color-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.input::placeholder {
+  color: var(--color-texto-3);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-peligro);
+}
+
+.actions {
+  display: flex;
+  grid-area: actions;
+}
+
+.note {
+  grid-area: note;
+  height: auto;
+  min-height: 34px;
+  max-height: 200px;
+  margin-top: var(--esp-2);
+  padding: var(--esp-1) var(--esp-2);
+  resize: none;
+  field-sizing: content;
+}
+
+.errors {
+  grid-area: errors;
+  padding-top: var(--esp-2);
+  font-size: var(--texto-xs);
+  color: var(--color-peligro);
+}
+
+.errors p {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-1);
+  margin: 0;
+}
+
+@container day (min-width: 700px) {
+  .row {
+    grid-template-areas:
+      "handle identity fields actions"
+      ". note note note"
+      ". errors errors errors";
+    grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  }
+
+  .fields {
+    grid-template-columns: 52px 108px 72px 108px;
+    padding-top: 0;
+  }
+
+  .label {
+    display: none;
+  }
+}
+
+@container day (min-width: 900px) {
+  .fields {
+    grid-template-columns: 60px 124px 80px 180px;
+  }
+}

@@ -1,4 +1,4 @@
-import { EXERCISES, findExercise } from '../../../../shared/platform/exercises';
+import { findExercise } from '../../../../shared/platform/exercises';
 import { findMuscle, MUSCLE_GROUPS } from '../../../../shared/platform/muscles';
 import {
   PROGRAM_LIMITS,
@@ -6,6 +6,18 @@ import {
   parseProgramDraft,
   type RoutineBody,
 } from '../../../../shared/platform/programs';
+import {
+  copyName,
+  countLabel,
+  type FieldErrors,
+  FORM_ERROR_KEY,
+  fieldKey,
+  insertAt,
+  moveItem,
+  NAME_ERROR_KEY,
+  newId,
+  readWholeNumber,
+} from '../shared/form-view';
 
 export type ExerciseForm = {
   id: string;
@@ -31,22 +43,11 @@ export type Removal =
   | { kind: 'day'; day: DayForm; index: number }
   | { kind: 'exercise'; dayId: string; exercise: ExerciseForm; index: number };
 
-export type FieldErrors = Readonly<Record<string, string>>;
-
 export type RoutineCheck = { ok: true; draft: ProgramDraft } | { ok: false; errors: FieldErrors };
 
 export type Prescription = Pick<ExerciseForm, 'sets' | 'repsMin' | 'repsMax' | 'rest'>;
 
-export const FORM_ERROR_KEY = 'form';
-export const NAME_ERROR_KEY = 'name';
-export const COPY_SUFFIX = ' (copia)';
-
-const EMPTY_PRESCRIPTION: Prescription = { sets: '', repsMin: '', repsMax: '', rest: '' };
-const WHOLE_NUMBER = /^\d{1,6}$/;
-
-export const newId = (): string => crypto.randomUUID();
-
-export const fieldKey = (id: string, field: string): string => `${id}.${field}`;
+export const EMPTY_PRESCRIPTION: Prescription = { sets: '', repsMin: '', repsMax: '', rest: '' };
 
 export const exerciseName = (exerciseId: string): string =>
   findExercise(exerciseId)?.name ?? 'Ejercicio que ya no está en la biblioteca';
@@ -74,25 +75,6 @@ export const routineFormFrom = (name: string, body: RoutineBody): RoutineForm =>
     })),
   })),
 });
-
-const copiedName = (name: string): string =>
-  `${[...name].slice(0, PROGRAM_LIMITS.name - COPY_SUFFIX.length).join('')}${COPY_SUFFIX}`;
-
-export const copyName = copiedName;
-
-export function insertAt<T>(items: readonly T[], index: number, item: T): T[] {
-  return [...items.slice(0, index), item, ...items.slice(index)];
-}
-
-export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
-  const item = items[from];
-  if (item === undefined || to < 0 || to >= items.length || from === to) return [...items];
-  return insertAt(
-    items.filter((_, index) => index !== from),
-    to,
-    item,
-  );
-}
 
 const changeDay = (
   form: RoutineForm,
@@ -123,7 +105,7 @@ export function duplicateDay(form: RoutineForm, dayId: string): RoutineForm {
   if (!source || !canAddDay(form)) return form;
   const copy: DayForm = {
     id: newId(),
-    name: copiedName(source.name),
+    name: copyName(source.name),
     weekdays: [],
     exercises: source.exercises.map((exercise) => ({ ...exercise, id: newId() })),
   };
@@ -243,13 +225,6 @@ export const removalLabel = (removal: Removal): string =>
     ? `Quitaste «${removal.day.name || 'Día sin nombre'}».`
     : `Quitaste ${exerciseName(removal.exercise.exerciseId)}.`;
 
-export function readWholeNumber(text: string, min: number, max: number): number | null {
-  const trimmed = text.trim();
-  if (!WHOLE_NUMBER.test(trimmed)) return null;
-  const value = Number(trimmed);
-  return value >= min && value <= max ? value : null;
-}
-
 type PrescriptionCheck = {
   sets: number | null;
   repsMin: number | null;
@@ -329,9 +304,6 @@ export const dayHasError = (day: DayForm, errors: FieldErrors): boolean =>
     return day.id === id || day.exercises.some((exercise) => exercise.id === id);
   });
 
-export const countLabel = (count: number, one: string, many: string): string =>
-  count === 1 ? `1 ${one}` : `${count} ${many}`;
-
 export const exerciseCountLabel = (count: number): string =>
   count === 0 ? 'Sin ejercicios' : countLabel(count, 'ejercicio', 'ejercicios');
 
@@ -352,5 +324,3 @@ export function workedGroups(exerciseIds: readonly string[]): string[] {
 
 export const muscleNames = (ids: readonly string[]): string =>
   ids.map((id) => findMuscle(id)?.name ?? id).join(', ');
-
-export const LIBRARY_SIZE = EXERCISES.length;

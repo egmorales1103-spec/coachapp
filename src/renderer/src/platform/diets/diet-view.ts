@@ -1,5 +1,4 @@
 import {
-  appliesOn,
   type DietBody,
   PROGRAM_LIMITS,
   type ProgramDraft,
@@ -7,6 +6,7 @@ import {
 } from '../../../../shared/platform/programs';
 import {
   copyName,
+  countLabel,
   type FieldErrors,
   FORM_ERROR_KEY,
   fieldKey,
@@ -14,7 +14,7 @@ import {
   moveItem,
   NAME_ERROR_KEY,
   newId,
-} from '../routines/routine-view';
+} from '../shared/form-view';
 
 export type MealForm = {
   id: string;
@@ -27,9 +27,6 @@ export type MealForm = {
 export type DietForm = { name: string; guidance: string; meals: MealForm[] };
 export type MealRemoval = { meal: MealForm; index: number };
 export type DietCheck = { ok: true; draft: ProgramDraft } | { ok: false; errors: FieldErrors };
-
-export const HEALTH_REMINDER =
-  'No escribas enfermedades, lesiones, alergias ni otros datos de salud de tu cliente.';
 
 export const emptyMeal = (): MealForm => ({
   id: newId(),
@@ -128,27 +125,13 @@ export function checkDiet(form: DietForm): DietCheck {
       };
 }
 
-export const REFERENCE_WEEK: readonly string[] = [
-  '2026-12-07',
-  '2026-12-08',
-  '2026-12-09',
-  '2026-12-10',
-  '2026-12-11',
-  '2026-12-12',
-  '2026-12-13',
-];
-
 const timeOrder = (time: string): string => (time === '' ? '99:99' : time);
 
 export function mealsOnWeekday(meals: readonly MealForm[], weekday: number): MealForm[] {
-  const date = REFERENCE_WEEK[weekday - 1];
-  if (!date) return [];
   return meals
-    .filter((meal) => appliesOn(meal.weekdays, date))
+    .filter(({ weekdays }) => weekdays.length === 0 || weekdays.includes(weekday))
     .sort((first, second) => timeOrder(first.time).localeCompare(timeOrder(second.time)));
 }
 
-export const mealCountLabel = (count: number): string => {
-  if (count === 0) return 'Sin comidas';
-  return count === 1 ? '1 comida' : `${count} comidas`;
-};
+export const mealCountLabel = (count: number): string =>
+  count === 0 ? 'Sin comidas' : countLabel(count, 'comida', 'comidas');

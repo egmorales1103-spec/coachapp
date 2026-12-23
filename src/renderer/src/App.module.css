@@ -5,10 +5,16 @@
 }
 
 .sidebar {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
   gap: var(--esp-5);
-  padding: var(--esp-5) var(--esp-3);
+  height: 100vh;
+  padding: var(--esp-5) var(--esp-3) var(--esp-3);
+  overflow-y: auto;
+  scrollbar-color: var(--color-superficie-4) transparent;
+  scrollbar-width: thin;
   background: var(--color-superficie-1);
 }
 
@@ -28,8 +34,23 @@
 
 .nav {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
-  gap: var(--esp-1);
+  gap: var(--esp-4);
+}
+
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.navLabel {
+  margin: 0;
+  padding: 0 var(--esp-3) var(--esp-1);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  color: var(--color-texto-3);
 }
 
 .navItem {
@@ -65,4 +86,27 @@
   width: 100%;
   max-width: 1120px;
   padding: var(--margen-principal);
+}
+
+.main[data-wide] {
+  max-width: 1480px;
+}
+
+@media (max-height: 760px) {
+  .sidebar {
+    gap: var(--esp-3);
+    padding-top: var(--esp-4);
+  }
+
+  .nav {
+    gap: var(--esp-2);
+  }
+
+  .navItem {
+    height: 31px;
+  }
+
+  .navLabel {
+    padding-bottom: 0;
+  }
 }
