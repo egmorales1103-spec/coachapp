@@ -374,6 +374,7 @@ function startApp(
   const backUpThenGenerate = () => backUpThenGenerateCharges(db, backupContext);
   const initialReport = backUpThenGenerate();
   registerHandlers(db);
+  handle(IPC.windowLeave, trackWindowLeave(window));
   registerBackupHandlers(backupContext);
   const dayWatcher = startDayWatcher(db, window, initialReport, backUpThenGenerate);
   const startedPlatform = startPlatform(db, window);
@@ -442,7 +443,6 @@ if (isRefusedLaunch) {
       }),
     );
     window = createWindow();
-    handle(IPC.windowLeave, trackWindowLeave(window));
     if (fictitiousDb) startApp(fictitiousDb, window, session);
   });
 

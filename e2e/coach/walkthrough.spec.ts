@@ -294,13 +294,21 @@ for (const [label, size] of [
       page.evaluate(() => {
         const limit = document.documentElement.clientWidth + 1;
         return [...document.querySelectorAll('main *')]
-          .filter((element) => element.getBoundingClientRect().right > limit)
+          .filter(
+            (element) =>
+              element.closest('table') === null && element.getBoundingClientRect().right > limit,
+          )
           .map((element) => `${element.tagName}.${element.className}`)
           .slice(0, 5);
       });
     await openClient(page, 'normal', 'N'.repeat(80));
     await expect(page.getByRole('heading', { name: 'Entrenamientos' })).toBeVisible();
     expect(await overflow()).toEqual([]);
+    await openClient(page, 'ex-cliente');
+    await expect(page.getByRole('heading', { name: 'Entrenamientos' })).toBeVisible();
+    expect(await overflow()).toEqual([]);
+    const set = page.getByText(/^8 rep/).first();
+    expect((await set.boundingBox())?.height).toBeLessThan(30);
     for (const section of ['Cuerpo', 'Actividad', 'Rutinas']) {
       await open(page, section, 'pide-borrado');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

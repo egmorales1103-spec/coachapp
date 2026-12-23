@@ -116,6 +116,7 @@
 }
 
 .set {
+  white-space: nowrap;
   padding: 3px var(--esp-2);
   border-radius: var(--radio-s);
   background: var(--color-superficie-3);
@@ -158,6 +159,12 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+@media (max-width: 860px) {
+  .exercise {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .action {

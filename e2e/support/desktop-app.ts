@@ -151,6 +151,13 @@ export class DesktopApp {
     });
   }
 
+  async closeWindow(): Promise<void> {
+    if (this.#app === null) throw new Error('La app no está abierta');
+    await this.#app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.close();
+    });
+  }
+
   async synchronize(): Promise<void> {
     await this.page.getByRole('button', { name: /^(Sincronizar ahora|Reintentar sinc)/ }).click();
   }

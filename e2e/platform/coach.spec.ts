@@ -436,7 +436,12 @@ it('pega tabuladores, marca lo no permitido y recarga sin cerrar la app', async 
   await dialog.getByRole('button', { name: 'Salir sin guardar' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
   await app.goTo('Rutinas');
-  await expect(button(page, 'Fuerza inicial')).toBeVisible();
+  await button(page, 'Fuerza inicial').click();
+  await page.getByLabel('Nombre de la rutina').fill('Otra vez sin guardar');
+  await app.closeWindow();
+  const closed = page.waitForEvent('close');
+  await dialog.getByRole('button', { name: 'Salir sin guardar' }).click();
+  await closed;
 });
 
 it('con el acceso apagado quedan el cuerpo y las plantillas, sin nada de clientes', async ({
