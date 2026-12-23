@@ -56,6 +56,12 @@ const toPublished = ({ revision, snapshot }: ClientRow): VersionedSnapshot | nul
     ? null
     : { revision, snapshot: JSON.parse(snapshot) as ClientSnapshot };
 
+export class CopyInterruptedError extends Error {
+  constructor() {
+    super('El acceso se retiró mientras se descargaba la copia.');
+  }
+}
+
 export function createClientStore(db: ServerDatabase): ClientStore {
   const selectInvitation = db.prepare<
     [number, string, string],
@@ -85,6 +91,9 @@ export function createClientStore(db: ServerDatabase): ClientStore {
   const deleteSessionById = db.prepare<[number]>('DELETE FROM sessions WHERE id = ?');
   const deleteSessionByToken = db.prepare<[string]>('DELETE FROM sessions WHERE token_hash = ?');
   const deleteExpired = db.prepare<[string]>('DELETE FROM sessions WHERE expires_at <= ?');
+  const isCurrentClient = db
+    .prepare<[number], number>('SELECT 1 FROM clients WHERE id = ? AND removed_at IS NULL')
+    .pluck();
   const updateConsent = db.prepare<[number, string, number, number]>(
     `UPDATE clients SET consent_version = ?, consented_at = ?
      WHERE id = ? AND consent_version IS NOT ?`,
@@ -193,6 +202,7 @@ export function createClientStore(db: ServerDatabase): ClientStore {
     let after = 0;
     let hasMore = true;
     while (hasMore) {
+      if (isCurrentClient.get(clientId) === undefined) throw new CopyInterruptedError();
       const chunk = takeWithin(
         selectExportEvents.iterate(clientId, after),
         ({ body }) => Buffer.byteLength(body),
@@ -206,6 +216,7 @@ export function createClientStore(db: ServerDatabase): ClientStore {
       hasMore = chunk.hasMore;
       await setImmediate();
     }
+    if (isCurrentClient.get(clientId) === undefined) throw new CopyInterruptedError();
     yield ']}';
   }
 

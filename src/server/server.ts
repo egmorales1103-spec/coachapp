@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises';
 import { MAX_REQUEST_BYTES } from '../shared/platform/api';
 import { ApiError } from './api-error';
 import { createClientRoutes } from './client-routes';
-import { createClientStore } from './client-store';
+import { CopyInterruptedError, createClientStore } from './client-store';
 import { createCoachRoutes } from './coach-routes';
 import { createCoachStore } from './coach-store';
 import { isBusyError, openServerDatabase } from './database';
@@ -148,7 +148,8 @@ const textOutcome = (
 });
 
 const isInterrupted = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE';
+  error instanceof CopyInterruptedError ||
+  (error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE');
 
 async function sendStream(
   contents: AsyncIterable<string>,
