@@ -19,6 +19,9 @@ ANKLE_AXIS = np.array([0.0, -1.0, 0.0])
 NECK_ORIGIN = np.array([0.0, 1.447, 0.09])
 NECK_AXIS = np.array([0.0, 0.985, 0.17]) / np.linalg.norm([0.0, 0.985, 0.17])
 GLOVE_OVERLAP = 0.022
+CUFF_COVER = 0.002
+INSERTING = ('right latissimus dorsi', 'right teres major', 'clavicular part of right pectoralis major',
+             'sternocostal part of right pectoralis major', 'abdominal part of right pectoralis major')
 
 MUSCLE = np.array([0.470, 0.175, 0.150])
 MUSCLE_DARK = np.array([0.245, 0.070, 0.062])
@@ -27,6 +30,7 @@ BONE = np.array([0.69, 0.635, 0.54])
 CARTILAGE = np.array([0.66, 0.66, 0.62])
 SKIN = np.array([0.285, 0.25, 0.235])
 FASCIA = np.array([0.43, 0.27, 0.235])
+CAPSULE_COLOR = TENDON * 0.45 + FASCIA * 0.5
 
 SHEETS = {
     'right external oblique', 'right latissimus dorsi', 'ascending part of right trapezius',
@@ -52,12 +56,12 @@ class Library:
 
 
 def trim_to_gloves(points, triangles):
-    for origin, axis, region in (
-        (WRIST_ORIGIN, WRIST_AXIS, lambda p: p[:, 0] < -0.17),
-        (ANKLE_ORIGIN, ANKLE_AXIS, lambda p: p[:, 1] < 0.3),
+    for origin, axis, region, overlap in (
+        (WRIST_ORIGIN, WRIST_AXIS, lambda p: p[:, 0] < -0.17, CUFF_COVER),
+        (ANKLE_ORIGIN, ANKLE_AXIS, lambda p: p[:, 1] < 0.3, GLOVE_OVERLAP),
     ):
         if region(points).any():
-            limit = origin + axis * GLOVE_OVERLAP
+            limit = origin + axis * overlap
             centers = points[triangles].mean(axis=1)
             outside = ((centers - limit) @ axis > 0) & region(centers)
             points, triangles = ops.keep_faces(points, triangles, ~outside)
@@ -152,12 +156,22 @@ def muscle_color(name, points, triangles, tint):
     return color + (pale - color) * tendon[:, None], tendon
 
 
+def sink_insertion(library, points):
+    bone, _ = library.load('right humerus')
+    shaft = bone[bone[:, 1] < 1.33]
+    distance, nearest = cKDTree(shaft).query(points)
+    amount = ops.smoothstep(0.028, 0.008, distance) * ops.smoothstep(1.335, 1.315, points[:, 1])
+    return points + (shaft[nearest] - points) * (0.92 * amount)[:, None]
+
+
 def load_muscle(library, name):
     points, triangles = ops.drop_small_components(*library.load(name))
     points, triangles = trim_to_gloves(points, triangles)
     if name in ('right external oblique', 'right internal oblique'):
         points, triangles = open_rectus_window(points, triangles, library)
         points, triangles = ops.drop_small_components(points, triangles)
+    if name in INSERTING:
+        points = sink_insertion(library, points)
     if name == 'external intercostal muscle':
         centers = points[triangles].mean(axis=1)
         points, triangles = ops.keep_faces(points, triangles, centers[:, 0] < 0.001)
@@ -184,6 +198,60 @@ def outer_shell(points, triangles, intersector):
     visible = ops.openness(points, normals, intersector, samples=24) > 0.02
     keep = visible[triangles].any(axis=1)
     return ops.drop_small_components(*ops.keep_faces(points, triangles, keep), fraction=0.2)
+
+
+def wrist_stations(points, start, end):
+    along = (points - WRIST_ORIGIN) @ WRIST_AXIS
+    near = (along > start) & (along < end) & (points[:, 0] < -0.17)
+    return points[near]
+
+
+def ring_profile(points, center, side, front, sectors=48, harmonics=3, lift=0.0030):
+    offset = points - center
+    x, y = offset @ side, offset @ front
+    sector = np.floor((np.arctan2(y, x) / (2 * np.pi) % 1) * sectors).astype(int)
+    reach = np.zeros(sectors)
+    np.maximum.at(reach, sector, np.hypot(x, y))
+    known = np.flatnonzero(reach)
+    reach = np.interp(np.arange(sectors), known, reach[known], period=sectors)
+    spectrum = np.fft.rfft(reach)
+    spectrum[harmonics + 1:] = 0
+    smooth = np.fft.irfft(spectrum, sectors)
+    return smooth + np.minimum((reach - smooth).max(), lift)
+
+
+def wrist_cuff(library, hand, names):
+    side = np.cross(WRIST_AXIS, [0.0, 0.0, 1.0])
+    side /= np.linalg.norm(side)
+    front = np.cross(WRIST_AXIS, side)
+    tissue = np.concatenate([library.load(name)[0] for name in names])
+    upper = wrist_stations(tissue, -0.024, -0.004)
+    high_center = upper.mean(axis=0)
+    high = ring_profile(upper, high_center, side, front) + 0.0014
+    angles = (np.arange(len(high)) + 0.5) / len(high) * 2 * np.pi
+    spokes = np.cos(angles)[:, None] * side + np.sin(angles)[:, None] * front
+    lip = [(-0.0120, -0.0070), (-0.0165, -0.0030), (-0.0180, -0.0012), (-0.0184, 0.0002), (-0.0176, 0.0010)]
+    body = [(station, 0.0012) for station in np.linspace(-0.0155, 0.0170, 14)]
+    points, faces, count = [], [], len(angles)
+    for station, swell in [*lip, *body, (0.0190, 0.0004), (0.0205, -0.0014), (0.0220, -0.0040)]:
+        share = ops.smoothstep(-0.018, 0.012, station)
+        lower = wrist_stations(hand, max(station, 0.004) - 0.0025, max(station, 0.004) + 0.0025)
+        low_center = lower.mean(axis=0)
+        low = ring_profile(lower, low_center, side, front, harmonics=8, lift=0.0008)
+        center = WRIST_ORIGIN + WRIST_AXIS * station
+        shift = high_center * (1 - share) + low_center * share - WRIST_ORIGIN
+        center = center + shift - (shift @ WRIST_AXIS) * WRIST_AXIS
+        points.append(center + spokes * (high * (1 - share) + low * share + swell)[:, None])
+    for ring in range(len(points) - 1):
+        here = ring * count + np.arange(count)
+        beside = ring * count + (np.arange(count) + 1) % count
+        faces += [np.stack([here, beside, here + count], axis=1), np.stack([beside, beside + count, here + count], axis=1)]
+    points, faces = np.concatenate(points), np.concatenate(faces)
+    outward = points - WRIST_ORIGIN
+    outward -= (outward @ WRIST_AXIS)[:, None] * WRIST_AXIS
+    if (ops.vertex_normals(points, faces) * outward)[8 * count:12 * count].sum() < 0:
+        faces = faces[:, ::-1]
+    return points, faces
 
 
 def skin_parts(library):
@@ -291,6 +359,27 @@ def pelvic_cover(library, size=0.002, swell=0.0025):
     return ops.smooth_values(points, triangles, 8), triangles
 
 
+KNEE_HEIGHTS = (0.345, 0.462)
+KNEE_SHAPE = ('right femur', 'right tibia', 'right sartorius', 'right gracilis', 'right semitendinosus',
+              'right semimembranosus')
+
+
+def knee_capsule(library, size=0.0012, radius=0.016, inset=0.0016):
+    pieces, faces, offset = [], [], 0
+    for name in KNEE_SHAPE:
+        points, triangles = library.load(name)
+        near = (points[:, 1] > KNEE_HEIGHTS[0]) & (points[:, 1] < KNEE_HEIGHTS[1])
+        points, triangles = ops.keep_faces(points, triangles, near[triangles].all(axis=1))
+        pieces.append(points)
+        faces.append(triangles + offset)
+        offset += len(points)
+    points, triangles = ops.envelope(np.concatenate(pieces), np.concatenate(faces), size, radius, inset)
+    points = ops.smooth_values(points, triangles, 12)
+    normals = ops.smooth_values(ops.vertex_normals(points, triangles), triangles, 8)
+    dive = 0.009 * ops.smoothstep(0.432, 0.452, points[:, 1]) + 0.006 * ops.smoothstep(0.366, 0.350, points[:, 1])
+    return points - normals * dive[:, None], triangles
+
+
 def sink_below_muscles(library, names, points, triangles, inset, reach=0.03, deepest=0.014):
     pieces, faces, offset = [], [], 0
     for name in names:
@@ -370,14 +459,24 @@ def main():
         soft = 'cartilage' in name or 'disk' in name
         shade = np.clip(1 + 40 * relief(points, triangles, 30) / 0.01 * 0.1, 0.75, 1.1)
         central = 'right' not in name
-        save('passive.bones', name, points, triangles, (CARTILAGE if soft else BONE) * shade[:, None], central=central)
+        colors = np.tile(CARTILAGE if soft else BONE, (len(points), 1))
+        if name in KNEE_SHAPE:
+            wrapped = ops.smoothstep(KNEE_HEIGHTS[0], 0.375, points[:, 1])[:, None]
+            colors = colors + (CAPSULE_COLOR - colors) * wrapped * ops.smoothstep(0.490, 0.450, points[:, 1])[:, None]
+        save('passive.bones', name, points, triangles, colors * shade[:, None], central=central)
 
     if wanted('skin'):
-        for region, (points, triangles) in skin_parts(library).items():
+        regions = skin_parts(library)
+        forearm = [name for name in anatomy.SELECTABLE['forearm-flexors'] + anatomy.SELECTABLE['forearm-extensors']]
+        regions['wrist cuff'] = wrist_cuff(library, regions['hand'][0], [*forearm, 'right radius', 'right ulna'])
+        for region, (points, triangles) in regions.items():
             save('passive.skin', region, points, triangles, np.tile(SKIN, (len(points), 1)), central=region == 'head')
     if wanted('pelvic cover'):
         points, triangles = pelvic_cover(library)
         save('passive.fascia', 'pelvic cover', points, triangles, np.tile(FASCIA, (len(points), 1)), central=True)
+    if wanted('knee capsule'):
+        points, triangles = knee_capsule(library)
+        save('passive.fascia', 'right knee capsule', points, triangles, np.tile(CAPSULE_COLOR, (len(points), 1)))
     if wanted('fascia'):
         muscles = [name for names in anatomy.SELECTABLE.values() for name in names] + anatomy.PASSIVE_MUSCLES
         names = [*muscles, 'right internal oblique', 'linea alba', *library.bones()]

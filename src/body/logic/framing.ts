@@ -143,7 +143,7 @@ export function projectPoint(
   point: Vector,
   pose: OrbitPose,
   { fieldOfView, aspect }: Lens,
-): { x: number; y: number } {
+): ScreenPoint {
   const { right, up, back } = cameraAxes(pose.azimuth, pose.elevation);
   const eye = cameraPosition(pose);
   const offset: Vector = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
@@ -154,3 +154,17 @@ export function projectPoint(
     y: 0.5 - dot(offset, up) / (depth * tanY * 2),
   };
 }
+
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+const CORNER_CUTS = 16;
+
+export const isCornerFree = (corner: ScreenPoint, points: readonly ScreenPoint[]): boolean =>
+  Array.from({ length: CORNER_CUTS + 1 }, (_, cut) => {
+    const turn = ((Math.PI / 2) * cut) / CORNER_CUTS;
+    const along = ({ x, y }: ScreenPoint) => x * Math.cos(turn) + y * Math.sin(turn);
+    return points.every((point) => along(point) > along(corner));
+  }).includes(true);

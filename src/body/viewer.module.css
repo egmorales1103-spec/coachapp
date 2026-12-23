@@ -425,7 +425,8 @@
   right: 0;
   left: 0;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
+  padding: 0 var(--esp-3);
   pointer-events: none;
 }
 
@@ -586,17 +587,30 @@
 }
 
 @container visor (max-width: 520px) {
-  .sides {
-    flex-direction: column;
-    align-items: center;
+  .viewer > .canvasHost {
+    bottom: 68px;
+  }
+
+  .viewer > .controls {
+    inset: 0;
+    grid-template-columns: auto 1fr auto;
+    align-items: end;
+    padding: var(--esp-3);
+  }
+
+  .layers {
+    position: absolute;
+    top: var(--esp-3);
+    left: var(--esp-3);
+  }
+
+  .playerTop {
+    justify-content: center;
+    padding: 0;
   }
 }
 
 @container visor (max-width: 430px) {
-  .controls {
-    grid-template-columns: auto 1fr auto;
-  }
-
   .transport {
     flex-wrap: wrap;
     justify-content: space-between;
@@ -608,18 +622,31 @@
   }
 }
 
+@container visor (max-width: 330px) {
+  .leave {
+    top: 68px;
+  }
+}
+
 @container visor (max-width: 14rem) {
   .viewer > .canvasHost {
     bottom: 8.5rem;
   }
 
-  .controls {
+  .viewer > .controls {
     grid-template-columns: 1fr auto;
+    align-content: end;
   }
 
   .sides {
     grid-column: 1 / -1;
     grid-row: 1;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .layers {
+    position: static;
   }
 
   .segmented {

@@ -7,7 +7,8 @@ type Spot = readonly [acrossByHeight: number, downByHeight: number];
 
 const TOP_SHARE = 0.05;
 const COMPACT_WIDTH = 520;
-const CONTROLS = { compact: 122, wide: 68 };
+const COMPACT_BOTTOM_SHARE = 0.03;
+const CONTROLS = 68;
 const TRAVEL_MS = 1100;
 
 const SPOTS: readonly {
@@ -24,7 +25,7 @@ const SPOTS: readonly {
       'biceps-brachii': [0.115, 0.27],
       obliques: [0.053, 0.374],
       'rectus-abdominis': [0.011, 0.374],
-      brachioradialis: [0.136, 0.395],
+      brachioradialis: [0.146, 0.39],
       'forearm-flexors': [0.115, 0.395],
       quadriceps: [0.053, 0.644],
       adductors: [0.011, 0.561],
@@ -73,9 +74,10 @@ const SPOTS: readonly {
 async function touch(page: Page, [across, down]: Spot, isMobile: boolean): Promise<void> {
   const box = await page.locator('canvas').boundingBox();
   if (!box) throw new Error('No hay lienzo');
-  const controls = box.width <= COMPACT_WIDTH ? CONTROLS.compact : CONTROLS.wide;
-  const top = box.height * TOP_SHARE;
-  const figure = box.height - top - controls;
+  const isCompact = box.width <= COMPACT_WIDTH;
+  const top = isCompact ? CONTROLS : box.height * TOP_SHARE;
+  const bottom = isCompact ? box.height * COMPACT_BOTTOM_SHARE : CONTROLS;
+  const figure = box.height - top - bottom;
   const x = box.x + box.width / 2 + across * figure;
   const y = box.y + top + down * figure;
   await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));

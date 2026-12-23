@@ -1,7 +1,9 @@
 import numpy as np
 import scipy.sparse as sparse
 import trimesh
+from scipy.ndimage import binary_fill_holes, distance_transform_edt, gaussian_filter
 from scipy.sparse.csgraph import connected_components
+from skimage.measure import marching_cubes
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 
 
@@ -155,6 +157,25 @@ def thickness(points, normals, intersector, limit=0.08):
     result = np.full(len(points), limit)
     result[indices] = np.minimum(np.linalg.norm(locations - starts[indices], axis=1), limit)
     return result
+
+
+def envelope(points, triangles, size, radius, inset=None):
+    margin = radius + 4 * size
+    low = points.min(axis=0) - margin
+    shape = np.ceil((points.max(axis=0) + margin - low) / size).astype(int)
+    solid = np.zeros(shape, dtype=bool)
+    corners = points[triangles]
+    for share in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (0.5, 0.5, 0), (0, 0.5, 0.5), (0.5, 0, 0.5), (1 / 3, 1 / 3, 1 / 3)):
+        cells = np.floor((np.einsum('ijk,j->ik', corners, share) - low) / size).astype(int)
+        solid[tuple(cells.T)] = True
+    reach = distance_transform_edt(~solid) * size
+    closed = binary_fill_holes(distance_transform_edt(reach < radius) * size > radius)
+    depth = (distance_transform_edt(closed) - distance_transform_edt(~closed)) * size
+    surface, faces, _, _ = marching_cubes(gaussian_filter(depth.astype(np.float32), 0.9), -0.6 * size if inset is None else inset)
+    surface, faces = (surface + 0.5) * size + low, faces.astype(np.int64)
+    if np.einsum('ij,ij->i', face_normals(surface, faces), surface[faces].mean(axis=1) - points.mean(axis=0)).sum() < 0:
+        faces = faces[:, ::-1]
+    return drop_small_components(taubin(surface, faces, 6), faces, fraction=0.05)
 
 
 def mirror(points, triangles):

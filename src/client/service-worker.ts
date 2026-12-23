@@ -16,27 +16,47 @@ const SHELL_URL = '/';
 const API_PREFIX = '/api/';
 const HASHED_PREFIX = '/assets/';
 const ACTIVATE_MESSAGE = 'activate-update';
+const SAVE_BODY_MESSAGE = 'save-body';
+const HASH_AND_EXTENSION = /-[\w-]{8}\.\w+$/;
 
 async function precacheShell(): Promise<void> {
   const cache = await caches.open(SHELL_CACHE);
   await cache.addAll(urls.map((url) => new Request(url, { cache: 'reload' })));
 }
 
-async function precacheDeferred(): Promise<void> {
-  const cache = await caches.open(SHELL_CACHE);
-  await Promise.all(
-    deferred.map(async (url) => {
-      const saved = await caches.match(url);
-      if (saved) await cache.put(url, saved);
-      else await cache.add(new Request(url, { cache: 'reload' }));
-    }),
-  );
+async function saveIfMissing(cacheName: string, url: string): Promise<void> {
+  const cache = await caches.open(cacheName);
+  if (await cache.match(url)) return;
+  const saved = await caches.match(url);
+  const response = saved ?? (await fetch(new Request(url, { cache: 'reload' })));
+  if (!isStorable(response)) throw new Error(`No se pudo guardar ${url}`);
+  await cache.put(url, response);
 }
 
-const precacheDeferredIfPossible = (): Promise<void> =>
-  precacheDeferred().catch((error: unknown) => {
-    console.warn('El motor 3D no quedó guardado; se guardará al abrir el cuerpo', error);
-  });
+const withoutHash = (path: string): string => path.replace(HASH_AND_EXTENSION, '');
+
+async function renewDeferred(): Promise<void> {
+  const names = (await caches.keys()).filter((name) => name.startsWith(CACHE_PREFIX));
+  const saved = await Promise.all(names.map(async (name) => (await caches.open(name)).keys()));
+  const used = new Set(saved.flat().map(({ url }) => withoutHash(new URL(url).pathname)));
+  for (const url of deferred) {
+    if (used.has(withoutHash(url))) await saveIfMissing(SHELL_CACHE, url);
+  }
+}
+
+async function saveBody(requested: readonly string[]): Promise<void> {
+  for (const url of deferred) await saveIfMissing(SHELL_CACHE, url);
+  for (const url of requested) {
+    const { origin, pathname } = new URL(url);
+    if (origin === worker.location.origin && MODEL_URLS.has(pathname)) {
+      await saveIfMissing(MODEL_CACHE, url);
+    }
+  }
+}
+
+const warnUnsaved = (error: unknown): void => {
+  console.warn('El cuerpo 3D no quedó guardado; se guardará al abrirlo', error);
+};
 
 async function removeOldCaches(): Promise<void> {
   const names = await caches.keys();
@@ -99,7 +119,7 @@ async function answerModel(event: FetchEvent): Promise<Response> {
 }
 
 worker.addEventListener('install', (event) => {
-  event.waitUntil(precacheShell().then(precacheDeferredIfPossible));
+  event.waitUntil(precacheShell().then(() => renewDeferred().catch(warnUnsaved)));
 });
 
 worker.addEventListener('activate', (event) => {
@@ -110,6 +130,9 @@ worker.addEventListener('activate', (event) => {
 
 worker.addEventListener('message', (event) => {
   if (event.data === ACTIVATE_MESSAGE) event.waitUntil(worker.skipWaiting());
+  if (event.data?.type === SAVE_BODY_MESSAGE) {
+    event.waitUntil(saveBody(event.data.urls).catch(warnUnsaved));
+  }
 });
 
 worker.addEventListener('fetch', (event) => {

@@ -10,7 +10,9 @@ async function open(page: Page, query = ''): Promise<void> {
 async function chestPoint(page: Page): Promise<{ x: number; y: number }> {
   const box = await page.locator('canvas').boundingBox();
   if (!box) throw new Error('No hay lienzo');
-  return { x: box.x + box.width / 2 - box.height * 0.045, y: box.y + box.height * 0.25 };
+  const isCompact = box.width <= 520;
+  const down = isCompact ? 68 + (box.height * 0.97 - 68) * 0.24 : box.height * 0.25;
+  return { x: box.x + box.width / 2 - box.height * 0.045, y: box.y + down };
 }
 
 const announced = (page: Page) => page.getByRole('status');
@@ -242,6 +244,13 @@ test('las licencias de terceros se leen desde los créditos', async ({ page }) =
   await page.getByRole('button', { name: 'Licencias de terceros' }).click();
   const dialog = page.getByRole('dialog', { name: 'Licencias de terceros' });
   await expect(dialog).toContainText('three.js authors');
-  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+  const text = dialog.locator('section');
+  await expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeFocused();
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => text.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+  await page.keyboard.press('Home');
+  await expect.poll(() => text.evaluate((element) => element.scrollTop)).toBe(0);
+  await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Licencias de terceros' })).toBeFocused();
 });

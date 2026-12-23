@@ -1,10 +1,26 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import styles from './viewer.module.css';
 
+const LINE = 48;
+
+function scrollStep(key: string, { clientHeight, scrollHeight }: HTMLElement): number | null {
+  const page = clientHeight * 0.9;
+  const steps = new Map([
+    ['ArrowDown', LINE],
+    ['ArrowUp', -LINE],
+    ['PageDown', page],
+    ['PageUp', -page],
+    ['End', scrollHeight],
+    ['Home', -scrollHeight],
+  ]);
+  return steps.get(key) ?? null;
+}
+
 type LicensesState = { name: 'loading' } | { name: 'ready'; text: string } | { name: 'failed' };
 
 export function LicensesDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const textRef = useRef<HTMLElement>(null);
   const titleId = useId();
   const [state, setState] = useState<LicensesState>({ name: 'loading' });
 
@@ -23,7 +39,6 @@ export function LicensesDialog({ onClose }: { onClose: () => void }) {
     );
     return () => {
       isCurrent = false;
-      dialog?.close();
     };
   }, []);
 
@@ -32,20 +47,30 @@ export function LicensesDialog({ onClose }: { onClose: () => void }) {
       ref={dialogRef}
       className={styles.licenses}
       aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
+      onCancel={(event) => event.stopPropagation()}
+      onClose={(event) => {
         event.stopPropagation();
         onClose();
       }}
     >
       <header className={styles.licensesHeader}>
         <h2 id={titleId}>Licencias de terceros</h2>
-        <button type="button" className={styles.chip} onClick={onClose}>
+        <button
+          type="button"
+          className={styles.chip}
+          onClick={() => dialogRef.current?.close()}
+          onKeyDown={(event) => {
+            const step = textRef.current && scrollStep(event.key, textRef.current);
+            if (step === null) return;
+            event.preventDefault();
+            textRef.current?.scrollBy({ top: step });
+          }}
+        >
           Cerrar
         </button>
       </header>
       {state.name === 'ready' ? (
-        <section className={styles.licensesText} aria-labelledby={titleId}>
+        <section ref={textRef} className={styles.licensesText} aria-labelledby={titleId}>
           <pre>{state.text}</pre>
         </section>
       ) : (

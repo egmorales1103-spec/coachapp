@@ -44,7 +44,7 @@ class Skeleton:
 PATELLA_GLIDE = 0.019
 AXILLA_GLIDE = np.array([0.030, 0.0, 0.004])
 AXILLA_ANGLES = np.linspace(0, 180, 181)
-AXILLA_TIGHTNESS = PchipInterpolator([0, 25, 95, 150, 180], [0, 0, 1, 0.85, 0.85])(AXILLA_ANGLES)
+AXILLA_TIGHTNESS = PchipInterpolator([0, 25, 95, 150, 180], [0, 0, 1, 1.5, 1.6])(AXILLA_ANGLES)
 CHAINS = {
     'upperarm': ['upperarm', 'forearm', 'radius', 'hand'], 'forearm': ['forearm', 'radius', 'hand'],
     'radius': ['radius', 'hand'], 'hand': ['hand'], 'thigh': ['thigh', 'shin', 'foot', 'toes'],

@@ -6,6 +6,7 @@ import './lab.css';
 import { BodyViewer, ExerciseViewer } from '../../src/body';
 import { findMuscle, type MuscleId } from '../../src/shared/platform/muscles';
 import { exposeMetrics } from './metrics';
+import { exposeVisibility } from './visibility-hook';
 
 const options = new URLSearchParams(window.location.search);
 const exerciseId = options.get('ejercicio');
@@ -33,6 +34,7 @@ function Lab() {
 const container = document.getElementById('root');
 if (!container) throw new Error('Falta el contenedor del laboratorio');
 exposeMetrics();
+exposeVisibility();
 createRoot(container).render(
   <StrictMode>
     <Lab />
