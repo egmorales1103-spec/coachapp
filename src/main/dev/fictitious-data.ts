@@ -2,6 +2,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
 import type { Charge } from '../../shared/membership';
+import type { ClientAccessSignal } from '../../shared/platform/feature';
 import type { Result } from '../../shared/result';
 import type { ContactStage } from '../../shared/rules/contact';
 import {
@@ -21,12 +22,14 @@ import { setNextFollowUpHandler } from '../follow-ups/handlers';
 import { closeMembershipHandler, previewCloseHandler } from '../memberships/closing';
 import { convertToClientHandler, previewConversionHandler } from '../memberships/handlers';
 import { createPlanHandler, deactivatePlanHandler } from '../plans/handlers';
+import { loadFictitiousPlatform } from './fictitious-platform';
 
 export const FICTITIOUS_DATA_SIGNAL = 'COACHDESK_DATOS_FICTICIOS';
 export const FICTITIOUS_DATA_SIGNAL_VALUE = '1';
 export const FICTITIOUS_DATABASE_FILE = 'datos-ficticios.db';
 const DAY_31_MEMBERSHIP_START = '2026-01-31';
 const MONTHS_WITHOUT_OPENING = 3;
+const TEMPLATES_ONLY: ClientAccessSignal = { isPackaged: false, env: {} };
 
 export class FictitiousDataError extends Error {
   override readonly name = 'FictitiousDataError';
@@ -272,7 +275,7 @@ function createContact(
   contact: FictitiousContact,
   planIds: Map<string, number>,
   dates: LoadDates,
-): void {
+): number {
   const { todayDate, loadDate } = dates;
   const today = () => loadDate;
   const createdOn = contact.createdOnOpeningDay ? todayDate : loadDate;
@@ -294,6 +297,7 @@ function createContact(
   if (contact.membership) {
     createMembership(db, id, contact.membership, planIds, piece, dates);
   }
+  return id;
 }
 
 function recordLastOpening(db: AppDatabase, loadDate: IsoDate): void {
@@ -303,13 +307,25 @@ function recordLastOpening(db: AppDatabase, loadDate: IsoDate): void {
   }
 }
 
-export function loadFictitiousData(db: AppDatabase, today: () => string = localToday): void {
+export function loadFictitiousData(
+  db: AppDatabase,
+  today: () => string = localToday,
+  platformSignal: ClientAccessSignal | null = null,
+): void {
   const todayDate = required('leer la fecha de hoy', parseIsoDate(today()));
   const loadDate = monthsBefore(todayDate, MONTHS_WITHOUT_OPENING);
   db.transaction(() => {
     const planIds = createPlans(db, () => loadDate);
-    for (const contact of CONTACTS) createContact(db, contact, planIds, { todayDate, loadDate });
+    const contactIds = new Map(
+      CONTACTS.map((contact) => [
+        contact.name,
+        createContact(db, contact, planIds, { todayDate, loadDate }),
+      ]),
+    );
     recordLastOpening(db, loadDate);
+    if (platformSignal) {
+      loadFictitiousPlatform({ db, signal: platformSignal, contactIds, required });
+    }
   }).immediate();
 }
 
@@ -334,6 +350,7 @@ function openFictitiousFile(filePath: string): AppDatabase {
 export function openFictitiousDatabase(
   folder: string,
   today: () => string = localToday,
+  platformSignal: ClientAccessSignal = TEMPLATES_ONLY,
 ): AppDatabase {
   const filePath = join(folder, FICTITIOUS_DATABASE_FILE);
   try {
@@ -343,7 +360,7 @@ export function openFictitiousDatabase(
   }
   const db = openFictitiousFile(filePath);
   try {
-    loadFictitiousData(db, today);
+    loadFictitiousData(db, today, platformSignal);
     return db;
   } catch (error) {
     db.close();
