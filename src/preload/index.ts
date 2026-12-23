@@ -1,5 +1,7 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
 import { type AppApi, type GenerationReportResult, IPC, IPC_EVENTS } from '../shared/ipc';
+import type { PlatformStatus } from '../shared/platform/coach-ipc';
+import type { Result } from '../shared/result';
 
 const api: AppApi = {
   getSecurityState: () => ipcRenderer.invoke(IPC.securityGetState),
@@ -55,6 +57,32 @@ const api: AppApi = {
   chooseRestoreFile: () => ipcRenderer.invoke(IPC.restoreChooseFile),
   restoreCopy: (input) => ipcRenderer.invoke(IPC.restoreRun, input),
   unlockRestoreCopy: (input) => ipcRenderer.invoke(IPC.restoreUnlockCopy, input),
+  listPrograms: (input) => ipcRenderer.invoke(IPC.programsList, input),
+  createProgram: (input) => ipcRenderer.invoke(IPC.programsCreate, input),
+  updateProgram: (input) => ipcRenderer.invoke(IPC.programsUpdate, input),
+  archiveProgram: (input) => ipcRenderer.invoke(IPC.programsArchive, input),
+  assignProgram: (input) => ipcRenderer.invoke(IPC.programsAssign, input),
+  saveProgramAsTemplate: (input) => ipcRenderer.invoke(IPC.programsSaveAsTemplate, input),
+  getPlatformStatus: () => ipcRenderer.invoke(IPC.platformStatus),
+  syncPlatform: () => ipcRenderer.invoke(IPC.platformSync),
+  renameCoach: (input) => ipcRenderer.invoke(IPC.platformRename, input),
+  getPlatformActivity: () => ipcRenderer.invoke(IPC.platformActivity),
+  getClientSpace: (input) => ipcRenderer.invoke(IPC.platformClient, input),
+  inviteClient: (input) => ipcRenderer.invoke(IPC.platformInvite, input),
+  revokeClient: (input) => ipcRenderer.invoke(IPC.platformRevoke, input),
+  publishClient: (input) => ipcRenderer.invoke(IPC.platformPublish, input),
+  setBillingShared: (input) => ipcRenderer.invoke(IPC.platformShareBilling, input),
+  resolvePlanRequest: (input) => ipcRenderer.invoke(IPC.platformResolveRequest, input),
+  removeUnknownAccess: (input) => ipcRenderer.invoke(IPC.platformRemoveUnknownAccess, input),
+  changeServer: (input) => ipcRenderer.invoke(IPC.platformChangeServer, input),
+  onPlatformStatus: (listener) => {
+    const forwardStatus = (_event: IpcRendererEvent, status: Result<PlatformStatus>) =>
+      listener(status);
+    ipcRenderer.on(IPC_EVENTS.platformStatusChanged, forwardStatus);
+    return () => {
+      ipcRenderer.removeListener(IPC_EVENTS.platformStatusChanged, forwardStatus);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld('api', api);

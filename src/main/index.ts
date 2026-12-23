@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from 'electron';
-import { APP_ID, APP_NAME, DATA_FOLDER } from '../shared/app-config';
+import { APP_ID, APP_NAME } from '../shared/app-config';
 import { IPC, IPC_EVENTS, type SystemStatus } from '../shared/ipc';
 import { backUpThenGenerateCharges } from './backup/daily';
 import {
@@ -30,6 +30,7 @@ import {
   updateContactHandler,
 } from './contacts/handlers';
 import { getDashboardHandler } from './dashboard/handler';
+import { resolveDataFolder } from './data-folder';
 import type { DatabaseKey } from './db/database-key';
 import { type AppDatabase, getSqliteVersion } from './db/open';
 import { describeStartupError } from './db/startup-error';
@@ -61,6 +62,7 @@ import {
   reactivatePlanHandler,
   updatePlanHandler,
 } from './plans/handlers';
+import { createPlatform, type Platform, PUBLISHED_DATA_CHANNELS } from './platform/service';
 import {
   chooseRestoreFileHandler,
   createCopyTokens,
@@ -84,7 +86,11 @@ const windowTitle = usesFictitiousData ? `${APP_NAME} (datos ficticios)` : APP_N
 const UNEXPECTED_FAILURE_MESSAGE =
   'Ocurrió un error inesperado y la app se va a cerrar. Lo que ya habías guardado se conserva. Volvé a abrirla; si sigue pasando, avisá al soporte.';
 
-const dataPath = join(app.getPath('appData'), isDevelopment ? `${DATA_FOLDER}-dev` : DATA_FOLDER);
+const dataPath = resolveDataFolder({
+  appDataPath: app.getPath('appData'),
+  isPackaged: app.isPackaged,
+  env: process.env,
+});
 mkdirSync(dataPath, { recursive: true });
 app.setPath('userData', dataPath);
 app.setName(APP_NAME);
@@ -144,13 +150,17 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
+let platform: Platform | null = null;
+
 function handle(
   channel: (typeof IPC)[keyof typeof IPC],
   listener: Parameters<typeof ipcMain.handle>[1],
 ): void {
   ipcMain.handle(channel, async (event, ...input) => {
     try {
-      return await listener(event, ...input);
+      const result: unknown = await listener(event, ...input);
+      if (PUBLISHED_DATA_CHANNELS.has(channel)) platform?.requestSync();
+      return result;
     } catch (error) {
       logError(channel, 'handler-failed', error);
       throw error;
@@ -207,6 +217,21 @@ function registerHandlers(db: AppDatabase): void {
     openReminderHandler(db, input, (url) => shell.openExternal(url)),
   );
   handle(IPC.dashboardGet, () => getDashboardHandler(db));
+}
+
+function startPlatform(db: AppDatabase, window: BrowserWindow): Platform {
+  const started = createPlatform({
+    db,
+    signal: { isPackaged: app.isPackaged, env: process.env },
+    onStatus: (status) => {
+      if (!window.isDestroyed()) window.webContents.send(IPC_EVENTS.platformStatusChanged, status);
+    },
+  });
+  for (const [channel, answer] of started.channels) {
+    handle(channel, (_event, input: unknown) => answer(input));
+  }
+  started.start();
+  return started;
 }
 
 function registerBackupHandlers(context: BackupContext): void {
@@ -350,6 +375,12 @@ function startApp(
   registerHandlers(db);
   registerBackupHandlers(backupContext);
   const dayWatcher = startDayWatcher(db, window, initialReport, backUpThenGenerate);
+  const startedPlatform = startPlatform(db, window);
+  platform = startedPlatform;
+  const stopBackgroundWork = () => {
+    dayWatcher.stop();
+    startedPlatform.stop();
+  };
   registerRestoreHandlers({
     db,
     settingsPath: backupContext.settingsPath,
@@ -359,14 +390,14 @@ function startApp(
     tokens: createCopyTokens(),
     pickFile: pickRestoreFile,
     showFailureNotice: showRestoreFailureNotice,
-    stopDayWatcher: dayWatcher.stop,
+    stopDayWatcher: stopBackgroundWork,
     restartApp,
     key: unlocked?.key,
     keyFilePath: unlocked?.keyFilePath,
     attempts: session.attempts,
   });
   app.on('will-quit', () => {
-    dayWatcher.stop();
+    stopBackgroundWork();
     if (db.open) db.close();
   });
 }
@@ -388,7 +419,12 @@ if (isRefusedLaunch) {
     const session = new SecuritySession({ folder: dataPath, isDevelopment });
     let fictitiousDb: AppDatabase | undefined;
     try {
-      if (usesFictitiousData) fictitiousDb = openFictitiousDatabase(dataPath);
+      if (usesFictitiousData) {
+        fictitiousDb = openFictitiousDatabase(dataPath, undefined, {
+          isPackaged: app.isPackaged,
+          env: process.env,
+        });
+      }
     } catch (error) {
       stopWithStartupError(error);
       return;

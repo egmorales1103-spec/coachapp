@@ -15,6 +15,7 @@ import type {
   MembershipClosing,
 } from './membership';
 import type { Plan } from './plan';
+import { PLATFORM_EVENTS, PLATFORM_IPC, type PlatformApi } from './platform/coach-ipc';
 import type { RestoreCandidateView, RestoreStarted } from './restore';
 import type { Result } from './result';
 import type { SecurityState } from './security';
@@ -70,10 +71,12 @@ export const IPC = {
   restoreChooseFile: 'restore:chooseFile',
   restoreRun: 'restore:run',
   restoreUnlockCopy: 'restore:unlockCopy',
+  ...PLATFORM_IPC,
 } as const;
 
 export const IPC_EVENTS = {
   chargesGenerationReport: 'charges:generationReport',
+  platformStatusChanged: PLATFORM_EVENTS.statusChanged,
 } as const;
 
 export type GenerationReportResult = Result<ChargeGenerationSummary | null>;
@@ -135,7 +138,7 @@ export interface NewSecretsDraft {
   recoveryCodeConfirmation: unknown;
 }
 
-export interface AppApi {
+export interface AppApi extends PlatformApi {
   getSecurityState(): Promise<Result<SecurityState>>;
   startPasswordCreation(): Promise<Result<{ recoveryCode: string }>>;
   createPassword(input: NewSecretsDraft): Promise<Result<{ unlocked: true }>>;

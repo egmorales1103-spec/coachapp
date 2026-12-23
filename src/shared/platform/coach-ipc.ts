@@ -13,6 +13,18 @@ export type Program = ProgramContent & {
 export type AccessStatus = 'not-invited' | 'invited' | 'active' | 'revoked';
 export type SyncOutcome = 'never' | 'synced' | 'offline' | 'rejected';
 
+export interface UnknownAccess {
+  uid: string;
+  name: string | null;
+  joinedAt: string | null;
+}
+
+export interface BlockedServerChange {
+  previousUrl: string;
+  pendingRemovals: number;
+  currentAccesses: number;
+}
+
 export interface PlatformStatus {
   isEnabled: boolean;
   serverUrl: string | null;
@@ -21,6 +33,8 @@ export interface PlatformStatus {
   lastSyncedAt: string | null;
   outcome: SyncOutcome;
   message: string | null;
+  unknownAccesses: UnknownAccess[];
+  blockedServerChange: BlockedServerChange | null;
 }
 
 export interface Invitation {
@@ -96,6 +110,8 @@ export const PLATFORM_IPC = {
   platformPublish: 'platform:publish',
   platformShareBilling: 'platform:shareBilling',
   platformResolveRequest: 'platform:resolveRequest',
+  platformRemoveUnknownAccess: 'platform:removeUnknownAccess',
+  platformChangeServer: 'platform:changeServer',
 } as const;
 
 export const PLATFORM_EVENTS = { statusChanged: 'platform:statusChanged' } as const;
@@ -119,6 +135,11 @@ export interface PlatformApi {
     contactId: number;
     isShared: boolean;
   }): Promise<Result<ClientSpaceStatus>>;
-  resolvePlanRequest(input: { uid: string }): Promise<Result<ClientSpaceStatus>>;
+  resolvePlanRequest(input: {
+    uid: string;
+    contactId?: number;
+  }): Promise<Result<ClientSpaceStatus>>;
+  removeUnknownAccess(input: { uid: string }): Promise<Result<PlatformStatus>>;
+  changeServer(input: { abandonsPendingRemovals: true }): Promise<Result<PlatformStatus>>;
   onPlatformStatus(listener: (status: Result<PlatformStatus>) => void): () => void;
 }
