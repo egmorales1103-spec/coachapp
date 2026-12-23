@@ -427,6 +427,81 @@
       "balanced": true,
       "load": 0.35
     },
+    "dominada": {
+      "file": "exercises/dominada.glb",
+      "duration": 4.25,
+      "ready": true,
+      "keyPoses": [0, 1.9],
+      "view": "back",
+      "phases": [
+        {
+          "phase": "brace",
+          "start": 0,
+          "end": 0.6
+        },
+        {
+          "phase": "concentric",
+          "start": 0.6,
+          "end": 1.9
+        },
+        {
+          "phase": "pause",
+          "start": 1.9,
+          "end": 2.25
+        },
+        {
+          "phase": "eccentric",
+          "start": 2.25,
+          "end": 4.25
+        }
+      ],
+      "equipment": [
+        {
+          "node": "pullup-bar",
+          "as": "pullup-bar",
+          "position": [0, 0, 0],
+          "quaternion": [0, 0, 0, 1]
+        }
+      ],
+      "cameras": [
+        {
+          "azimuth": 180,
+          "elevation": 4,
+          "distance": 5.4,
+          "target": [0, 1.2, 0]
+        },
+        {
+          "azimuth": -140,
+          "elevation": 8,
+          "distance": 5.4,
+          "target": [0, 1.2, 0]
+        },
+        {
+          "azimuth": -50,
+          "elevation": 4,
+          "distance": 5.4,
+          "target": [0, 1.2, 0]
+        },
+        {
+          "azimuth": 0,
+          "elevation": 4,
+          "distance": 5.4,
+          "target": [0, 1.2, 0]
+        }
+      ],
+      "contacts": [
+        {
+          "joint": "hand.L",
+          "to": "pullup-bar"
+        },
+        {
+          "joint": "hand.R",
+          "to": "pullup-bar"
+        }
+      ],
+      "balanced": false,
+      "load": 0
+    },
     "elevacion-lateral": {
       "file": "exercises/elevacion-lateral.glb",
       "duration": 3.85,
