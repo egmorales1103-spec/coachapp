@@ -14,10 +14,15 @@ export const CONTACT_STAGES = [
 
 export type ContactStage = (typeof CONTACT_STAGES)[number];
 
-const INVISIBLE_BLANK = String.raw`[\p{White_Space}\p{Cf}\p{Cc}⠀ㅤᅟᅠﾠ᠎]`;
+const INVISIBLE_BLANK_CHARS = String.raw`\p{White_Space}\p{Cf}\p{Cc}⠀ㅤᅟᅠﾠ᠎`;
+const INVISIBLE_BLANK = `[${INVISIBLE_BLANK_CHARS}]`;
 const BORDER_BLANKS = new RegExp(`^${INVISIBLE_BLANK}+|${INVISIBLE_BLANK}+$`, 'gu');
 
 export const trimBorderBlanks = (text: string): string => text.replace(BORDER_BLANKS, '');
+
+const NO_VISIBLE_CONTENT = new RegExp(`^[\\p{M}${INVISIBLE_BLANK_CHARS}]*$`, 'u');
+
+export const hasVisibleContent = (text: string): boolean => !NO_VISIBLE_CONTENT.test(text);
 
 export const CONTACT_NAME_INPUT_MAX_LENGTH = 500;
 
@@ -31,8 +36,8 @@ export function validateContactName(input: unknown): Result<string> {
       `El nombre no puede tener más de ${CONTACT_NAME_MAX_LENGTH} caracteres.`,
     );
   }
-  const trimmed = input.replace(BORDER_BLANKS, '');
-  if (trimmed.length === 0) {
+  const trimmed = trimBorderBlanks(input).normalize('NFC');
+  if (!hasVisibleContent(trimmed)) {
     return fail('name-empty', 'Escribí el nombre del contacto.');
   }
   if ([...trimmed].length > CONTACT_NAME_MAX_LENGTH) {

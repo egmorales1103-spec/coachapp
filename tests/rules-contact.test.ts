@@ -10,6 +10,7 @@ import {
   validateContactInput,
   validateContactName,
   validateOrigin,
+  validatePlanName,
 } from '../src/shared/rules';
 
 const errorCodeOf = (input: unknown) => {
@@ -47,6 +48,10 @@ describe('validateContactName', () => {
     ['braille en blanco', '⠀', 'name-empty'],
     ['relleno hangul de ancho medio', 'ﾠ', 'name-empty'],
     ['espacio de no separación e ideográfico', ' 　', 'name-empty'],
+    ['solo un unidor de grafemas', '͏', 'name-empty'],
+    ['solo un selector de variante', '️', 'name-empty'],
+    ['varios selectores de variante seguidos', '︀️︎', 'name-empty'],
+    ['unidor de grafemas mezclado con espacios', ' ͏ ️ ', 'name-empty'],
     ['más del máximo', 'a'.repeat(CONTACT_NAME_MAX_LENGTH + 1), 'name-too-long'],
     ['más del máximo en emojis', '😀'.repeat(CONTACT_NAME_MAX_LENGTH + 1), 'name-too-long'],
     ['salto de línea interno', 'Ana\nPérez', 'name-invalid-characters'],
@@ -76,6 +81,30 @@ describe('validateContactName', () => {
     const result = validateContactName('a'.repeat(CONTACT_NAME_MAX_LENGTH + 1));
     if (result.ok) throw new Error('se esperaba un error');
     expect(result.errors[0]?.message).toContain(String(CONTACT_NAME_MAX_LENGTH));
+  });
+
+  it.each([
+    ['con tilde', 'José'],
+    ['con eñe', 'Ñoño'],
+    ['con marcas combinantes reales del devanagari', 'अमित'],
+    ['con emoji', '😀 Ana'],
+  ])('acepta un nombre %s sin cambiar sus caracteres', (_label, name) => {
+    expect(validateContactName(name)).toEqual({ ok: true, value: name });
+  });
+
+  it('acepta un emoji con selector de variante detrás, porque la letra lo hace visible', () => {
+    const name = 'Ana ❤️';
+    expect(validateContactName(name)).toEqual({ ok: true, value: name });
+  });
+
+  it('guarda tal cual una marca invisible en medio de letras (decisión 5)', () => {
+    const name = 'José͏ Pérez';
+    expect(validateContactName(name)).toEqual({ ok: true, value: name });
+  });
+
+  it('normaliza en NFC, como ya hace el nombre del plan', () => {
+    const descomposto = 'José';
+    expect(validateContactName(descomposto)).toEqual({ ok: true, value: 'José' });
   });
 });
 
@@ -324,5 +353,21 @@ describe('validateContactInput', () => {
     if (result.ok) throw new Error('se esperaba un error');
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]?.code).toBe(code);
+  });
+});
+
+describe('el nombre del contacto y el del plan dan el mismo veredicto de vacío', () => {
+  it.each([
+    ['vacío', ''],
+    ['solo espacios', '   '],
+    ['solo un unidor de grafemas', '͏'],
+    ['solo un selector de variante', '️'],
+    ['unidor de grafemas mezclado con espacios', ' ͏ ️ '],
+    ['con letras y una marca invisible', 'José͏'],
+    ['con tilde', 'José'],
+  ])('%s', (_label, input) => {
+    const nameResult = validateContactName(input);
+    const planResult = validatePlanName(input);
+    expect(nameResult.ok).toBe(planResult.ok);
   });
 });
