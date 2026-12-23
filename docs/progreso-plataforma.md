@@ -51,6 +51,7 @@ La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `
 - El plazo de borrado (cinco días hábiles) es una propuesta sin confirmar: depende de D18 y D32, y no descuenta feriados.
 - A quien se le publicó sin invitarlo y pasó a ex cliente, la ficha no le ofrece retirar lo publicado. Nadie puede entrar a verlo.
 - En un celular, la instalación y el uso sin conexión piden HTTPS; en la red local sin HTTPS solo se puede mirar.
+- «Dejar de avisar» vale para todas las conexiones sin confirmar de esa persona, aunque el diálogo hable de una. Por decidir si debe ser una por una.
 
 ## Comandos
 
