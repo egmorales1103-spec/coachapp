@@ -20,6 +20,7 @@ import {
 } from './context';
 import {
   listMealChecks,
+  listPlanRequestOwners,
   listPlanRequests,
   listWorkouts,
   resolvePlanRequest,
@@ -106,9 +107,27 @@ export function resolvePlanRequestHandler(
   return saving('platform:resolveRequest', context, () => {
     const uid = toResult(() => readUuid(readOwnField(input, 'uid'), 'Solicitud'));
     if (!uid.ok) return uid;
-    const contactId = resolvePlanRequest(context.db, uid.value, context.now().toISOString());
-    return contactId === undefined
-      ? fail('plan-request-not-found', 'No se encontró la solicitud.')
-      : readClientSpace(context, contactId);
+    const isForContact = readOwnField(input, 'contactId') !== undefined;
+    const requested = isForContact ? readPositiveId(input, 'contactId') : ok(null);
+    if (!requested.ok) return requested;
+    const owners = listPlanRequestOwners(context.db, uid.value).filter(
+      (owner) => requested.value === null || owner === requested.value,
+    );
+    const [contactId] = owners;
+    if (contactId === undefined) {
+      return fail('plan-request-not-found', 'No se encontró la solicitud.');
+    }
+    if (owners.length > 1) {
+      return fail(
+        'plan-request-ambiguous',
+        'Dos personas tienen esa solicitud. Abrila desde el contacto que corresponde.',
+      );
+    }
+    resolvePlanRequest(context.db, {
+      uid: uid.value,
+      contactId,
+      at: context.now().toISOString(),
+    });
+    return readClientSpace(context, contactId);
   });
 }

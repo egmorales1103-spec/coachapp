@@ -190,6 +190,21 @@ export function publishClientHandler(
   });
 }
 
+export function publishEmptySpace(context: PlatformContext, access: AccessRow): Result<null> {
+  const { db } = context;
+  const contact = findContactById(db, access.contact_id);
+  if (contact === undefined) return contactNotFound();
+  return saveNextRevision(context, access, {
+    schema: SNAPSHOT_SCHEMA,
+    clientName: publishedName(contact.name),
+    coachName: readSettings(db).coach_name,
+    publishedAt: context.now().toISOString(),
+    routines: [],
+    diet: null,
+    ...readBilling(context, access.contact_id, access.shares_billing === 1),
+  });
+}
+
 export function refreshPublishedBilling(context: PlatformContext, access: AccessRow): Result<null> {
   const published = readPublishedSnapshot(access);
   if (published === null) return ok(null);

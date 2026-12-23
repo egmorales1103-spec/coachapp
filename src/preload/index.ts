@@ -73,6 +73,8 @@ const api: AppApi = {
   publishClient: (input) => ipcRenderer.invoke(IPC.platformPublish, input),
   setBillingShared: (input) => ipcRenderer.invoke(IPC.platformShareBilling, input),
   resolvePlanRequest: (input) => ipcRenderer.invoke(IPC.platformResolveRequest, input),
+  removeUnknownAccess: (input) => ipcRenderer.invoke(IPC.platformRemoveUnknownAccess, input),
+  changeServer: (input) => ipcRenderer.invoke(IPC.platformChangeServer, input),
   onPlatformStatus: (listener) => {
     const forwardStatus = (_event: IpcRendererEvent, status: Result<PlatformStatus>) =>
       listener(status);

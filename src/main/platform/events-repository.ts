@@ -43,7 +43,7 @@ export function insertClientEvent(
 ): boolean {
   const { changes } = db
     .prepare<[string, number, string, string, string, string]>(
-      'INSERT INTO client_events (uid, contact_id, type, happened_on, body, received_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO NOTHING',
+      'INSERT INTO client_events (uid, contact_id, type, happened_on, body, received_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (contact_id, uid) DO NOTHING',
     )
     .run(event.id, contactId, event.type, happenedOn(event), JSON.stringify(event), receivedAt);
   return changes === 1;
@@ -129,11 +129,20 @@ export function listMealChecks(
     .map((body) => JSON.parse(body) as MealCheckEvent);
 }
 
-export function resolvePlanRequest(db: AppDatabase, uid: string, at: string): number | undefined {
+export function listPlanRequestOwners(db: AppDatabase, uid: string): number[] {
   return db
-    .prepare<[string, string], number>(
-      "UPDATE client_events SET resolved_at = COALESCE(resolved_at, ?) WHERE uid = ? AND type = 'plan-request' RETURNING contact_id",
+    .prepare<[string], number>(
+      "SELECT contact_id FROM client_events WHERE uid = ? AND type = 'plan-request'",
     )
     .pluck()
-    .get(at, uid);
+    .all(uid);
+}
+
+export function resolvePlanRequest(
+  db: AppDatabase,
+  { uid, contactId, at }: { uid: string; contactId: number; at: string },
+): void {
+  db.prepare<[string, number, string]>(
+    "UPDATE client_events SET resolved_at = COALESCE(resolved_at, ?) WHERE contact_id = ? AND uid = ? AND type = 'plan-request'",
+  ).run(at, contactId, uid);
 }

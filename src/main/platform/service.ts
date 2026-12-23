@@ -1,13 +1,18 @@
 import { IPC } from '../../shared/ipc';
 import { readOwnField } from '../../shared/own-field';
+import type { CoachStatusClient } from '../../shared/platform/api';
 import type { Invitation, PLATFORM_IPC, PlatformStatus } from '../../shared/platform/coach-ipc';
 import type { ClientAccessSignal } from '../../shared/platform/feature';
-import { readText, toResult } from '../../shared/platform/input';
+import { readText, readUuid, toResult } from '../../shared/platform/input';
 import { PROGRAM_LIMITS } from '../../shared/platform/programs';
-import { ok, type Result } from '../../shared/result';
+import { fail, ok, type Result } from '../../shared/result';
 import type { AppDatabase } from '../db/open';
 import { inviteClientHandler, revokeClientHandler, setBillingSharedHandler } from './access';
-import { countPendingUploads, findLatestInvitation } from './access-repository';
+import {
+  countPendingUploads,
+  findLatestInvitation,
+  insertUnknownRevocation,
+} from './access-repository';
 import {
   accessDisabled,
   createPlatformContext,
@@ -30,9 +35,15 @@ import {
   getPlatformActivityHandler,
   resolvePlanRequestHandler,
 } from './queries';
+import { listUnknownAccesses } from './reconciliation';
 import type { Timers } from './server-client';
 import { readSettings, saveCoachName } from './settings';
-import { createSynchronizer, type Synchronizer, type SyncReport } from './synchronizer';
+import {
+  createSynchronizer,
+  findBlockedServerChange,
+  type Synchronizer,
+  type SyncReport,
+} from './synchronizer';
 
 export const INVITATION_WAIT_MS = 4_000;
 
@@ -75,9 +86,20 @@ const systemTimers: Timers = {
   clear: (timer) => clearTimeout(timer as NodeJS.Timeout),
 };
 
-const NOTHING_SYNCED: SyncReport = { outcome: 'never', message: null };
+interface Connection {
+  report: SyncReport;
+  serverClients: readonly CoachStatusClient[];
+}
 
-function readStatus(context: PlatformContext, report: SyncReport): Result<PlatformStatus> {
+const NOT_CONNECTED: Connection = {
+  report: { outcome: 'never', message: null },
+  serverClients: [],
+};
+
+function readStatus(
+  context: PlatformContext,
+  { report, serverClients }: Connection,
+): Result<PlatformStatus> {
   const settings = readSettings(context.db);
   return ok({
     isEnabled: context.isEnabled,
@@ -89,13 +111,15 @@ function readStatus(context: PlatformContext, report: SyncReport): Result<Platfo
     lastSyncedAt: settings.last_synced_at,
     outcome: report.outcome,
     message: report.message,
+    unknownAccesses: listUnknownAccesses(context, serverClients),
+    blockedServerChange: findBlockedServerChange(context),
   });
 }
 
 export const renameCoachHandler = (
   context: PlatformContext,
   input: unknown,
-  report: SyncReport = NOTHING_SYNCED,
+  connection: Connection = NOT_CONNECTED,
 ): Result<PlatformStatus> =>
   saving('platform:rename', context, () => {
     const name = toResult(() =>
@@ -107,8 +131,29 @@ export const renameCoachHandler = (
     );
     if (!name.ok) return name;
     saveCoachName(context.db, name.value);
-    return readStatus(context, report);
+    return readStatus(context, connection);
   });
+
+function removeUnknownAccess(
+  context: PlatformContext,
+  input: unknown,
+  connection: Connection,
+): Result<PlatformStatus> {
+  if (!context.isEnabled) return accessDisabled();
+  return saving('platform:removeUnknownAccess', context, () => {
+    const uid = toResult(() => readUuid(readOwnField(input, 'uid'), 'Acceso'));
+    if (!uid.ok) return uid;
+    const unknown = listUnknownAccesses(context, connection.serverClients);
+    if (!unknown.some((access) => access.uid === uid.value)) {
+      return fail(
+        'unknown-access-not-found',
+        'Ese acceso ya no está pendiente de revisar. Sincronizá y volvé a mirar la lista.',
+      );
+    }
+    insertUnknownRevocation(context.db, uid.value, context.now().toISOString());
+    return readStatus(context, connection);
+  });
+}
 
 export function createPlatform({
   db,
@@ -129,10 +174,13 @@ export function createPlatform({
       })
     : null;
 
-  const currentReport = () => synchronizer?.report() ?? NOTHING_SYNCED;
+  const connection = (): Connection =>
+    synchronizer === null
+      ? NOT_CONNECTED
+      : { report: synchronizer.report(), serverClients: synchronizer.serverClients() };
 
   const getStatus = (): Result<PlatformStatus> =>
-    loading('platform:status', context, () => readStatus(context, currentReport()));
+    loading('platform:status', context, () => readStatus(context, connection()));
 
   const thenSync =
     <T>(change: (context: PlatformContext, input: unknown) => Result<T>) =>
@@ -169,6 +217,25 @@ export function createPlatform({
     return getStatus();
   }
 
+  async function changeServer(input: unknown): Promise<Result<PlatformStatus>> {
+    if (synchronizer === null) return accessDisabled();
+    if (readOwnField(input, 'abandonsPendingRemovals') !== true) {
+      return fail(
+        'server-change-unconfirmed',
+        'Confirmá que querés cambiar de servidor sin retirar los accesos del anterior.',
+      );
+    }
+    const isBlocked = loading('platform:changeServer', context, () =>
+      ok(findBlockedServerChange(context) !== null),
+    );
+    if (!isBlocked.ok) return isBlocked;
+    if (!isBlocked.value) {
+      return fail('server-change-not-needed', 'No hay un cambio de servidor por confirmar.');
+    }
+    synchronizer.allowServerChange();
+    return syncNow();
+  }
+
   return {
     channels: new Map<PlatformChannel, Answer>([
       [IPC.programsList, (input) => listProgramsHandler(context, input)],
@@ -179,7 +246,7 @@ export function createPlatform({
       [IPC.programsSaveAsTemplate, (input) => saveProgramAsTemplateHandler(context, input)],
       [IPC.platformStatus, getStatus],
       [IPC.platformSync, syncNow],
-      [IPC.platformRename, (input) => renameCoachHandler(context, input, currentReport())],
+      [IPC.platformRename, (input) => renameCoachHandler(context, input, connection())],
       [IPC.platformActivity, () => getPlatformActivityHandler(context)],
       [IPC.platformClient, (input) => getClientSpaceHandler(context, input)],
       [IPC.platformInvite, invite],
@@ -187,6 +254,11 @@ export function createPlatform({
       [IPC.platformPublish, thenSync(publishClientHandler)],
       [IPC.platformShareBilling, thenSync(setBillingSharedHandler)],
       [IPC.platformResolveRequest, (input) => resolvePlanRequestHandler(context, input)],
+      [
+        IPC.platformRemoveUnknownAccess,
+        thenSync((_context, input) => removeUnknownAccess(context, input, connection())),
+      ],
+      [IPC.platformChangeServer, changeServer],
     ]),
     start: () => synchronizer?.start(),
     requestSync: () => synchronizer?.request(),

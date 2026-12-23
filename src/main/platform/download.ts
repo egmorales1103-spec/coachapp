@@ -13,7 +13,7 @@ import {
   toResult,
 } from '../../shared/platform/input';
 import { logError } from '../error-log/error-log';
-import { findContactOfClient, markJoined } from './access-repository';
+import { findContactOfClient } from './access-repository';
 import type { PlatformContext } from './context';
 import { insertClientEvent, markDeletionRequested } from './events-repository';
 import { readSettings, saveEventsCursor } from './settings';
@@ -47,7 +47,6 @@ function saveEvent(
   receivedAt: string,
 ): void {
   if (!insertClientEvent(db, contactId, event, receivedAt)) return;
-  markJoined(db, clientId, receivedAt);
   if (event.type === 'deletion-request') markDeletionRequested(db, clientId, event.requestedAt);
 }
 

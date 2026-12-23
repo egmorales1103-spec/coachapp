@@ -81,7 +81,8 @@ export function findContactOfClient(db: AppDatabase, clientUid: string): number 
   return db
     .prepare<[string, string], number>(
       `SELECT contact_id FROM client_access WHERE uid = ?
-       UNION SELECT contact_id FROM client_revocations WHERE uid = ? LIMIT 1`,
+       UNION SELECT contact_id FROM client_revocations WHERE uid = ? AND contact_id IS NOT NULL
+       LIMIT 1`,
     )
     .pluck()
     .get(clientUid, clientUid);
@@ -162,6 +163,13 @@ export function listPendingRevocations(db: AppDatabase): { id: number; uid: stri
     .all();
 }
 
+export function countPendingRevocations(db: AppDatabase): number {
+  return db
+    .prepare<[], number>('SELECT COUNT(*) FROM client_revocations WHERE uploaded_at IS NULL')
+    .pluck()
+    .get() as number;
+}
+
 export function markRevocationSent(db: AppDatabase, id: number, at: string): void {
   db.prepare<[string, number]>('UPDATE client_revocations SET uploaded_at = ? WHERE id = ?').run(
     at,
@@ -206,19 +214,53 @@ export function markSnapshotSent(db: AppDatabase, clientUid: string, revision: n
 
 export function raiseRevision(db: AppDatabase, clientUid: string, revision: number): void {
   db.prepare<[number, string, number]>(
-    'UPDATE client_access SET revision = ? WHERE uid = ? AND revision < ? AND snapshot IS NOT NULL',
+    'UPDATE client_access SET revision = ? WHERE uid = ? AND revision < ?',
   ).run(revision, clientUid, revision);
 }
 
-export function markJoined(db: AppDatabase, clientUid: string, joinedAt: string): void {
+export function setJoined(db: AppDatabase, clientUid: string, joinedAt: string | null): void {
+  db.prepare<[string | null, string, string | null]>(
+    'UPDATE client_access SET joined_at = ? WHERE uid = ? AND revoked_at IS NULL AND joined_at IS NOT ?',
+  ).run(joinedAt, clientUid, joinedAt);
+}
+
+export function listCurrentAccesses(db: AppDatabase): AccessRow[] {
+  return db
+    .prepare<[], AccessRow>(
+      `SELECT ${ACCESS_COLUMNS} FROM client_access WHERE revoked_at IS NULL ORDER BY contact_id`,
+    )
+    .all();
+}
+
+export function listKnownClientUids(db: AppDatabase): Set<string> {
+  return new Set(
+    db
+      .prepare<[], string>('SELECT uid FROM client_access UNION SELECT uid FROM client_revocations')
+      .pluck()
+      .all(),
+  );
+}
+
+export function insertUnknownRevocation(db: AppDatabase, uid: string, at: string): void {
   db.prepare<[string, string]>(
-    'UPDATE client_access SET joined_at = ? WHERE uid = ? AND joined_at IS NULL AND revoked_at IS NULL',
-  ).run(joinedAt, clientUid);
+    'INSERT INTO client_revocations (uid, contact_id, revoked_at) VALUES (?, NULL, ?) ON CONFLICT (uid) DO NOTHING',
+  ).run(uid, at);
+}
+
+export function reopenRevocation(db: AppDatabase, uid: string): void {
+  db.prepare<[string]>(
+    'UPDATE client_revocations SET uploaded_at = NULL WHERE uid = ? AND uploaded_at IS NOT NULL',
+  ).run(uid);
+}
+
+export function forgetSentInvitations(db: AppDatabase, contactId: number): void {
+  db.prepare<[number]>(
+    'UPDATE client_invitations SET uploaded_at = NULL WHERE contact_id = ? AND cancelled_at IS NULL AND uploaded_at IS NOT NULL',
+  ).run(contactId);
 }
 
 export function forgetUploads(db: AppDatabase): void {
-  db.prepare('UPDATE client_access SET uploaded_revision = 0').run();
-  db.prepare('UPDATE client_revocations SET uploaded_at = NULL').run();
+  db.prepare('UPDATE client_access SET uploaded_revision = 0, joined_at = NULL').run();
   db.prepare('UPDATE client_invitations SET uploaded_at = NULL WHERE cancelled_at IS NULL').run();
 }
 

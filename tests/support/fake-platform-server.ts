@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { InvitationRequest } from '../../src/shared/platform/api';
+import { API_VERSION, type InvitationRequest } from '../../src/shared/platform/api';
 import type { ClientEvent } from '../../src/shared/platform/client-events';
 import { parseVersionedSnapshot, type VersionedSnapshot } from '../../src/shared/platform/snapshot';
 
@@ -24,6 +24,7 @@ interface Workspace {
   revoked: Set<string>;
   events: StoredEvent[];
   acknowledged: number;
+  joined: Map<string, string>;
 }
 
 interface Answer {
@@ -54,7 +55,12 @@ export class FakePlatformServer {
     return last;
   }
 
+  join(clientId: string): void {
+    this.workspace.joined.set(clientId, '2026-12-23T15:00:00.000Z');
+  }
+
   addEvent(clientId: string, event: ClientEvent | unknown): void {
+    this.join(clientId);
     this.#lastSequence += 1;
     this.workspace.events.push({ sequence: this.#lastSequence, clientId, event });
   }
@@ -79,12 +85,27 @@ export class FakePlatformServer {
         revoked: new Set(),
         events: [],
         acknowledged: 0,
+        joined: new Map(),
       });
       return { status: 200, body: { token } };
     }
     const workspace = this.workspaces.get(authorization?.replace('Bearer ', '') ?? '');
     if (!workspace) return failure(401, 'coach-unauthorized');
     switch (step) {
+      case 'GET status':
+        return {
+          status: 200,
+          body: {
+            apiVersion: API_VERSION,
+            acknowledgedThrough: workspace.acknowledged,
+            clients: [...workspace.clients].map(([id, { published }]) => ({
+              clientId: id,
+              name: published?.snapshot.clientName ?? null,
+              publishedRevision: published?.revision ?? null,
+              joinedAt: workspace.joined.get(id) ?? null,
+            })),
+          },
+        };
       case 'GET events': {
         const after = Number(url.searchParams.get('after'));
         const pending = workspace.events.filter(({ sequence }) => sequence > after);
@@ -101,10 +122,17 @@ export class FakePlatformServer {
         workspace.acknowledged = Math.max(workspace.acknowledged, body.through);
         return EMPTY;
       }
-      case 'DELETE access':
+      case 'DELETE access': {
+        const pendingThrough = workspace.events.findLast(
+          (event) => event.clientId === clientId,
+        )?.sequence;
+        if (pendingThrough && pendingThrough > Number(url.searchParams.get('through'))) {
+          return failure(409, 'events-pending', { pendingThrough });
+        }
         workspace.revoked.add(clientId);
         workspace.clients.delete(clientId);
-        return EMPTY;
+        return { status: 200, body: { clientId, removed: true } };
+      }
       case 'PUT invitation': {
         if (workspace.revoked.has(clientId)) return failure(410, 'access-revoked');
         this.#client(workspace, clientId).invitations.set(body.id, body);

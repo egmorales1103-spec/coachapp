@@ -1,7 +1,9 @@
-import type { SyncOutcome } from '../../shared/platform/coach-ipc';
+import type { CoachStatusClient } from '../../shared/platform/api';
+import type { BlockedServerChange, SyncOutcome } from '../../shared/platform/coach-ipc';
 import type { VersionedSnapshot } from '../../shared/platform/snapshot';
 import { logError } from '../error-log/error-log';
 import {
+  countPendingRevocations,
   listPendingInvitations,
   listPendingRevocations,
   listPendingSnapshots,
@@ -15,30 +17,34 @@ import {
 import type { PlatformContext } from './context';
 import { saveEventsPage } from './download';
 import { readPublishedSnapshot, refreshAllPublishedBilling } from './publication';
+import { isPlausibleRevision, reconcileWithServer } from './reconciliation';
 import {
   createServerClient,
   currentRevisionOf,
   type ServerClient,
+  ServerFailureError,
   ServerRejectionError,
   ServerUnauthorizedError,
   ServerUnavailableError,
   type Timers,
 } from './server-client';
-import { readSettings, saveEnrollment, saveEventsCursor, saveLastSync } from './settings';
+import { readSettings, saveEnrollment, saveLastSync } from './settings';
 
 export const SYNC_INTERVAL_MS = 30_000;
 export const FIRST_RETRY_MS = 5_000;
 export const LONGEST_RETRY_MS = 300_000;
 const MAX_PAGES_PER_SYNC = 1_000;
+const MAX_REVOCATION_ATTEMPTS = 3;
 const CONFLICT = 409;
 const GONE = 410;
-const NOT_FOUND = 404;
 
 const MESSAGES = {
   offline:
     'No hay conexión con el servidor de clientes. Tus cambios quedaron guardados y se envían solos cuando vuelva.',
   rejected:
     'El servidor de clientes no aceptó una parte de los cambios. Se vuelve a intentar solo; si sigue pasando, avisá al soporte.',
+  serverFailure:
+    'El servidor de clientes tuvo un problema con una parte de los cambios. Quedaron guardados y se vuelve a intentar solo.',
   clock:
     'El servidor no aceptó una invitación por la fecha. Revisá la fecha y la hora de esta computadora.',
   enrollment:
@@ -57,6 +63,9 @@ export interface SyncReport {
   message: string | null;
 }
 
+const serverChangeMessage = ({ pendingRemovals }: BlockedServerChange): string =>
+  `Cambió la dirección del servidor de clientes y ${pendingRemovals === 1 ? 'falta retirar 1 acceso' : `faltan retirar ${pendingRemovals} accesos`} en el anterior. Volvé a la dirección anterior y sincronizá para retirarlos, o confirmá el cambio si ese servidor ya no existe.`;
+
 export interface SynchronizerOptions {
   context: PlatformContext;
   enrollmentKey: string | undefined;
@@ -70,6 +79,8 @@ export interface Synchronizer {
   request: () => void;
   sync: () => Promise<void>;
   report: () => SyncReport;
+  serverClients: () => readonly CoachStatusClient[];
+  allowServerChange: () => void;
   stop: () => void;
 }
 
@@ -83,6 +94,22 @@ const rejected = (message: string): SyncReport => ({ outcome: 'rejected', messag
 
 const isStatus = (error: unknown, status: number): error is ServerRejectionError =>
   error instanceof ServerRejectionError && error.status === status;
+
+const isAccessRevoked = (error: unknown): boolean =>
+  isStatus(error, GONE) && error.reason === 'access-revoked';
+
+export function findBlockedServerChange({
+  db,
+  serverUrl,
+}: PlatformContext): BlockedServerChange | null {
+  const previousUrl = readSettings(db).server_url;
+  if (serverUrl === null || previousUrl === null || previousUrl === serverUrl) return null;
+  const pendingRemovals = countPendingRevocations(db);
+  return pendingRemovals === 0 ? null : { previousUrl, pendingRemovals };
+}
+
+const countChanges = ({ db }: PlatformContext): number =>
+  db.prepare<[], number>('SELECT total_changes()').pluck().get() as number;
 
 const versionedSnapshotOf = (row: PublishedRow): VersionedSnapshot | null => {
   const snapshot = readPublishedSnapshot(row);
@@ -104,7 +131,10 @@ export function createSynchronizer({
   };
   let running: Promise<void> | null = null;
   let isRequestedAgain = false;
-  let acknowledgedThrough: number | null = null;
+  let acknowledgedThrough = 0;
+  let serverClients: readonly CoachStatusClient[] = [];
+  let isServerChangeAllowed = false;
+  let changesAtRefresh: number | null = null;
   let failures = 0;
   let nextRun: unknown = null;
   let notice: string | null = null;
@@ -129,7 +159,8 @@ export function createSynchronizer({
     try {
       const token = await whileOpen(connect(null, serverUrl).enroll({ enrollmentKey }));
       saveEnrollment(db, serverUrl, token);
-      acknowledgedThrough = null;
+      serverClients = [];
+      isServerChangeAllowed = false;
       return connect(token, serverUrl);
     } catch (error) {
       if (!(error instanceof ServerRejectionError)) throw error;
@@ -139,24 +170,25 @@ export function createSynchronizer({
   }
 
   function noteRejection(problem: string, error: unknown): void {
-    if (!(error instanceof ServerRejectionError)) throw error;
+    const isFailure = error instanceof ServerFailureError;
+    if (!isFailure && !(error instanceof ServerRejectionError)) throw error;
     logError('platform:sync', problem, error);
-    notice = error.reason === 'expiry-too-late' ? MESSAGES.clock : MESSAGES.rejected;
+    if (isFailure) notice = MESSAGES.serverFailure;
+    else notice = error.reason === 'expiry-too-late' ? MESSAGES.clock : MESSAGES.rejected;
     hasRejections = true;
   }
 
   async function acknowledge(server: ServerClient, cursor: number): Promise<void> {
-    if (cursor === 0 || acknowledgedThrough === cursor) return;
+    if (cursor <= acknowledgedThrough) return;
     try {
       await whileOpen(server.acknowledge({ through: cursor }));
       acknowledgedThrough = cursor;
     } catch (error) {
-      if (isStatus(error, CONFLICT)) saveEventsCursor(db, 0);
       noteRejection('acknowledge-rejected', error);
     }
   }
 
-  async function downloadEvents(server: ServerClient): Promise<void> {
+  async function downloadEvents(server: ServerClient): Promise<boolean> {
     for (let page = 0; page < MAX_PAGES_PER_SYNC; page += 1) {
       const after = readSettings(db).events_cursor;
       let received: Awaited<ReturnType<ServerClient['fetchEvents']>>;
@@ -164,12 +196,13 @@ export function createSynchronizer({
         received = await whileOpen(server.fetchEvents(after));
       } catch (error) {
         noteRejection('events-rejected', error);
-        return;
+        return false;
       }
       const cursor = received.events.length > 0 ? saveEventsPage(context, received.events) : after;
       await acknowledge(server, cursor);
-      if (!received.hasMore || cursor === after) return;
+      if (!received.hasMore || cursor === after) return true;
     }
+    return true;
   }
 
   async function sendEach<T extends { id: number }>(
@@ -190,10 +223,26 @@ export function createSynchronizer({
   }
 
   function acceptRemoteRevocation(clientUid: string, error: unknown): void {
-    if (!isStatus(error, GONE)) throw error;
+    if (!isAccessRevoked(error)) throw error;
     const at = nowIso();
     db.transaction(() => revokeAccess(db, { uid: clientUid, at, uploadedAt: at })).immediate();
     notice ??= MESSAGES.revokedElsewhere;
+  }
+
+  async function revokeAfterDownloading(server: ServerClient, clientUid: string): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await whileOpen(server.revoke(clientUid, readSettings(db).events_cursor));
+        return;
+      } catch (error) {
+        if (isAccessRevoked(error)) return;
+        const hasNewerEvents =
+          isStatus(error, CONFLICT) &&
+          error.reason === 'events-pending' &&
+          attempt < MAX_REVOCATION_ATTEMPTS;
+        if (!hasNewerEvents || !(await downloadEvents(server))) throw error;
+      }
+    }
   }
 
   const sendRevocations = (server: ServerClient) =>
@@ -201,12 +250,9 @@ export function createSynchronizer({
       () => listPendingRevocations(db),
       'revocation-rejected',
       async ({ id, uid }) => {
-        try {
-          await whileOpen(server.revoke(uid));
-        } catch (error) {
-          if (!isStatus(error, NOT_FOUND) && !isStatus(error, GONE)) throw error;
-        }
+        await revokeAfterDownloading(server, uid);
         markRevocationSent(db, id, nowIso());
+        serverClients = serverClients.filter(({ clientId }) => clientId !== uid);
       },
     );
 
@@ -243,7 +289,11 @@ export function createSynchronizer({
     error: unknown,
   ): Promise<void> {
     const currentRevision = isStatus(error, CONFLICT) ? currentRevisionOf(error) : null;
-    if (currentRevision === null) throw error;
+    const isUsable =
+      currentRevision !== null &&
+      currentRevision >= row.revision &&
+      isPlausibleRevision(currentRevision, row.revision);
+    if (!isUsable) throw error;
     raiseRevision(db, row.uid, currentRevision + 1);
     const raised = listPendingSnapshots(db).find(({ uid }) => uid === row.uid);
     if (raised) await publish(server, raised);
@@ -262,9 +312,32 @@ export function createSynchronizer({
       },
     );
 
+  async function reconcile(server: ServerClient): Promise<void> {
+    const status = await whileOpen(server.fetchStatus());
+    acknowledgedThrough = status.acknowledgedThrough;
+    serverClients = status.clients;
+    for (const problem of reconcileWithServer(context, status)) {
+      logError('platform:sync', problem);
+      notice = MESSAGES.rejected;
+      hasRejections = true;
+    }
+  }
+
+  function refreshBillingIfChanged(): void {
+    if (changesAtRefresh === countChanges(context)) return;
+    refreshAllPublishedBilling(context);
+    changesAtRefresh = countChanges(context);
+  }
+
+  function recordLastSync(): void {
+    const isIdle = changesAtRefresh === countChanges(context);
+    saveLastSync(db, nowIso());
+    if (isIdle) changesAtRefresh = countChanges(context);
+  }
+
   async function exchange(server: ServerClient): Promise<void> {
-    await downloadEvents(server);
-    await sendRevocations(server);
+    await reconcile(server);
+    if (await downloadEvents(server)) await sendRevocations(server);
     await sendInvitations(server);
     await sendSnapshots(server);
   }
@@ -272,7 +345,9 @@ export function createSynchronizer({
   async function synchronize(): Promise<SyncReport> {
     const { serverUrl } = context;
     if (serverUrl === null) return rejected(MESSAGES.serverUrl);
-    refreshAllPublishedBilling(context);
+    const blocked = findBlockedServerChange(context);
+    if (blocked !== null && !isServerChangeAllowed) return rejected(serverChangeMessage(blocked));
+    refreshBillingIfChanged();
     const { server_url, server_token } = readSettings(db);
     const isEnrolled = server_url === serverUrl && server_token !== null;
     const server = isEnrolled ? connect(server_token, serverUrl) : await enroll(serverUrl);
@@ -283,7 +358,7 @@ export function createSynchronizer({
       await exchange(await enroll(serverUrl));
     }
     if (hasRejections) return rejected(notice ?? MESSAGES.rejected);
-    saveLastSync(db, nowIso());
+    recordLastSync();
     return { outcome: 'synced', message: notice };
   }
 
@@ -293,6 +368,11 @@ export function createSynchronizer({
       return { outcome: 'offline', message: MESSAGES.offline };
     }
     if (error instanceof ServerUnauthorizedError) return rejected(MESSAGES.enrollment);
+    if (error instanceof ServerFailureError) return rejected(MESSAGES.serverFailure);
+    if (error instanceof ServerRejectionError) {
+      logError('platform:sync', 'status-rejected', error);
+      return rejected(MESSAGES.rejected);
+    }
     logError('platform:sync', 'sync-failed', error);
     return rejected(MESSAGES.local);
   }
@@ -368,6 +448,10 @@ export function createSynchronizer({
       else schedule(0);
     },
     report: () => report,
+    serverClients: () => serverClients,
+    allowServerChange: () => {
+      isServerChangeAllowed = true;
+    },
     stop: () => {
       stopping.abort();
       cancelNextRun();

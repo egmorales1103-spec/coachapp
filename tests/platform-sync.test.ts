@@ -139,11 +139,17 @@ describe('recorrido normal', () => {
   it('inscribe, sube invitación y publicación y repetir no vuelve a subir', async () => {
     prepare(clients.ana);
     expect(await sync()).toBe('synced');
-    expect(server.log).toEqual(['POST enroll', 'GET events', 'PUT invitation', 'PUT snapshot']);
+    expect(server.log).toEqual([
+      'POST enroll',
+      'GET status',
+      'GET events',
+      'PUT invitation',
+      'PUT snapshot',
+    ]);
     expect(spaceOf(clients.ana)).toMatchObject({ isUploaded: true, access: 'invited' });
     server.log.length = 0;
     expect(await sync()).toBe('synced');
-    expect(server.log).toEqual(['GET events']);
+    expect(server.log).toEqual(['GET status', 'GET events']);
   });
 
   it('baja por páginas y en orden, guarda y recién después acusa', async () => {
@@ -161,7 +167,13 @@ describe('recorrido normal', () => {
     };
     server.log.length = 0;
     expect(await sync()).toBe('synced');
-    expect(server.log).toEqual(['GET events', 'POST events/ack', 'GET events', 'POST events/ack']);
+    expect(server.log).toEqual([
+      'GET status',
+      'GET events',
+      'POST events/ack',
+      'GET events',
+      'POST events/ack',
+    ]);
     expect(savedAtAck).toEqual([2, 4]);
     expect(eventUids()).toEqual(events.map(({ id }) => id));
     expect(server.workspace.acknowledged).toBe(4);
@@ -205,6 +217,7 @@ describe('recorrido normal', () => {
 
 const STEPS = [
   'POST enroll',
+  'GET status',
   'GET events',
   'POST events/ack',
   'DELETE access',
@@ -241,21 +254,22 @@ describe('cortes', () => {
   };
 
   it.each(EVERY_CUT)(
-    'en %s con %s: sigue sin conexión y el reintento completa todo una sola vez',
+    'en %s con %s: avisa y el reintento completa todo una sola vez',
     async (step, _name, cut) => {
       const expected = await prepareEveryStep();
+      const interrupted = typeof cut === 'string' ? 'offline' : 'rejected';
       if (step === 'POST enroll')
         db.prepare('UPDATE platform_settings SET server_url = NULL, server_token = NULL').run();
       if (step === 'POST enroll') {
         failOnce(step, cut);
-        expect(await sync()).toBe('offline');
+        expect(await sync()).toBe(interrupted);
         expect(await sync()).toBe('synced');
         expect(spaceOf(clients.ana).isUploaded).toBe(true);
         expect(server.workspace.revoked.has(expected.oldUid)).toBe(true);
         return;
       }
       failOnce(step, cut);
-      expect(await sync()).toBe('offline');
+      expect(await sync()).toBe(interrupted);
       expect(await sync()).toBe('synced');
       expectComplete(expected);
     },
@@ -360,6 +374,7 @@ describe('revocar e invitar de nuevo', () => {
     server.log.length = 0;
     expect(await sync()).toBe('synced');
     expect(server.log).toEqual([
+      'GET status',
       'GET events',
       'POST events/ack',
       'DELETE access',
@@ -400,7 +415,7 @@ describe('revocar e invitar de nuevo', () => {
     expect(spaceOf(clients.ana)).toMatchObject({ access: 'revoked', publishedAt: null });
     server.log.length = 0;
     await sync();
-    expect(server.log).toEqual(['GET events']);
+    expect(server.log).toEqual(['GET status', 'GET events']);
     invite(clients.ana);
     publish(clients.ana);
     expect(await sync()).toBe('synced');
@@ -463,7 +478,13 @@ describe('respaldo viejo, revisiones y cuenta', () => {
     server.faultOf = (step) => (step === 'GET events' ? { status: 401 } : null);
     server.log.length = 0;
     expect(await sync()).toBe('rejected');
-    expect(server.log).toEqual(['GET events', 'POST enroll', 'GET events']);
+    expect(server.log).toEqual([
+      'GET status',
+      'GET events',
+      'POST enroll',
+      'GET status',
+      'GET events',
+    ]);
   });
 
   it('si cambia la dirección del servidor, se inscribe en el nuevo y sube todo', async () => {
@@ -481,7 +502,6 @@ describe('respaldo viejo, revisiones y cuenta', () => {
     db.prepare('UPDATE platform_settings SET events_cursor = 50').run();
     const event = workoutEvent();
     server.addEvent(clientUid(db, clients.ana), event);
-    expect(await sync()).toBe('rejected');
     expect(await sync()).toBe('synced');
     expect(eventUids()).toEqual([event.id]);
   });

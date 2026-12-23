@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
@@ -15,6 +16,7 @@ import { ENROLLMENT_KEY, FakePlatformServer } from './support/fake-platform-serv
 import {
   addClients,
   type Clients,
+  clientUid,
   codeOf,
   dietDraft,
   ENABLED,
@@ -22,6 +24,7 @@ import {
   NOW,
   routineDraft,
   unwrap,
+  workoutEvent,
 } from './support/platform-fixtures';
 import { openTestDatabase } from './support/test-database';
 
@@ -116,6 +119,8 @@ describe('canales', () => {
       lastSyncedAt: NOW,
       outcome: 'synced',
       message: null,
+      unknownAccesses: [],
+      blockedServerChange: null,
     });
     expect(statuses).toHaveLength(2);
   });
@@ -127,6 +132,77 @@ describe('canales', () => {
       value: { coachName: 'Valeria' },
     });
     expect(codeOf(await call(PLATFORM_IPC.platformRename, { name: '' }))).toBe('text-empty');
+  });
+});
+
+describe('accesos sin dueño en la base', () => {
+  const join = async () => {
+    start(SIGNAL);
+    await call(PLATFORM_IPC.platformSync);
+    const uid = randomUUID();
+    server.workspace.clients.set(uid, { published: null, invitations: new Map() });
+    server.addEvent(uid, workoutEvent());
+    return uid;
+  };
+
+  it('se muestran sin retirarlos y el coach los puede retirar aunque no haya conexión', async () => {
+    const uid = await join();
+    const status = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
+    expect(status.unknownAccesses).toEqual([
+      { uid, name: null, joinedAt: '2026-12-23T15:00:00.000Z' },
+    ]);
+    expect(server.workspace.clients.has(uid)).toBe(true);
+    server.faultOf = () => 'lose-request';
+    const retired = unwrap(
+      await call<PlatformStatus>(PLATFORM_IPC.platformRemoveUnknownAccess, { uid }),
+    );
+    expect(retired).toMatchObject({ unknownAccesses: [], pendingUploads: 1 });
+    await call(PLATFORM_IPC.platformSync);
+    server.faultOf = () => null;
+    const done = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
+    expect(done).toMatchObject({ outcome: 'synced', unknownAccesses: [], pendingUploads: 0 });
+    expect(server.workspace.clients.has(uid)).toBe(false);
+  });
+
+  it('solo retira por uid los que están en la lista', async () => {
+    await join();
+    await call(PLATFORM_IPC.platformInvite, { contactId: clients.ana });
+    for (const uid of [randomUUID(), clientUid(db, clients.ana)]) {
+      expect(codeOf(await call(PLATFORM_IPC.platformRemoveUnknownAccess, { uid }))).toBe(
+        'unknown-access-not-found',
+      );
+    }
+    expect(server.workspace.revoked.size).toBe(0);
+  });
+});
+
+describe('cambio de servidor', () => {
+  it('con retiros pendientes se detiene hasta que el coach lo confirme', async () => {
+    start(SIGNAL);
+    await call(PLATFORM_IPC.platformInvite, { contactId: clients.ana });
+    await call(PLATFORM_IPC.platformRevoke, { contactId: clients.ana });
+    expect(
+      codeOf(await call(PLATFORM_IPC.platformChangeServer, { abandonsPendingRemovals: true })),
+    ).toBe('server-change-not-needed');
+    platform.stop();
+    server = new FakePlatformServer();
+    start({ ...SIGNAL, env: { ...SIGNAL.env, COACHDESK_SERVIDOR_URL: 'https://otro.test' } });
+    const blocked = unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformSync));
+    expect(blocked).toMatchObject({
+      outcome: 'rejected',
+      blockedServerChange: { previousUrl: 'http://127.0.0.1:4310', pendingRemovals: 1 },
+    });
+    expect(blocked.message).toContain('Volvé a la dirección anterior');
+    expect(server.log).toEqual([]);
+    expect(codeOf(await call(PLATFORM_IPC.platformChangeServer, {}))).toBe(
+      'server-change-unconfirmed',
+    );
+    const changed = unwrap(
+      await call<PlatformStatus>(PLATFORM_IPC.platformChangeServer, {
+        abandonsPendingRemovals: true,
+      }),
+    );
+    expect(changed).toMatchObject({ outcome: 'synced', blockedServerChange: null });
   });
 });
 
@@ -154,6 +230,8 @@ describe('apagado', () => {
       call(PLATFORM_IPC.platformPublish, contact),
       call(PLATFORM_IPC.platformShareBilling, { ...contact, isShared: true }),
       call(PLATFORM_IPC.platformResolveRequest, { uid: 'x' }),
+      call(PLATFORM_IPC.platformRemoveUnknownAccess, { uid: 'x' }),
+      call(PLATFORM_IPC.platformChangeServer, { abandonsPendingRemovals: true }),
     ]);
     expect(refused.map(codeOf)).toEqual(refused.map(() => 'client-access-disabled'));
     expect(unwrap(await call<PlatformStatus>(PLATFORM_IPC.platformStatus))).toMatchObject({
