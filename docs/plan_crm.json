@@ -198,7 +198,7 @@
       "workstream": "decisiones",
       "jornada": null,
       "title": "D19 Decidir: Proteger `main`",
-      "description": "El repo es privado en cuenta gratuita y GitHub no lo permite. **El PM decidió seguir sin protección de momento.** El manual la marca como obligatoria para entregar, así que queda abierta: a) GitHub Pro gratis con el paquete para estudiantes, si calificás; b) hacer público el repo (expone el código que se va a vender y el manual interno, también en el historial); c) pagar GitHub Pro; d) otro servicio que proteja ramas gratis. Rec.: intentar (a); comprobar requisitos y condiciones antes de decidir. Dueño: PM. Fecha límite: Antes del Cierre. Bloquea: T-01.",
+      "description": "Resuelta el 23 dic 2026: Gabriel eligió la opción (b), hacer público el repositorio (expone el código y el manual interno, también en el historial; riesgo aceptado por el PM). Con el repo público, GitHub permitió activar la protección de `main` sin pagar nada. Desbloquea T-01, ya hecha.",
       "type": "decision",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -215,11 +215,10 @@
       "independent_verifier": false,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "resuelta",
       "tags": [
         "coachdesk",
-        "decision",
-        "aplazada"
+        "decision"
       ],
       "depends_on": [],
       "blocks": [
@@ -4208,7 +4207,7 @@
       "workstream": "cierre",
       "jornada": null,
       "title": "T-52 Recorrer los cuatro criterios y los siete flujos en la app instalada",
-      "description": "Recorrer los cuatro criterios y los siete flujos en la app instalada: normal, dato inválido y falla externa. Depende de: T-49. Ficha propuesta el 22 dic 2026, sin aprobar: docs/tareas/T-52-recorrido-app-instalada.md; no puede empezar hasta que exista un instalador candidato con los PR de la tanda (T-59, T-62, T-63 y T-64, más T-58 y T-66 si se integran). Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24).",
+      "description": "Recorrer los cuatro criterios y los siete flujos en la app instalada: normal, dato inválido y falla externa. Depende de: T-49. Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24). Recorrido parcial hecho el 23 dic 2026 con el candidato 0.1.2 (PR #130, sin integrar): criterios 1 y 3 pasan; faltan criterio 2 (reloj), criterio 4 (restaurar), flujo 5, flujo 7 completo, las cuatro fallas externas y el verificador independiente. No se cierra todavía.",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -4225,7 +4224,7 @@
       "independent_verifier": true,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "en_curso",
       "tags": [
         "coachdesk",
         "entrega-cierre",
@@ -4254,7 +4253,7 @@
       "workstream": "cierre",
       "jornada": null,
       "title": "T-53 Documento de entrega y guía del coach",
-      "description": "Documento de entrega y guía del coach: instalación, uso, respaldo, pérdida de contraseña, vuelta atrás y soporte. Depende de: T-50, T-51, T-52. Ficha propuesta el 22 dic 2026, sin aprobar: docs/tareas/T-53-documento-de-entrega-y-guia.md; queda como referencia hasta que T-50, T-51 y T-52 dejen los pasos probados, y la guía depende de D17 (licencia y actualizaciones) y D32 (datos de las personas). Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24).",
+      "description": "Documento de entrega y guía del coach: instalación, uso, respaldo, pérdida de contraseña, vuelta atrás y soporte. Depende de: T-50, T-51, T-52, y la guía además de D17 (licencia y actualizaciones) y D32 (datos de las personas). Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24). Borrador parcial escrito el 23 dic 2026 (PR #131, sin integrar): `docs/entrega/documento-de-entrega.md` y `docs/guia/guia-del-coach.md`, con cada sección sin probar marcada con cuidado (incluida la instalación real, que nunca se ejecutó en ninguna sesión). No se cierra hasta que T-50, T-51 y T-52 completen sus pasos.",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -4271,7 +4270,7 @@
       "independent_verifier": false,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "en_curso",
       "tags": [
         "coachdesk",
         "entrega-cierre",
@@ -4301,7 +4300,7 @@
       "workstream": "cierre",
       "jornada": null,
       "title": "T-01 Proteger `main` (PR y CI en verde obligatorios) y comprobar que rechaza un push directo",
-      "description": "Proteger `main` (PR y CI en verde obligatorios) y comprobar que rechaza un push directo. Depende de: D19. No pasa a «Lista» hasta resolver: D19. Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24).",
+      "description": "Proteger `main` (PR y CI en verde obligatorios) y comprobar que rechaza un push directo. Depende de: D19. Sin fecha propia: se entrega con Cierre: versión final con datos ficticios (referencia 2027-01-24). Hecha el 23 dic 2026: Gabriel resolvió D19 haciendo público el repositorio, lo que permitió activar la protección de rama (antes GitHub daba 403). Regla activa con `enforce_admins`, estado `verificar` obligatorio y rama al día; comprobado con un push directo real a `main`, rechazado por GitHub.",
       "type": "tarea",
       "assignee": "gabriel",
       "assignee_name": "Gabriel Morales",
@@ -4318,20 +4317,17 @@
       "independent_verifier": false,
       "requires_prior_approval": false,
       "priority": "media",
-      "status": "por_definir",
+      "status": "integrada",
       "tags": [
         "coachdesk",
         "entrega-cierre",
-        "tamano-s",
-        "bloqueada-por-decision"
+        "tamano-s"
       ],
       "depends_on": [
         "CD-D19"
       ],
       "blocks": [],
-      "blocked_by_decisions": [
-        "CD-D19"
-      ],
+      "blocked_by_decisions": [],
       "manual_section": null,
       "deliverable": "`main` rechaza un push directo y exige PR con el CI en verde.",
       "checklist": [],
