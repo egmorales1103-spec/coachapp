@@ -72,6 +72,7 @@ def bone_joint(name):
     direct = {
         'axis': 'neck-upper', 'atlas': 'head', 'hyoid bone': 'neck-upper', 'thyroid cartilage': 'neck',
         'manubrium': 'chest', 'body of sternum': 'chest', 'xiphoid process': 'chest', 'sacrum': 'pelvis',
+        'pelvic cover': 'pelvis',
         'right hip bone': 'pelvis', 'right clavicle': 'clavicle', 'right scapula': 'scapula',
         'right humerus': 'upperarm', 'right ulna': 'forearm', 'right radius': 'radius', 'right femur': 'thigh',
         'right patella': 'knee-mid', 'right tibia': 'shin', 'right fibula': 'shin',

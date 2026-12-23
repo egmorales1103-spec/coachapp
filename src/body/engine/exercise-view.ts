@@ -2,11 +2,14 @@ import {
   type AnimationAction,
   type AnimationClip,
   AnimationMixer,
+  type Bone,
   Box3,
   Group,
   Mesh,
+  MeshStandardMaterial,
   type Object3D,
   PropertyBinding,
+  Vector3,
 } from 'three';
 import type { Exercise } from '../../shared/platform/exercises';
 import {
@@ -42,8 +45,12 @@ const DEFAULT_ANGLES: Readonly<Record<CameraSide, Angle>> = {
   free: { azimuth: -40 * DEGREE, elevation: 7 * DEGREE },
 };
 const SIDE_CLOSENESS = 30 * DEGREE;
-const MARGINS = { top: 0.07, right: 0.03, bottom: 0.05, left: 0.03 };
+const SIDES_HEIGHT = 74;
+const MARGINS = { right: 0.03, bottom: 0.05, left: 0.03 };
 const FLESH = 0.095;
+const CROWN_HEIGHT = 0.13;
+const BARBELL_SIDE: Angle = { azimuth: -76 * DEGREE, elevation: 20 * DEGREE };
+const MAT_COLOR = 0.018;
 const EQUIPMENT_REACH = 0.12;
 const POSE_SAMPLES = 12;
 const MIN_ELEVATION = -0.05;
@@ -84,9 +91,20 @@ function placeEquipment(source: Object3D, placements: readonly EquipmentPlacemen
       if (!(item instanceof Mesh)) return;
       item.castShadow = true;
       item.receiveShadow = true;
+      if (item.material instanceof MeshStandardMaterial && item.material.name === 'mat') {
+        item.material.color.setScalar(MAT_COLOR);
+        item.material.envMapIntensity = 0.4;
+      }
     });
     return copy;
   });
+}
+
+function crownOf(bones: readonly Bone[]): Vector {
+  const head = bones.find(({ name }) => name === 'head');
+  if (!head) throw new Error('El esqueleto no trae la cabeza');
+  const { x, y, z } = head.localToWorld(new Vector3(0, CROWN_HEIGHT, 0));
+  return [x, y, z];
 }
 
 const limitsFor = (box: Box, farthest: number): OrbitLimits => ({
@@ -99,7 +117,10 @@ const limitsFor = (box: Box, farthest: number): OrbitLimits => ({
   targetTop: box.max[1],
 });
 
-function anglesFrom(cameras: readonly ExerciseCamera[]): Readonly<Record<CameraSide, Angle>> {
+function anglesFrom(
+  cameras: readonly ExerciseCamera[],
+  hasBarbell: boolean,
+): Readonly<Record<CameraSide, Angle>> {
   const [opening, ...rest] = cameras;
   const near = (side: Side): Angle =>
     rest.find(
@@ -108,7 +129,7 @@ function anglesFrom(cameras: readonly ExerciseCamera[]): Readonly<Record<CameraS
   return {
     free: opening ?? DEFAULT_ANGLES.free,
     front: near('front'),
-    side: near('side'),
+    side: hasBarbell ? BARBELL_SIDE : near('side'),
     back: near('back'),
   };
 }
@@ -147,11 +168,13 @@ export class ExerciseView extends OrbitView {
     };
     const points = Array.from({ length: POSE_SAMPLES }, (_, index) => {
       showAt((clip.duration * index) / POSE_SAMPLES);
-      const joints = bonePoints(model.bones);
+      const joints = [...bonePoints(model.bones), crownOf(model.bones)];
       const body = boxAround(joints);
-      const reachable = equipment.flatMap((item) =>
-        boxCorners(trimBox(toBox(new Box3().setFromObject(item)), body, EQUIPMENT_REACH)),
-      );
+      const reachable = equipment.flatMap((item, index) => {
+        const box = toBox(new Box3().setFromObject(item));
+        const isFixed = asset.equipment[index]?.position !== undefined;
+        return boxCorners(isFixed ? box : trimBox(box, body, EQUIPMENT_REACH));
+      });
       return [...joints, ...reachable];
     }).flat();
     const bounds = boxAround(points);
@@ -165,7 +188,10 @@ export class ExerciseView extends OrbitView {
     this.#bounds = bounds;
     this.#duration = clip.duration;
     this.#events = options.events;
-    this.#angles = anglesFrom(asset.cameras);
+    this.#angles = anglesFrom(
+      asset.cameras,
+      asset.equipment.some(({ node }) => node === 'barbell'),
+    );
     this.#points = points;
     this.#side = 'free';
     this.#isPlaying = !options.isCalm;
@@ -245,7 +271,8 @@ export class ExerciseView extends OrbitView {
 
   #poseFor(side: CameraSide): OrbitPose {
     const { azimuth, elevation } = this.#angles[side];
-    return framePoints(this.#points, azimuth, elevation, this.lens, MARGINS, FLESH);
+    const top = Math.min(SIDES_HEIGHT / this.height, 0.3);
+    return framePoints(this.#points, azimuth, elevation, this.lens, { ...MARGINS, top }, FLESH);
   }
 
   #setSide(side: CameraSide): void {

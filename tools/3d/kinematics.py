@@ -41,6 +41,11 @@ class Skeleton:
 
 
 PATELLA_GLIDE = 0.019
+CHAINS = {
+    'upperarm': ['upperarm', 'forearm', 'radius', 'hand'], 'forearm': ['forearm', 'radius', 'hand'],
+    'radius': ['radius', 'hand'], 'hand': ['hand'], 'thigh': ['thigh', 'shin', 'foot', 'toes'],
+    'shin': ['shin', 'foot', 'toes'], 'foot': ['foot', 'toes'], 'toes': ['toes'],
+}
 
 
 class Pose:
@@ -50,17 +55,24 @@ class Pose:
         self.local = {name: Rotation.identity() for name in skeleton.order}
         self.glide = {}
 
+    def place(self, name):
+        parent = self.skeleton.parents[name]
+        if parent is None:
+            self.world[name], self.position[name] = self.local[name], self.root
+        else:
+            self.world[name] = self.world[parent] * self.local[name]
+            self.position[name] = self.position[parent] + self.world[parent].apply(self.offset(name))
+
     def solve(self):
-        self.world = {}
-        self.position = {}
+        self.world, self.position = {}, {}
         for name in self.skeleton.order:
-            parent = self.skeleton.parents[name]
-            if parent is None:
-                self.world[name], self.position[name] = self.local[name], self.root
-            else:
-                self.world[name] = self.world[parent] * self.local[name]
-                self.position[name] = self.position[parent] + self.world[parent].apply(self.offset(name))
+            self.place(name)
         return self
+
+    def refresh(self, name):
+        base, _, side = name.partition('.')
+        for link in CHAINS[base]:
+            self.place(f'{link}.{side}')
 
     def offset(self, name):
         return self.skeleton.offset(name) + self.glide.get(name, 0)
@@ -68,7 +80,7 @@ class Pose:
     def set_world(self, name, value):
         parent = self.skeleton.parents[name]
         self.local[name] = self.world[parent].inv() * value if parent else value
-        self.solve()
+        self.refresh(name)
 
     def point(self, joint, rest_point):
         return self.position[joint] + self.world[joint].apply(np.asarray(rest_point) - self.skeleton.rest[joint])

@@ -57,6 +57,11 @@ export const boxCorners = ({ min, max }: Box): Vector[] =>
     [min[1], max[1]].flatMap((y) => [min[2], max[2]].map((z): Vector => [x, y, z])),
   );
 
+const CLOSE_SHARE = 0.93;
+
+export const touchActionFor = (distance: number, homeDistance: number): 'none' | 'pan-y' =>
+  distance < homeDistance * CLOSE_SHARE ? 'none' : 'pan-y';
+
 const dot = (first: Vector, second: Vector): number =>
   first[0] * second[0] + first[1] * second[1] + first[2] * second[2];
 

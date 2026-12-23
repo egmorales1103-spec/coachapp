@@ -55,5 +55,9 @@ El primero sirve el visor de estudio; el segundo guarda capturas. Usa el Chrome 
 | `build_lowpoly.py` | Reduce triángulos y arma el atlas de cada nivel |
 | `bake_textures.py`, `encode_textures.py` | Pasan el relieve de la malla densa a la textura y ajustan el color |
 | `rig.py`, `build_weights.py` | Articulaciones y pesos, calculados con un campo armónico dentro del volumen |
-| `kinematics.py`, `animate.py` | Cinemática inversa y ejercicios a partir de los JSON |
+| `kinematics.py`, `limbs.py` | Esqueleto, cinemática inversa de brazos y piernas, y agarre |
+| `tempo.py` | Curvas de bajada, pausa y subida, y respiración |
+| `solvers.py` | Un solucionador por tipo de movimiento |
+| `surface.py` | Piel posada: distancia al equipo, apoyo en el banco y choques del cuerpo consigo mismo |
+| `animate.py` | Hornea los clips a partir de los JSON e informa el contacto propio |
 | `inspect-clips.ts` | Revisión numérica de cada clip |

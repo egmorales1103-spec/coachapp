@@ -80,6 +80,7 @@ function FlatExercise({ exerciseId, onRetry }: { exerciseId: string; onRetry: ()
             </figure>
           ))}
         </div>
+        <Credits />
       </div>
       <div className={styles.flatNote}>
         <p>La animación no abrió. Estos son los músculos que trabaja.</p>
@@ -111,14 +112,19 @@ function ExercisePlayer({ exerciseId }: { exerciseId: string }) {
     input.setAttribute('aria-valuetext', `${Math.round((time / duration) * 100)} % del movimiento`);
   };
 
-  const { status, viewRef, retry } = useStage<ExerciseView>(hostRef, (engine, request) =>
-    engine.mountExercise({
+  const playbackRef = useRef({ isPlaying, speed });
+  playbackRef.current = { isPlaying, speed };
+  const { status, viewRef, retry } = useStage<ExerciseView>(hostRef, async (engine, request) => {
+    const mounted = await engine.mountExercise({
       ...request,
       exerciseId,
       keyboard: sliderRef.current,
       events: { onTime: showTime, onSide: setSide },
-    }),
-  );
+    });
+    mounted?.view.setSpeed(playbackRef.current.speed);
+    mounted?.view.setPlaying(playbackRef.current.isPlaying);
+    return mounted;
+  });
 
   if (status.name === 'failed') {
     return <FlatExercise exerciseId={exerciseId} onRetry={retry} />;

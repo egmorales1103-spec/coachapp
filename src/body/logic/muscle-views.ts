@@ -1,4 +1,5 @@
 import { findMuscle, type MuscleId } from '../../shared/platform/muscles';
+import { INNER_LAYER } from './layers';
 
 export type BodyHalf = 'L' | 'R';
 export type FacingSide = 'front' | 'back';
@@ -10,7 +11,6 @@ export interface MuscleView {
   coveredBy: readonly string[];
 }
 
-const INNER_LAYER = 'passive.fascia';
 const DEGREE = Math.PI / 180;
 
 const view = (

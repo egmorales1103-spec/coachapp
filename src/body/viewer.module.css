@@ -221,6 +221,13 @@
   pointer-events: auto;
 }
 
+.sides {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--esp-2);
+}
+
 .zoom {
   display: flex;
   flex-wrap: wrap;
@@ -350,6 +357,66 @@
   line-height: 1.45;
   user-select: text;
   -webkit-user-select: text;
+}
+
+.creditsText p {
+  margin: 0;
+}
+
+.creditsText .quietButton {
+  color: var(--color-texto);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.licenses {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: var(--esp-4);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+  color: var(--color-texto);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.licenses[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.licenses::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.licensesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+.licensesHeader h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.licensesText {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.licensesText pre {
+  margin: 0;
+  color: var(--color-texto-2);
+  font: inherit;
+  font-size: var(--texto-xs);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .playerTop {
@@ -518,13 +585,16 @@
   margin: 0;
 }
 
+@container visor (max-width: 520px) {
+  .sides {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+
 @container visor (max-width: 430px) {
   .controls {
     grid-template-columns: auto 1fr auto;
-  }
-
-  .controls > .segmented {
-    justify-self: center;
   }
 
   .transport {

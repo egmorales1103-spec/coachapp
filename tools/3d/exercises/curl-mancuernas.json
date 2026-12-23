@@ -1,0 +1,125 @@
+{
+  "id": "curl-mancuernas",
+  "solver": "curl",
+  "equipment": [
+    {
+      "node": "dumbbell",
+      "as": "dumbbell.L"
+    },
+    {
+      "node": "dumbbell",
+      "as": "dumbbell.R"
+    }
+  ],
+  "ready": true,
+  "view": "front",
+  "keyPhase": "pause",
+  "balanced": true,
+  "load": 0.35,
+  "contacts": [
+    {
+      "joint": "foot.L",
+      "to": "floor"
+    },
+    {
+      "joint": "foot.R",
+      "to": "floor"
+    }
+  ],
+  "cameras": [
+    {
+      "azimuth": -35,
+      "elevation": 6,
+      "distance": 4,
+      "target": [
+        0,
+        0.85,
+        0
+      ]
+    },
+    {
+      "azimuth": 0,
+      "elevation": 4,
+      "distance": 4,
+      "target": [
+        0,
+        0.85,
+        0
+      ]
+    },
+    {
+      "azimuth": -90,
+      "elevation": 4,
+      "distance": 4,
+      "target": [
+        0,
+        0.85,
+        0
+      ]
+    },
+    {
+      "azimuth": 180,
+      "elevation": 6,
+      "distance": 4,
+      "target": [
+        0,
+        0.85,
+        0
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "phase": "brace",
+      "seconds": 0.5,
+      "to": 0,
+      "curve": "steady",
+      "air": 1
+    },
+    {
+      "phase": "concentric",
+      "seconds": 1.0,
+      "to": 1,
+      "curve": "driven",
+      "air": 0.3
+    },
+    {
+      "phase": "pause",
+      "seconds": 0.3,
+      "to": 1,
+      "curve": "steady",
+      "air": 0
+    },
+    {
+      "phase": "eccentric",
+      "seconds": 1.9,
+      "to": 0,
+      "curve": "controlled",
+      "air": 0.6
+    }
+  ],
+  "parameters": {
+    "stanceWidth": 0.24,
+    "twist": [
+      45,
+      -4
+    ],
+    "armOut": [
+      0.3,
+      0.2
+    ],
+    "armForward": [
+      0.0,
+      0.09
+    ],
+    "aim": [
+      0.15,
+      0.12
+    ],
+    "elbow": [
+      8,
+      126
+    ],
+    "load": 0.35
+  }
+}

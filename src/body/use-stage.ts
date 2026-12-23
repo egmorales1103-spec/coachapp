@@ -38,6 +38,7 @@ export function useStage<View>(
     const { signal } = controller;
     let mounted: Mounted<View> | null = null;
     let recovery: number | undefined;
+    let isLost = false;
 
     const show = (next: StageStatus) => {
       if (!signal.aborted) setStatus(next);
@@ -63,6 +64,8 @@ export function useStage<View>(
         onProgress: (share) => show({ name: 'loading', share }),
         stageEvents: {
           onContextLost: () => {
+            isLost = true;
+            window.clearTimeout(recovery);
             show({ name: 'recovering' });
             recovery = window.setTimeout(
               () => fail(new Error('El contexto WebGL no volvió')),
@@ -70,8 +73,9 @@ export function useStage<View>(
             );
           },
           onContextRestored: () => {
+            isLost = false;
             window.clearTimeout(recovery);
-            show({ name: 'ready' });
+            if (mounted) show({ name: 'ready' });
           },
         },
       });
@@ -82,7 +86,7 @@ export function useStage<View>(
       }
       mounted = result;
       viewRef.current = result.view;
-      show({ name: 'ready' });
+      if (!isLost) show({ name: 'ready' });
     };
 
     start().catch(fail);

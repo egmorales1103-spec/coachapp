@@ -5,8 +5,10 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { CLEARING_FADE, type Clearing, OPEN_CLEARING } from '../logic/clearing';
 import type { Highlight } from '../logic/highlight';
 
 const ACCENT = new Color('#92ad68');
@@ -16,6 +18,20 @@ const PASSIVE_DEPTH = 1.12;
 const MUSCLE_FIBER = 0.06;
 const PASSIVE_FIBER = 0.2;
 const SHEEN = new Color('#ff9a80');
+
+export class ClearingUniforms {
+  readonly center = { value: new Vector3() };
+  readonly half = { value: new Vector3() };
+
+  constructor() {
+    this.set(OPEN_CLEARING);
+  }
+
+  set({ center, half }: Clearing): void {
+    this.center.value.set(...center);
+    this.half.value.set(...half);
+  }
+}
 
 export interface PartMaterial {
   material: MeshStandardMaterial;
@@ -28,6 +44,8 @@ uniform float uStripes;
 uniform float uHover;
 uniform float uDim;
 uniform float uGhost;
+uniform vec3 uClearCenter;
+uniform vec3 uClearHalf;
 uniform vec3 uAccent;
 uniform float uRichness;
 uniform float uDepth;
@@ -71,7 +89,10 @@ reflectedLight.directSpecular *= mix( 1.0, partOcclusion, 0.7 );
 `;
 
 const FADE = `
-diffuseColor.a = mix( 1.0, mix( 0.05, 0.42, partRim ), uGhost );
+vec3 mirrored = vec3( abs( vPartPosition.x ), vPartPosition.yz );
+float beyondClearing = length( max( abs( mirrored - uClearCenter ) - uClearHalf, 0.0 ) );
+float cleared = uGhost * ( 1.0 - smoothstep( 0.0, ${CLEARING_FADE}, beyondClearing ) );
+diffuseColor.a = mix( 1.0, mix( 0.05, 0.42, partRim ), cleared );
 `;
 
 function patch(
@@ -118,6 +139,7 @@ function baseMaterial(source: MeshStandardMaterial, isPhysical: boolean): MeshSt
 export function createPartMaterial(
   source: MeshStandardMaterial,
   isPhysical: boolean,
+  clearing: ClearingUniforms,
 ): PartMaterial {
   const material = baseMaterial(source, isPhysical);
   const uniforms = {
@@ -126,6 +148,8 @@ export function createPartMaterial(
     uHover: { value: 0 },
     uDim: { value: 0 },
     uGhost: { value: 0 },
+    uClearCenter: clearing.center,
+    uClearHalf: clearing.half,
     uAccent: { value: ACCENT },
     uRichness: { value: RICHNESS },
     uFiber: { value: source.name === 'muscle' ? MUSCLE_FIBER : PASSIVE_FIBER },

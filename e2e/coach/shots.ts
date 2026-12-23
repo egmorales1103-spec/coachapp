@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { chromium, type Page } from '@playwright/test';
 
 const BASE_URL = 'http://127.0.0.1:5199/';
-const output = resolve(process.argv[2] ?? 'out/capturas-coach');
+const output = resolve(process.argv[2] ?? 'test-results/capturas-coach');
 const SIZES = [
   { width: 1366, height: 768 },
   { width: 1000, height: 640 },

@@ -9,18 +9,21 @@
 }
 
 .muscle {
-  fill: #8d4a42;
   stroke: var(--color-superficie-1);
   stroke-width: 1;
   stroke-linejoin: round;
   transition: fill 160ms ease-out;
 }
 
+.muscle:not([data-role="secondary"]) {
+  fill: #8d4a42;
+}
+
 .map[data-touchable="true"] .muscle {
   cursor: pointer;
 }
 
-.map[data-touchable="true"] .muscle:hover {
+.map[data-touchable="true"] .muscle:not([data-role="secondary"]):hover {
   fill: #a8594f;
 }
 
@@ -29,10 +32,14 @@
   stroke-width: 3;
 }
 
-.muscle[data-role="primary"] {
+.map .muscle[data-role="primary"] {
   fill: var(--color-acento);
 }
 
-.muscle[data-role="secondary"] {
-  fill: #6f7a52;
+.stripe {
+  fill: #a3b275;
+}
+
+.stripeGap {
+  fill: #4c5437;
 }

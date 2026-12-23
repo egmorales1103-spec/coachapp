@@ -1,4 +1,5 @@
 import type { MuscleId } from '../../shared/platform/muscles';
+import { type BodyLayer, isPeeled } from './layers';
 import { MUSCLE_VIEWS } from './muscle-views';
 
 export interface Highlight {
@@ -24,15 +25,19 @@ export function bodyHighlight(
   part: string,
   selected: MuscleId | null,
   hovered: MuscleId | null,
+  layer: BodyLayer = 'surface',
 ): Highlight {
-  if (!selected) return { ...RESTING, hover: part === hovered ? 1 : 0 };
+  const isLifted = layer === 'deep' && isPeeled(part);
+  if (!selected) {
+    return { ...RESTING, ghost: isLifted ? 1 : 0, hover: part === hovered && !isLifted ? 1 : 0 };
+  }
   if (part === selected) return { ...RESTING, glow: 1, hover: part === hovered ? 1 : 0 };
-  const isCovering = MUSCLE_VIEWS[selected].coveredBy.includes(part);
+  const isCovering = isLifted || MUSCLE_VIEWS[selected].coveredBy.includes(part);
   return {
     ...RESTING,
     dim: FOCUS_DIM,
     ghost: isCovering ? 1 : 0,
-    hover: part === hovered && !isCovering ? 1 : 0,
+    hover: part === hovered && !isLifted ? 1 : 0,
   };
 }
 

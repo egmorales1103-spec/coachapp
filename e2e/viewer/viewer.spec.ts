@@ -151,3 +151,97 @@ test('sin WebGL queda el mapa plano, con músculos que se tocan', async ({ baseU
     await browser.close();
   }
 });
+
+const LOST_LIMIT = 15_000;
+
+async function loseForever(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.loseStage();
+  });
+}
+
+test('si el contexto no vuelve, «Probar 3D» dibuja de nuevo', async ({ page }) => {
+  await open(page);
+  await loseForever(page);
+  const retry = page.getByRole('button', { name: 'Probar 3D' });
+  await retry.click({ timeout: LOST_LIMIT });
+  await expect(page.locator(`${READY} canvas`)).toBeVisible();
+  await expect.poll(async () => (await readStage(page))?.frames ?? 0).toBeGreaterThan(0);
+  expect((await readStage(page))?.triangles).toBeGreaterThan(10_000);
+  const { x, y } = await chestPoint(page);
+  await page.mouse.click(x, y);
+  await expect(announced(page)).toHaveText('Pectoral mayor, resaltado en el cuerpo');
+});
+
+test('si al reintentar tampoco abre, vuelve la vista plana', async ({ page }) => {
+  await open(page);
+  await loseForever(page);
+  const retry = page.getByRole('button', { name: 'Probar 3D' });
+  await retry.waitFor({ timeout: LOST_LIMIT });
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await retry.click();
+  await expect(retry).toBeVisible();
+  await expect(page.locator('canvas')).toHaveCount(0);
+});
+
+test('al abrir se puede desplazar la página, y al acercar el dedo gira el cuerpo', async ({
+  page,
+}) => {
+  await open(page);
+  const touchAction = () =>
+    page
+      .locator('[class*="canvasHost"]')
+      .evaluate((element) => getComputedStyle(element).touchAction);
+  await expect.poll(touchAction).toBe('pan-y');
+  await page.getByRole('button', { name: 'Acercar' }).click();
+  await expect.poll(touchAction).toBe('none');
+  await page.getByRole('button', { name: 'Ver todo' }).click();
+  await expect.poll(touchAction).toBe('pan-y');
+  await page.setViewportSize({ width: 700, height: 420 });
+  await expect.poll(touchAction).toBe('pan-y');
+});
+
+test('el mouse quieto no deja dos nombres a la vez', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Es del mouse');
+  await open(page);
+  const { x, y } = await chestPoint(page);
+  await page.mouse.move(x, y);
+  await expect(page.locator('[class*="labelHover"]')).toHaveAttribute('data-shown', 'true');
+  await page.mouse.click(x, y);
+  await expect(page.locator('[class*="labelName"]')).toHaveAttribute('data-shown', 'true');
+  await expect(page.locator('[class*="labelHover"]')).toHaveAttribute('data-shown', 'false');
+});
+
+test('tras «Probar de nuevo» el ejercicio conserva pausa y velocidad', async ({ page }) => {
+  await open(page, '?ejercicio=sentadilla-barra');
+  await page.getByRole('button', { name: '0,25×' }).click();
+  await page.getByRole('button', { name: 'Pausar' }).click();
+  await loseForever(page);
+  const retry = page.getByRole('button', { name: 'Probar de nuevo' });
+  await retry.waitFor({ timeout: LOST_LIMIT });
+  await expect(page.getByRole('button', { name: 'Créditos' })).toBeVisible();
+  await expect(page.locator('path[data-role="secondary"][fill^="url("]').first()).toBeAttached();
+  await retry.click();
+  await page.locator(READY).first().waitFor();
+  const time = page.getByRole('slider', { name: 'Avance del movimiento' });
+  const paused = await time.inputValue();
+  await page.waitForTimeout(500);
+  expect(await time.inputValue()).toBe(paused);
+  await page.getByRole('button', { name: 'Reproducir' }).click();
+  await page.waitForTimeout(1200);
+  const advanced = Number(await time.inputValue()) - Number(paused);
+  expect(advanced).toBeGreaterThan(0.05);
+  expect(advanced).toBeLessThan(0.7);
+});
+
+test('las licencias de terceros se leen desde los créditos', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Créditos' }).click();
+  await page.getByRole('button', { name: 'Licencias de terceros' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Licencias de terceros' });
+  await expect(dialog).toContainText('three.js authors');
+  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(dialog).toHaveCount(0);
+});

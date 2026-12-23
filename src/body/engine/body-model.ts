@@ -14,12 +14,18 @@ import {
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { MuscleId } from '../../shared/platform/muscles';
 import { findMuscle } from '../../shared/platform/muscles';
+import { type Clearing, isCleared, OPEN_CLEARING } from '../logic/clearing';
 import { type Box, joinBoxes } from '../logic/framing';
 import { easeHighlight, type Highlight, RESTING } from '../logic/highlight';
 import type { RestPose } from '../logic/manifest';
 import type { BodyHalf } from '../logic/muscle-views';
 import type { Vector } from '../logic/orbit';
-import { createDepthMaterial, createPartMaterial, type PartMaterial } from './materials';
+import {
+  ClearingUniforms,
+  createDepthMaterial,
+  createPartMaterial,
+  type PartMaterial,
+} from './materials';
 import { mergeSkinned } from './merge-skinned';
 import { standingGeometries } from './rest-body';
 
@@ -74,6 +80,8 @@ export class BodyModel {
   readonly #identities = new Map<Object3D, PartIdentity>();
   readonly #ownGeometries: BufferGeometry[] = [];
   readonly #skeleton: Skeleton | null;
+  readonly #clearingUniforms = new ClearingUniforms();
+  #clearing: Clearing = OPEN_CLEARING;
   #isEasing = false;
 
   constructor(source: Object3D, options: BodyModelOptions) {
@@ -134,9 +142,15 @@ export class BodyModel {
     this.#isEasing = !isImmediate;
   }
 
-  isGhost(mesh: Object3D): boolean {
+  clearAround(clearing: Clearing): void {
+    this.#clearing = clearing;
+    this.#clearingUniforms.set(clearing);
+  }
+
+  isSeenThrough(mesh: Object3D, { x, y, z }: Vector3): boolean {
     const id = this.#identities.get(mesh)?.id;
-    return id ? (this.#parts.get(id)?.goal.ghost ?? 0) > 0 : false;
+    const isGhost = id ? (this.#parts.get(id)?.goal.ghost ?? 0) > 0 : false;
+    return isGhost && isCleared([x, y, z], this.#clearing);
   }
 
   step(seconds: number): boolean {
@@ -215,7 +229,7 @@ export class BodyModel {
     const part = this.#parts.get(key) ?? {
       id: identity.id,
       muscle: identity.muscle,
-      surface: createPartMaterial(source, isPhysical),
+      surface: createPartMaterial(source, isPhysical, this.#clearingUniforms),
       meshes: [],
       depthPass: [],
       current: RESTING,

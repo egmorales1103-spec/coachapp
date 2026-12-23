@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { findMuscle, type MuscleId } from '../shared/platform/muscles';
 import styles from './BodyMap.module.css';
 import { BODY_MAP } from './body-map-data';
@@ -22,6 +22,7 @@ export function BodyMap({
   onSelect,
 }: BodyMapProps) {
   const mapRef = useRef<SVGSVGElement>(null);
+  const stripesId = useId();
   const { width, height, shapes, deep } = BODY_MAP[side];
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export function BodyMap({
     if (id === selected || primary.includes(id)) return 'primary';
     return secondary.includes(id) ? 'secondary' : 'resting';
   };
+  const fillOf = (role: string) => (role === 'secondary' ? `url(#${stripesId})` : undefined);
   return (
     <svg
       ref={mapRef}
@@ -48,6 +50,18 @@ export function BodyMap({
       data-touchable={onSelect !== undefined}
       aria-hidden="true"
     >
+      <defs>
+        <pattern
+          id={stripesId}
+          width="9"
+          height="9"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(-25)"
+        >
+          <rect width="9" height="9" className={styles.stripeGap} />
+          <rect width="9" height="4" className={styles.stripe} />
+        </pattern>
+      </defs>
       {shapes.map(({ id, path }) => {
         const muscle = findMuscle(id);
         if (!muscle) return <path key={id} d={path} className={styles.passive} data-part={id} />;
@@ -58,6 +72,7 @@ export function BodyMap({
             className={styles.muscle}
             data-muscle={id}
             data-role={roleOf(muscle.id)}
+            fill={fillOf(roleOf(muscle.id))}
             data-focused={id === focused}
           />
         );
@@ -72,6 +87,7 @@ export function BodyMap({
             className={styles.muscle}
             data-muscle={id}
             data-role={role}
+            fill={fillOf(role)}
           />
         );
       })}

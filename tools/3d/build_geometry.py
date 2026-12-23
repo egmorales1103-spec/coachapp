@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 from scipy.ndimage import binary_fill_holes, distance_transform_edt, gaussian_filter
-from scipy.spatial import cKDTree
+from scipy.spatial import ConvexHull, cKDTree
 from skimage.measure import marching_cubes
 
 import anatomy
@@ -273,6 +273,24 @@ def deep_fascia(library, names, radius, inset, single_side, size=0.0025):
     return sink_below_muscles(library, names, points, triangles, inset), triangles
 
 
+def pelvic_cover(library, size=0.002, swell=0.0025):
+    hip, _ = library.load('right hip bone')
+    sacrum, _ = library.load('sacrum')
+    rim = hip[(hip[:, 1] < 0.800) & (hip[:, 0] > -0.052)]
+    front = hip[(hip[:, 1] < 0.826) & (hip[:, 0] > -0.022) & (hip[:, 2] > 0.095)]
+    corners = np.concatenate([rim, rim * [-1, 1, 1], front, front * [-1, 1, 1], sacrum[sacrum[:, 1] < 0.850]])
+    planes = ConvexHull(corners).equations
+    low = corners.min(axis=0) - 0.02
+    shape = np.ceil((corners.max(axis=0) + 0.02 - low) / size).astype(int)
+    grid = np.stack(np.meshgrid(*[np.arange(count) * size for count in shape], indexing='ij'), axis=-1) + low
+    outside = (grid @ planes[:, :3].T + planes[:, 3]).max(axis=-1)
+    points, triangles, _, _ = marching_cubes(gaussian_filter(outside, 2.5), swell)
+    points, triangles = points * size + low, triangles.astype(np.int64)
+    if np.einsum('ij,ij->i', ops.face_normals(points, triangles), points[triangles].mean(axis=1) - points.mean(axis=0)).sum() < 0:
+        triangles = triangles[:, ::-1]
+    return ops.smooth_values(points, triangles, 8), triangles
+
+
 def sink_below_muscles(library, names, points, triangles, inset, reach=0.03, deepest=0.014):
     pieces, faces, offset = [], [], 0
     for name in names:
@@ -357,6 +375,9 @@ def main():
     if wanted('skin'):
         for region, (points, triangles) in skin_parts(library).items():
             save('passive.skin', region, points, triangles, np.tile(SKIN, (len(points), 1)), central=region == 'head')
+    if wanted('pelvic cover'):
+        points, triangles = pelvic_cover(library)
+        save('passive.fascia', 'pelvic cover', points, triangles, np.tile(FASCIA, (len(points), 1)), central=True)
     if wanted('fascia'):
         muscles = [name for names in anatomy.SELECTABLE.values() for name in names] + anatomy.PASSIVE_MUSCLES
         names = [*muscles, 'right internal oblique', 'linea alba', *library.bones()]
