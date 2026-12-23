@@ -464,3 +464,29 @@ index 48f537c..6abf021 100644
      expect(unencryptedCopiesIn()).toEqual([]);
    });
 ```
+
+## Addendum: revisión adversarial por código (sin UI), 23 dic 2026
+
+**Aclaración:** esto es lectura de código, sin ejecutar la app ni la UI. No reemplaza la prueba pendiente de "repetir el recorrido reordenando/cortando pasos en pantalla con instaladores reales", que sigue señalada como pendiente en este documento.
+
+### 1. Copia previa a migrar (premigration-copy.ts / open.ts / migrate.ts) — **protegido**
+`openDatabase` (`src/main/db/open.ts:38-45`) crea la copia (`createPremigrationCopy`) **antes** de llamar `runMigrations`, y solo si hay migraciones pendientes. Si el proceso muere justo después de escribir la copia pero antes de migrar: la base real no fue tocada todavía, y al reabrir se repite el mismo plan (se crea una copia nueva, con secuencia incrementada por `nextCopyName`, `premigration-copy.ts:23-33`) — no hay pérdida, solo una copia extra.
+Dentro de una migración, `runMigrations` (`src/main/db/migrate.ts:77-96`) envuelve `migration.up(db)` y el `PRAGMA user_version` en una sola `db.transaction()`. Confirmado con la migración de ensayo (`coachapp-t50`, commit `1e23ed6`, `src/main/db/migrations/005-trial-label.ts:19-23`): hace `ALTER TABLE` + `UPDATE` y lanza error si llenó filas; en SQLite el DDL es transaccional, así que un corte a mitad (kill del proceso) deja el rollback journal/WAL para deshacer al reabrir; `user_version` no sube. Veredicto: protegido por transacción + numeración estricta (`assertNumbering`).
+
+### 2. Copia verificada (verified-copy.ts) — **protegido**
+`writeVerifiedCopy` (`src/main/backup/verified-copy.ts:86-110`) escribe siempre a `${targetPath}.parcial` vía `VACUUM INTO`, corre `assertCopyIsUsable` (integrity_check + user_version) y **recién después** hace `renameSync` al nombre final. Si el corte ocurre durante el `VACUUM INTO` o la verificación, el archivo nunca se renombra: queda como `.parcial` huérfano, nunca se expone como copia "verificada". Con clave (`protection`), el archivo de clave se copia y se verifica byte a byte (`copyKeyFileExactly`, líneas 60-67) **antes** del rename final de la base, así que en teoría podría quedar un `.clave` huérfano sin su `.bak` si el corte es justo ahí; no es grave porque `listFileNames`/`removeSurplusCopies` (`src/main/backup/folder.ts`) no tratan `.clave` sueltos como copias listables, y `writeVerifiedCopy` vuelve a chequear `if (existsSync(partialPath)) throw` al reintentar. Es acumulación de archivos `.parcial`/`.clave` huérfanos sin limpieza automática (no destructivo, solo clutter) — **no bloqueante**, vale una tarea de limpieza futura.
+
+### 3. Migración de ensayo que "falla a la mitad" (rama `ensayo/t-50-migracion-5`) — **protegido**
+La migración hace `ALTER TABLE contacts ADD COLUMN trial_label` y luego `UPDATE … SET trial_label = …`, y lanza `TrialMigrationFailure` si `filledContacts > 0`. Como corre dentro de `db.transaction()` (punto 1), el rollback deshace tanto el `UPDATE` como el `ALTER TABLE`: la base queda igual que antes, sin columna nueva ni versión subida. No se encontró manera de que quede a medias.
+
+### 4. Cancelar una restauración a mitad (restore.ts / handlers.ts) — **protegido, con ventana mínima e inevitable**
+El reemplazo real es un solo `renameSync(stagingPath, dataFilePath)` (`src/main/restore/restore.ts:297`), atómico a nivel de archivo en Windows. Antes de llegar ahí: se verifica la copia elegida, se hace copia de los datos actuales (protegido por punto 2), se arma el staging y se **inspecciona** antes de tocar nada — si falla, se limpia el staging y no se cierra ni reemplaza la base real (`restore.ts:277-291`). Solo después de esa validación se cierra la base y se reemplaza. La única ventana real es entre `db.close()` y el `renameSync`: si el proceso muere ahí, el archivo original sigue intacto (el rename nunca ocurrió) y queda un `.restaurando` huérfano, que se limpia en el próximo intento (`removeStagingFiles`) pero no en un simple reinicio sin reintentar restaurar — clutter, no pérdida de datos.
+
+### 5. Repetir un paso — **protegido**
+Restaurar la misma copia dos veces: cada llamada genera su propio nombre de pre-copia con secuencia (`nextPreRestoreSequence`) y reemplaza el archivo completo, operación idempotente. Abrir la app dos veces durante una migración: bloqueado por `app.requestSingleInstanceLock()` (`src/main/index.ts:381`); la segunda instancia solo enfoca la ventana existente y no abre un segundo handle de la base.
+
+### Discrepancias / hallazgos menores (no bloqueantes)
+- `.parcial`/`.clave` huérfanos tras un corte no se limpian automáticamente (puntos 1-2). Sugerencia: barrer huérfanos al iniciar, como ya se hace con `removeLeftoverCheckingFolder`.
+
+**Pregunta para Gabriel:** ¿confirmás que la prueba de UI real (reordenar/cortar pasos en pantalla) sigue pendiente como bloqueante para cerrar T-50, dado que esta revisión de código no puede sustituirla?
+
