@@ -72,6 +72,13 @@ describe('validateFollowUpInput', () => {
     ['arreglo', [], 'follow-up-not-object'],
     ['sin nota', { dueOn: '2027-03-15' }, 'follow-up-note-not-text'],
     ['nota vacía', { note: '' }, 'follow-up-note-empty'],
+    ['nota con solo un unidor de grafemas', { note: '͏' }, 'follow-up-note-empty'],
+    ['nota con solo un selector de variante', { note: '️' }, 'follow-up-note-empty'],
+    [
+      'nota con un unidor de grafemas mezclado con espacios',
+      { note: ' ͏ ️ ' },
+      'follow-up-note-empty',
+    ],
     ['nota invisible', { note: ' ​ㅤ ' }, 'follow-up-note-empty'],
     ['nota con control', { note: 'Lla\u0000mar' }, 'follow-up-note-invalid-characters'],
   ])('rechaza %s', (_label, input, code) => {
