@@ -94,6 +94,62 @@ describe('quién puede entrar', () => {
     }
   });
 
+  it('una escritura para otro espacio, o que no dice para cuál, no guarda nada', async () => {
+    const { device: first } = await joinClient(coach, 'Gabriela Ficticia');
+    const { device: second } = await joinClient(coach, 'Hugo Ficticio');
+    const own = second.spaceId;
+    for (const declared of [first.spaceId, '', 'x', own.toUpperCase()]) {
+      second.spaceId = declared;
+      const answers = [
+        await second.send(planRequest()),
+        await second.send(deletionRequest()),
+        await second.consent(),
+      ];
+      for (const answer of answers) {
+        expect([answer.status, codeOf(answer)]).toEqual([409, 'space-mismatch']);
+        expect(answer.text).not.toContain(own);
+      }
+    }
+    second.spaceId = first.spaceId;
+    expect((await second.me()).status).toBe(409);
+    expect((await second.call(CLIENT_API.export)).status).toBe(409);
+    expect((await coach.events()).json).toMatchObject({ events: [] });
+    second.spaceId = own;
+    expect((await second.send(planRequest())).status).toBe(200);
+    second.spaceId = first.spaceId;
+    expect((await second.post(CLIENT_API.logout)).status).toBe(200);
+  });
+
+  it('aceptar para otro espacio no registra la aceptación', async () => {
+    const { device: other } = await joinClient(coach, 'Hugo Ficticio');
+    const clientId = randomUUID();
+    const code = newCode();
+    await coach.publish(clientId, publication(1));
+    await coach.invite(clientId, code);
+    const device = new TestDevice(platform);
+    await device.redeem(code);
+    const own = device.spaceId;
+    device.spaceId = other.spaceId;
+    expect((await device.consent()).status).toBe(409);
+    device.spaceId = own;
+    expect(codeOf(await device.me())).toBe('consent-required');
+  });
+
+  it('el identificador del espacio es estable, propio de cada acceso y no muestra el del coach', async () => {
+    const clientId = randomUUID();
+    const { device, code } = await joinClient(coach, 'Gabriela Ficticia', clientId);
+    const again = new TestDevice(platform);
+    await again.redeem(code);
+    expect(again.spaceId).toBe(device.spaceId);
+    expect(device.spaceId).toMatch(/^[0-9a-f]{64}$/);
+    expect((await device.me()).text).not.toContain(clientId);
+    await platform.restart();
+    expect((await device.me()).json).toMatchObject({ spaceId: device.spaceId });
+    const otherCoach = await enrollCoach(platform);
+    const { device: sameId } = await joinClient(otherCoach, 'Gabriela Ficticia', clientId);
+    expect(sameId.spaceId).not.toBe(device.spaceId);
+  });
+
   it('sin consentimiento no entrega ningún dato ni acepta registros', async () => {
     const clientId = randomUUID();
     const code = newCode();
@@ -106,6 +162,7 @@ describe('quién puede entrar', () => {
       expect(answer.status).toBe(403);
       expect(answer.json).toEqual({
         error: { code: 'consent-required', message: expect.any(String) },
+        spaceId: device.spaceId,
       });
     }
     const outdated = await device.post(CLIENT_API.consent, { version: 99 });

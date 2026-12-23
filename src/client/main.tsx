@@ -6,6 +6,7 @@ import './styles/client.css';
 import { App } from './App';
 import { ClientApi } from './data/client-api';
 import { ClientStore } from './data/client-store';
+import { createExitMark } from './data/exit-mark';
 import { LocalDatabase } from './data/local-database';
 import { openSessionChannel } from './data/session-channel';
 import { takeInvitationFromAddress } from './entry/invitation-address';
@@ -22,6 +23,7 @@ const store = new ClientStore({
   openDatabase: () => LocalDatabase.open(),
   api: new ClientApi(),
   channel: openSessionChannel(),
+  exitMark: createExitMark(),
   isNetworkUp: () => navigator.onLine,
 });
 const update = new AppUpdate();

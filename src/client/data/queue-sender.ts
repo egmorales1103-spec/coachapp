@@ -44,6 +44,7 @@ export type SendResult =
 
 export interface QueueSender {
   events: readonly ClientEvent[];
+  spaceId: string;
   api: Pick<ClientApi, 'sendEvents'>;
   acknowledge: (ids: string[]) => Promise<void>;
   reject: (id: string, reason: string) => Promise<void>;
@@ -53,7 +54,7 @@ export async function sendQueue(sender: QueueSender): Promise<SendResult> {
   const waiting = splitInBatches(sender.events);
   let result: SendResult = 'sent';
   for (let batch = waiting.shift(); batch; batch = waiting.shift()) {
-    const outcome = await sender.api.sendEvents(batch);
+    const outcome = await sender.api.sendEvents(batch, sender.spaceId);
     if (outcome.kind === 'ok') {
       const accepted = new Set(outcome.value.accepted);
       const confirmed = batch.filter(({ id }) => accepted.has(id)).map(({ id }) => id);

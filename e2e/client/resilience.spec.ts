@@ -126,6 +126,33 @@ test('cerrar sesión sin respuesta borra aquí y termina al volver la conexión'
   await expect(page.getByLabel('Código de invitación')).toBeVisible();
 });
 
+test('si el dispositivo no deja borrar al salir, al reabrir no muestra los datos', async ({
+  page,
+  context,
+}) => {
+  await enterWithLink(page);
+  await openSection(page, 'Cuenta');
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('Sin espacio', 'QuotaExceededError');
+    };
+    IDBObjectStore.prototype.delete = () => {
+      throw new DOMException('Sin espacio', 'QuotaExceededError');
+    };
+  });
+  await context.setOffline(true);
+  await page.getByRole('button', { name: /Cerrar sesión/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page.getByLabel('Código de invitación')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Código de invitación')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(page.getByText('Falta avisarle al servidor')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel('Código de invitación')).toBeVisible();
+});
+
 test('lo que quedó de otra persona se explica antes de borrarlo', async ({
   page,
   context,

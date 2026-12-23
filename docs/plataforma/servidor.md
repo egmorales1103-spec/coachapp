@@ -47,7 +47,7 @@ Toda respuesta de `/api` es JSON. Las que no devuelven datos responden `200 {}`.
 
 | Ruta | Respuesta |
 |---|---|
-| `POST /api/client/redeem` | `{}` y la cookie; 400 `code-invalid` para todo código que no sirva |
+| `POST /api/client/redeem` | `{ spaceId }` y la cookie; 400 `code-invalid` para todo código que no sirva |
 | `GET /api/client/me` | `ClientSpace`, con los registros más recientes: hasta 1.000 o 1 MB. La copia descargada los trae todos |
 | `POST /api/client/consent` | `{}`; 400 `consent-outdated` si la versión no es la vigente |
 | `POST /api/client/events` | `{ accepted }`, con los repetidos incluidos. Puede ser solo una parte del lote: lo que no está en la lista no se guardó |
@@ -55,6 +55,8 @@ Toda respuesta de `/api` es JSON. Las que no devuelven datos responden `200 {}`.
 | `POST /api/client/logout` | `{}`; cierra solo este dispositivo |
 
 - **401 `session-required`:** no hay sesión. **403 `consent-required`:** hay sesión y falta aceptar.
+- **409 `space-mismatch`:** la app declara en `X-CoachDesk-Space` de qué espacio son sus datos (`spaceId`). Es obligatorio en `consent` y `events`; en `me` y `export` se comprueba si viene. Si falta donde es obligatorio o no es el espacio de la sesión, no se guarda ni se entrega nada. `logout` no lo pide.
+- `spaceId` es un hash estable del acceso: no revela el identificador que usa el coach. Lo devuelven `redeem`, `me` y el 403 `consent-required`.
 - Descargar la copia y pedir el borrado exigen sesión, pero no aceptación. En un lote mezclado sin aceptación se guarda solo la solicitud de borrado.
 - Los POST del cliente exigen que `Origin` sea del mismo sitio, con el mismo esquema y puerto; si no, 403 `origin-rejected`.
 - La sesión dura 90 días y se renueva con el uso. Volver a abrir el enlace en el mismo dispositivo no gasta otro de los tres usos.

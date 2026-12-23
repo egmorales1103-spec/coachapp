@@ -1,5 +1,10 @@
 import type { WorkoutRevision, WorkoutSession } from '../workout/workout-session';
-import { type LocalOperation, reconcile, requireRevision } from './local-operations';
+import {
+  type LocalOperation,
+  reconcile,
+  requireRevision,
+  SessionChangedError,
+} from './local-operations';
 import { EMPTY_DATA, inQueueOrder, type LocalData, type QueuedRecord } from './local-records';
 
 const DATABASE_NAME = 'coachdesk-cliente';
@@ -11,20 +16,13 @@ type StateField = Exclude<keyof LocalData, 'queue'>;
 
 const STATE_KEYS: Readonly<Record<StateField, string>> = {
   sessionId: 'session-id',
+  spaceId: 'space-id',
   isSignOutPending: 'sign-out-pending',
   saved: 'space',
   deletionRequest: 'deletion-request',
   workout: 'workout',
   held: 'held',
 };
-
-export class SessionChangedError extends Error {
-  override readonly name = 'SessionChangedError';
-
-  constructor() {
-    super('La sesión cambió en otra ventana');
-  }
-}
 
 function settle<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -56,6 +54,7 @@ async function readField<Field extends StateField>(
 
 const readAll = async (stores: Stores): Promise<LocalData> => ({
   sessionId: await readField(stores, 'sessionId'),
+  spaceId: await readField(stores, 'spaceId'),
   isSignOutPending: await readField(stores, 'isSignOutPending'),
   saved: await readField(stores, 'saved'),
   deletionRequest: await readField(stores, 'deletionRequest'),

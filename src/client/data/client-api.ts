@@ -4,7 +4,10 @@ import {
   CONSENT_VERSION,
   type ConsentRequest,
   type EventsAccepted,
+  type RedeemAccepted,
   type RedeemRequest,
+  SPACE_HEADER,
+  SPACE_MISMATCH_CODE,
 } from '../../shared/platform/api';
 import { type ClientEvent, parseClientEvent } from '../../shared/platform/client-events';
 import {
@@ -32,7 +35,8 @@ const GENERIC_REJECTION = 'El servidor no aceptó la solicitud.';
 export type ApiOutcome<T> =
   | { kind: 'ok'; value: T }
   | { kind: 'unauthorized' }
-  | { kind: 'consent-required' }
+  | { kind: 'consent-required'; spaceId: string }
+  | { kind: 'space-mismatch' }
   | { kind: 'rejected'; status: number; code: string; message: string }
   | { kind: 'unavailable'; cause: 'network' | 'server' | 'busy' };
 
@@ -40,6 +44,7 @@ export type ApiFailureOutcome = Exclude<ApiOutcome<never>, { kind: 'ok' }>;
 
 interface RequestOptions<T> {
   path: string;
+  spaceId?: string | null;
   body?: unknown;
   read: (response: Response) => Promise<Result<T>>;
 }
@@ -53,27 +58,40 @@ function parseJson(text: string): unknown {
   }
 }
 
-async function readFailure(response: Response): Promise<{ code: string; message: string }> {
-  const input = parseJson(await response.text());
+function readFailure(input: unknown, status: number): { code: string; message: string } {
   const parsed = toResult(() => {
     const error = readRecord(field(readRecord(input, 'Error'), 'error'), 'Error');
     return { code: field(error, 'code'), message: field(error, 'message') };
   });
   const { code, message } = parsed.ok ? parsed.value : { code: null, message: null };
   return {
-    code: typeof code === 'string' ? code : `http-${response.status}`,
+    code: typeof code === 'string' ? code : `http-${status}`,
     message: typeof message === 'string' && message.length > 0 ? message : GENERIC_REJECTION,
   };
 }
 
+const SPACE_ID = /^[0-9a-f]{64}$/;
+
+function readSpaceId(input: unknown): string {
+  const spaceId = field(readRecord(input, 'Espacio'), 'spaceId');
+  if (typeof spaceId !== 'string' || !SPACE_ID.test(spaceId)) {
+    throw new InputError('space-invalid', 'La respuesta no dice de qué espacio es.');
+  }
+  return spaceId;
+}
+
+const readRedeemed = (input: unknown): RedeemAccepted => ({ spaceId: readSpaceId(input) });
+
 function readSpace(input: unknown): ClientSpace {
   const space = readRecord(input, 'Espacio');
+  const spaceId = readSpaceId(space);
   const consent = field(space, 'consentVersion');
   const published = field(space, 'published');
   const events = readList(field(space, 'events'), 'Registros', MAX_LISTED_EVENTS)
     .map(parseClientEvent)
     .flatMap((event): ClientEvent[] => (event.ok ? [event.value] : []));
   return {
+    spaceId,
     consentVersion:
       consent === null
         ? null
@@ -105,6 +123,13 @@ function readDone(input: unknown): null {
   return null;
 }
 
+const unreadable = (status: number): ApiFailureOutcome => ({
+  kind: 'rejected',
+  status,
+  code: UNREADABLE_CODE,
+  message: UNREADABLE_MESSAGE,
+});
+
 export class ClientApi {
   readonly #fetch: typeof fetch;
 
@@ -123,11 +148,14 @@ export class ClientApi {
     }
   }
 
-  async #exchange<T>({ path, body, read }: RequestOptions<T>): Promise<ApiOutcome<T>> {
+  async #exchange<T>({ path, spaceId, body, read }: RequestOptions<T>): Promise<ApiOutcome<T>> {
     const hasBody = body !== undefined;
     const response = await this.#fetch(path, {
       method: hasBody ? 'POST' : 'GET',
-      headers: hasBody ? { 'content-type': 'application/json' } : {},
+      headers: {
+        ...(hasBody && { 'content-type': 'application/json' }),
+        ...(spaceId && { [SPACE_HEADER]: spaceId }),
+      },
       body: hasBody ? JSON.stringify(body) : null,
       credentials: 'same-origin',
       cache: 'no-store',
@@ -142,47 +170,50 @@ export class ClientApi {
     }
     if (response.ok) {
       const value = await read(response);
-      if (value.ok) return { kind: 'ok', value: value.value };
-      return {
-        kind: 'rejected',
-        status: response.status,
-        code: UNREADABLE_CODE,
-        message: UNREADABLE_MESSAGE,
-      };
+      return value.ok ? { kind: 'ok', value: value.value } : unreadable(response.status);
     }
-    const failure = await readFailure(response);
+    const input = parseJson(await response.text());
+    const failure = readFailure(input, response.status);
     if (response.status === 403 && failure.code === CONSENT_REQUIRED_CODE) {
-      return { kind: 'consent-required' };
+      const recognized = toResult(() => readSpaceId(input));
+      return recognized.ok
+        ? { kind: 'consent-required', spaceId: recognized.value }
+        : unreadable(response.status);
+    }
+    if (response.status === 409 && failure.code === SPACE_MISMATCH_CODE) {
+      return { kind: 'space-mismatch' };
     }
     if (response.status === 401 && path !== CLIENT_API.redeem) return { kind: 'unauthorized' };
     return { kind: 'rejected', status: response.status, ...failure };
   }
 
-  redeem(code: string): Promise<ApiOutcome<null>> {
+  redeem(code: string): Promise<ApiOutcome<RedeemAccepted>> {
     const body: RedeemRequest = { code };
-    return this.#request({ path: CLIENT_API.redeem, body, read: readJsonWith(readDone) });
+    return this.#request({ path: CLIENT_API.redeem, body, read: readJsonWith(readRedeemed) });
   }
 
-  loadSpace(): Promise<ApiOutcome<ClientSpace>> {
-    return this.#request({ path: CLIENT_API.me, read: readJsonWith(readSpace) });
+  loadSpace(spaceId: string | null): Promise<ApiOutcome<ClientSpace>> {
+    return this.#request({ path: CLIENT_API.me, spaceId, read: readJsonWith(readSpace) });
   }
 
-  consent(): Promise<ApiOutcome<null>> {
+  consent(spaceId: string): Promise<ApiOutcome<null>> {
     const body: ConsentRequest = { version: CONSENT_VERSION };
-    return this.#request({ path: CLIENT_API.consent, body, read: readJsonWith(readDone) });
+    return this.#request({ path: CLIENT_API.consent, spaceId, body, read: readJsonWith(readDone) });
   }
 
-  sendEvents(events: readonly ClientEvent[]): Promise<ApiOutcome<EventsAccepted>> {
+  sendEvents(events: readonly ClientEvent[], spaceId: string): Promise<ApiOutcome<EventsAccepted>> {
     return this.#request({
       path: CLIENT_API.events,
+      spaceId,
       body: { events },
       read: readJsonWith(readAccepted),
     });
   }
 
-  exportData(): Promise<ApiOutcome<Blob>> {
+  exportData(spaceId: string | null): Promise<ApiOutcome<Blob>> {
     return this.#request({
       path: CLIENT_API.export,
+      spaceId,
       read: async (response) => ({ ok: true, value: await response.blob() }),
     });
   }

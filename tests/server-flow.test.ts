@@ -65,6 +65,7 @@ describe('recorrido completo', () => {
     );
     expect((await device.consent()).status).toBe(200);
     expect((await device.me()).json).toEqual({
+      spaceId: device.spaceId,
       consentVersion: 1,
       published: publication(1),
       events: [],

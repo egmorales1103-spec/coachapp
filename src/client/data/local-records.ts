@@ -18,13 +18,14 @@ export interface SavedSpace {
 }
 
 export interface HeldRecords {
-  programIds: string[];
+  spaceId: string | null;
   events: ClientEvent[];
   workout: WorkoutSession | null;
 }
 
 export interface LocalData {
   sessionId: string | null;
+  spaceId: string | null;
   isSignOutPending: boolean;
   saved: SavedSpace | null;
   deletionRequest: ClientEvent | null;
@@ -35,6 +36,7 @@ export interface LocalData {
 
 export const EMPTY_DATA: LocalData = {
   sessionId: null,
+  spaceId: null,
   isSignOutPending: false,
   saved: null,
   deletionRequest: null,
@@ -43,25 +45,11 @@ export const EMPTY_DATA: LocalData = {
   queue: [],
 };
 
-export type HeldMatch = 'same-client' | 'unknown' | 'unmatched';
-
-export function programIdsOf(space: ClientSpace | null | undefined): string[] {
-  const snapshot = space?.published?.snapshot;
-  if (!snapshot) return [];
-  return [...snapshot.routines.map(({ id }) => id), ...(snapshot.diet ? [snapshot.diet.id] : [])];
-}
-
-export function matchHeld(held: HeldRecords, space: ClientSpace): HeldMatch {
-  const current = new Set(programIdsOf(space));
-  if (held.programIds.some((id) => current.has(id))) return 'same-client';
-  return current.size === 0 ? 'unknown' : 'unmatched';
-}
-
 export const heldCount = (held: readonly HeldRecords[]): number =>
   held.reduce((total, { events, workout }) => total + events.length + (workout ? 1 : 0), 0);
 
-export const unmatchedHeld = ({ held, saved }: LocalData): HeldRecords[] =>
-  saved ? held.filter((records) => matchHeld(records, saved.space) === 'unmatched') : [];
+export const unmatchedHeld = ({ held, spaceId }: LocalData): HeldRecords[] =>
+  spaceId === null ? [] : held.filter((records) => records.spaceId !== spaceId);
 
 export const knownEventsOf = ({ saved, deletionRequest }: LocalData): ClientEvent[] => {
   const events = saved?.space.events ?? [];

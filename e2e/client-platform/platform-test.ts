@@ -5,7 +5,7 @@ export const GABRIELA = { name: 'Gabriela Ficticia Núñez', code: 'GABR-1E1A-F1
 export const HUGO = { name: 'Hugo Ficticio Araya', code: 'HVG0-F1CT-1C10-ARAY' };
 
 const EXPECTED_CONSOLE = [
-  /status of 40[013] /,
+  /status of 40[0139] /,
   /net::ERR_INTERNET_DISCONNECTED/,
   /net::ERR_CONNECTION_REFUSED/,
   /net::ERR_FAILED/,

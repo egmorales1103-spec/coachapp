@@ -25,6 +25,7 @@ function run(events: ClientEvent[], answer: (batch: ClientEvent[]) => ApiOutcome
   const rejected: string[] = [];
   let requests = 0;
   const result = sendQueue({
+    spaceId: 'a'.repeat(64),
     events,
     api: {
       sendEvents: async (batch) => {
