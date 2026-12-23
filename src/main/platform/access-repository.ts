@@ -1,3 +1,4 @@
+import type { DeletionRequest } from '../../shared/platform/coach-ipc';
 import type { AppDatabase } from '../db/open';
 
 const ACCESS_COLUMNS =
@@ -168,6 +169,27 @@ export function countPendingRevocations(db: AppDatabase): number {
     .prepare<[], number>('SELECT COUNT(*) FROM client_revocations WHERE uploaded_at IS NULL')
     .pluck()
     .get() as number;
+}
+
+export function hasPendingRevocation(db: AppDatabase, contactId: number): boolean {
+  return (
+    db
+      .prepare<[number], number>(
+        'SELECT 1 FROM client_revocations WHERE contact_id = ? AND uploaded_at IS NULL LIMIT 1',
+      )
+      .pluck()
+      .get(contactId) !== undefined
+  );
+}
+
+export function listDeletionRequests(db: AppDatabase): DeletionRequest[] {
+  return db
+    .prepare<[], DeletionRequest>(
+      `SELECT a.contact_id AS contactId, c.name AS contactName, a.deletion_requested_at AS requestedAt
+       FROM client_access a JOIN contacts c ON c.id = a.contact_id
+       WHERE a.deletion_requested_at IS NOT NULL ORDER BY a.deletion_requested_at, a.contact_id`,
+    )
+    .all();
 }
 
 export function countAccessesOnServer(db: AppDatabase): number {

@@ -1,0 +1,112 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--esp-4);
+}
+
+.header h1:focus-visible {
+  box-shadow: none;
+}
+
+.count {
+  margin: var(--esp-1) 0 0;
+  color: var(--color-texto-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid > li {
+  display: flex;
+}
+
+.card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--esp-3);
+  min-width: 0;
+  padding: var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie-1);
+}
+
+.name {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-s);
+  background: none;
+  font-size: var(--texto-m);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.meta {
+  margin: 2px 0 0;
+  font-size: var(--texto-xs);
+  color: var(--color-texto-3);
+}
+
+.lines {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: 3px 0;
+}
+
+.lineName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineDetail {
+  flex: none;
+  color: var(--color-texto-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  color: var(--color-texto-3);
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.spacer {
+  flex: 1;
+}

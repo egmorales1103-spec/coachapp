@@ -1,0 +1,34 @@
+.indicator {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  padding: var(--esp-2) 0 0 var(--esp-3);
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-texto-3);
+}
+
+.indicator[data-tone="problem"] .icon {
+  color: var(--color-aviso);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--texto-xs);
+  line-height: 1.4;
+}
+
+.title {
+  font-weight: 500;
+  color: var(--color-texto-2);
+}
+
+.detail {
+  color: var(--color-texto-3);
+}

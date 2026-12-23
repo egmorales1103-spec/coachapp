@@ -34,6 +34,7 @@ export const IPC = {
   securityCompleteRecovery: 'security:completeRecovery',
   securityChooseKeyFile: 'security:chooseKeyFile',
   systemStatus: 'system:status',
+  windowLeave: 'window:leave',
   contactsCreate: 'contacts:create',
   contactsList: 'contacts:list',
   contactsUpdate: 'contacts:update',
@@ -147,6 +148,7 @@ export interface AppApi extends PlatformApi {
   completeRecovery(input: NewSecretsDraft): Promise<Result<{ unlocked: true }>>;
   chooseKeyFile(): Promise<Result<{ chosen: true }>>;
   getSystemStatus(): Promise<SystemStatus>;
+  leaveWindow(): Promise<void>;
   createContact(input: ContactDraft): Promise<Result<Contact>>;
   updateContact(input: ContactDraft & { id: unknown }): Promise<Result<Contact>>;
   getContact(input: { id: unknown }): Promise<Result<Contact>>;

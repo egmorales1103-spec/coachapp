@@ -1,0 +1,69 @@
+.meals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.total {
+  margin: 0;
+  color: var(--color-texto-2);
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-1);
+  font-size: var(--texto-xs);
+  line-height: 1.2;
+  color: var(--color-texto-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.day[data-today] .number {
+  color: var(--color-texto);
+  font-weight: 600;
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 24px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--radio-s);
+  background: var(--color-superficie-3);
+}
+
+.bar[data-empty] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-borde-suave);
+}
+
+.fill {
+  background: var(--color-texto-2);
+}
+
+.day[data-today] .fill {
+  background: var(--color-texto);
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
