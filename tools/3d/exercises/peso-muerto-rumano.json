@@ -1,0 +1,127 @@
+{
+  "id": "peso-muerto-rumano",
+  "solver": "hinge",
+  "equipment": [
+    {
+      "node": "barbell",
+      "as": "barbell"
+    }
+  ],
+  "ready": true,
+  "view": "side",
+  "keyPhase": "pause",
+  "balanced": true,
+  "load": 0.8,
+  "contacts": [
+    {
+      "joint": "foot.L",
+      "to": "floor"
+    },
+    {
+      "joint": "foot.R",
+      "to": "floor"
+    },
+    {
+      "joint": "hand.L",
+      "to": "barbell"
+    },
+    {
+      "joint": "hand.R",
+      "to": "barbell"
+    }
+  ],
+  "cameras": [
+    {
+      "azimuth": -50,
+      "elevation": 7,
+      "distance": 4.3,
+      "target": [
+        0,
+        0.8,
+        0
+      ]
+    },
+    {
+      "azimuth": -90,
+      "elevation": 4,
+      "distance": 4.3,
+      "target": [
+        0,
+        0.8,
+        0
+      ]
+    },
+    {
+      "azimuth": 0,
+      "elevation": 5,
+      "distance": 4.3,
+      "target": [
+        0,
+        0.8,
+        0
+      ]
+    },
+    {
+      "azimuth": 205,
+      "elevation": 8,
+      "distance": 4.3,
+      "target": [
+        0,
+        0.8,
+        0
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "phase": "brace",
+      "seconds": 0.4,
+      "to": 0,
+      "curve": "steady",
+      "air": 1
+    },
+    {
+      "phase": "eccentric",
+      "seconds": 2.2,
+      "to": 1,
+      "curve": "controlled",
+      "air": 1
+    },
+    {
+      "phase": "pause",
+      "seconds": 0.25,
+      "to": 1,
+      "curve": "steady",
+      "air": 1
+    },
+    {
+      "phase": "concentric",
+      "seconds": 1.2,
+      "to": 0,
+      "curve": "driven",
+      "air": 0.45
+    },
+    {
+      "phase": "exhale",
+      "seconds": 0.5,
+      "to": 0,
+      "curve": "steady",
+      "air": 0
+    }
+  ],
+  "parameters": {
+    "stanceWidth": 0.24,
+    "toeOut": 8,
+    "topPitch": 2,
+    "bottomPitch": 71,
+    "topKnee": 8,
+    "bottomKnee": 24,
+    "gaze": 0.55,
+    "retraction": 4,
+    "gripWidth": 0.48,
+    "armReach": 0.602,
+    "barTop": 0.2,
+    "barBottom": 0.17,
+    "load": 0.8
+  }
+}
