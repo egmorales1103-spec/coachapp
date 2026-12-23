@@ -1,6 +1,6 @@
 import { fail, ok, type Result } from '../result';
 import { VOID_REASON_MAX_LENGTH } from './billing';
-import { trimBorderBlanks } from './contact';
+import { hasVisibleContent, trimBorderBlanks } from './contact';
 
 declare const voidReasonBrand: unique symbol;
 
@@ -22,7 +22,7 @@ export function validateVoidReason(input: unknown): Result<VoidReason> {
   if (typeof input !== 'string') return fail('reason-invalid', 'El motivo debe ser texto.');
   if (input.length > VOID_REASON_INPUT_MAX_LENGTH) return reasonTooLong();
   const reason = trimBorderBlanks(input);
-  if (reason === '') return reasonRequired();
+  if (!hasVisibleContent(reason)) return reasonRequired();
   if (reason.includes(NULL_CHARACTER) || LONE_SURROGATE.test(reason)) {
     return fail('reason-invalid', 'El motivo tiene un carácter que no se puede guardar.');
   }

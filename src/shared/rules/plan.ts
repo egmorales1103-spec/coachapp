@@ -1,6 +1,6 @@
 import { readOwnField } from '../own-field';
 import { fail, ok, type Result, type RuleError } from '../result';
-import { trimBorderBlanks } from './contact';
+import { hasVisibleContent, trimBorderBlanks } from './contact';
 import { type Money, parseMoney } from './money';
 
 export const PLAN_NAME_MAX_LENGTH = 60;
@@ -37,7 +37,7 @@ export function validatePlanName(input: unknown): Result<string> {
     return planNameTooLong();
   }
   const trimmed = trimBorderBlanks(input).normalize('NFC');
-  if (planNameKey(trimmed).length === 0) {
+  if (!hasVisibleContent(trimmed)) {
     return fail('plan-name-empty', 'Escribí el nombre del plan.');
   }
   if ([...trimmed].length > PLAN_NAME_MAX_LENGTH) {

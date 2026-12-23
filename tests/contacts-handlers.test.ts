@@ -78,6 +78,7 @@ describe('contacts:create', () => {
   it.each([
     ['vacío', { name: '' }],
     ['solo espacios', { name: '   ' }],
+    ['solo marcas invisibles', { name: '͏️' }],
     ['null', { name: null }],
     ['número', { name: 5 }],
     ['objeto sin name', {}],
