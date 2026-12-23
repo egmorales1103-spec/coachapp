@@ -96,7 +96,7 @@ describe('followUpFieldOfErrorCode', () => {
     ['follow-up-not-object', null],
     ['contact-not-found', null],
     ['contact-id-invalid', null],
-    ['clock-invalid', null],
+    ['today-invalid', null],
   ])('%s va a %s', (code, field) => {
     expect(followUpFieldOfErrorCode(code)).toBe(field);
   });
