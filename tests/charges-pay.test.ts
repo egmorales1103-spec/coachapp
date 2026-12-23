@@ -223,6 +223,7 @@ describe('charges:pay, dato inválido o faltante', () => {
     ['con formato malo', '08/12/2026', 'date-format'],
     ['numérica', 20261208, 'date-format'],
     ['inexistente', '2026-02-30', 'date-invalid'],
+    ['anterior a 2000', '1999-12-31', 'date-out-of-range'],
     ['de mañana', TOMORROW, 'paid-on-future'],
   ])('una fecha de pago %s se rechaza y no guarda nada', (_label, paidOn, code) => {
     const db = open();
