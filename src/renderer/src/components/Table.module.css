@@ -1,7 +1,12 @@
 .card {
-  overflow: hidden;
+  overflow-x: auto;
   border-radius: var(--radio-l);
   background: var(--color-superficie-1);
+}
+
+.card:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
 }
 
 .table {

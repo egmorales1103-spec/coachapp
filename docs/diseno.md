@@ -139,6 +139,8 @@ Radios: `radio-s` 6 (etiquetas) · `radio-m` 10 (botones, campos, avisos) · `ra
 
 Altura de controles: 36 px. Barra lateral: 232 px. Márgenes de la zona principal: 32 px.
 
+Ventana: ancho mínimo 1000 px, alto mínimo 640 px (entra cómoda en una laptop de 1366 × 768). Abre en 1200 × 800. No se guarda tamaño ni posición entre aperturas.
+
 ## 6. Componentes base
 
 Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px del control (`--foco`). Nunca se quita el foco sin reemplazarlo.
@@ -166,6 +168,7 @@ Todos muestran el foco de teclado con un anillo de 2 px del acento separado 2 px
 - Filas separadas por `borde-suave`; al pasar el mouse, `superficie-2`.
 - La primera columna junta la inicial en un cuadro de 32 px, el nombre y el dato de apoyo debajo (estilo RedotPay).
 - Montos alineados a la derecha, con el estado debajo.
+- Una tabla que no entra en su tarjeta se desplaza horizontalmente; no se recorta. La zona desplazable es una región con nombre, alcanzable con teclado (T-64).
 
 **Aviso** (error, aviso, éxito)
 - Fondo del color de estado, ícono del color de estado, título en blanco y detalle en `texto-2`.
