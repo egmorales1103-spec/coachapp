@@ -3,7 +3,7 @@
 ## Proyecto
 
 - **Cliente:** interno (producto propio de Master Solution)
-- **Qué resuelve:** app de escritorio para entrenadores personales; el coach maneja contactos, ventas, membresías y cobros sin internet, sin servidor y sin cuentas. Sus clientes nunca entran.
+- **Qué resuelve:** app de escritorio para entrenadores personales; el coach maneja contactos, ventas, membresías y cobros sin internet, sin servidor y sin cuentas. Sus clientes entran a una app web aparte solo en desarrollo: ese acceso está apagado hasta resolver D18 y D32 (ADR 0003).
 - **Estado:** MVP en construcción; el avance está en `docs/plan.md`
 - **Responsable técnico:** Gabriel Morales · **PM:** Gabriel Morales
 
@@ -12,7 +12,7 @@
 - Backend: proceso principal de Electron, TypeScript estricto
 - Base de datos: SQLite local cifrada, con better-sqlite3-multiple-ciphers (ADR 0002)
 - Frontend: React con electron-vite
-- Hosting: ninguno; instalador de Windows
+- Hosting: ninguno; instalador de Windows. El servidor de la plataforma corre solo en local (ADR 0003)
 - Integraciones: enlace de WhatsApp con texto prellenado (sin API ni claves)
 - Decisiones importantes: ver `docs/adr/`
 
@@ -20,6 +20,10 @@
 
 ```
 src/
+  server/         → servidor de la plataforma: permisos, publicaciones y registros
+  client/         → app web del cliente (PWA)
+  body/           → visor 3D del cuerpo; modelos en body-assets/
+  shared/platform/ → contratos y validaciones de los tres lados
   main/           → proceso principal: ventana, canales y acceso a datos
     db/open.ts    → único lugar que abre la base de la app. Pruebas: tests/db-open.test.ts
     db/migrations/ → migraciones versionadas
