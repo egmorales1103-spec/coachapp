@@ -387,6 +387,7 @@ export class ClientStore {
     }
     await this.#refreshSpace(sessionId);
     if (sent === 'incomplete') this.#scheduleRetry();
+    else if (!this.#state.isOffline) this.#failedAttempts = 0;
   }
 
   async #sendPending(sessionId: string): Promise<Awaited<ReturnType<typeof sendQueue>>> {
@@ -435,7 +436,6 @@ export class ClientStore {
   async #receiveSpace(sessionId: string, space: ClientSpace): Promise<void> {
     const outcome = await this.#write((database) => database.saveSpace(sessionId, space));
     if (outcome === null) return;
-    this.#failedAttempts = 0;
     const hasConsent = space.consentVersion === CONSENT_VERSION;
     this.#adopt(await this.#readData(), {
       phase: hasConsent ? 'ready' : 'consent',

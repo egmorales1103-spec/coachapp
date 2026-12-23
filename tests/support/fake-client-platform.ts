@@ -71,6 +71,9 @@ export function createFakePlatform({
   const refuse = (response: ServerResponse, status: number, code: string, message: string) =>
     send(response, status, { error: { code, message } });
 
+  const askConsent = (response: ServerResponse) =>
+    refuse(response, 403, 'consent-required', 'Falta aceptar el uso de los datos.');
+
   const platform: FakePlatform = {
     clients: new Map([
       [first.code, first],
@@ -125,8 +128,9 @@ export function createFakePlatform({
         send(response, 200, {});
         return;
       }
-      if (client.consentVersion !== CONSENT_VERSION) {
-        refuse(response, 403, 'consent-required', 'Falta aceptar el uso de los datos.');
+      const hasConsent = client.consentVersion === CONSENT_VERSION;
+      if (path === CLIENT_API.me && !hasConsent) {
+        askConsent(response);
         return;
       }
       if (path === CLIENT_API.me) {
@@ -148,9 +152,14 @@ export function createFakePlatform({
           refuse(response, 400, 'event-invalid', message ?? '');
           return;
         }
+        const allowed = batch.value.filter(({ type }) => hasConsent || type === 'deletion-request');
+        if (allowed.length === 0) {
+          askConsent(response);
+          return;
+        }
         const known = new Set(client.events.map(({ id }) => id));
-        client.events.push(...batch.value.filter(({ id }) => !known.has(id)));
-        send(response, 200, { accepted: batch.value.map(({ id }) => id) });
+        client.events.push(...allowed.filter(({ id }) => !known.has(id)));
+        send(response, 200, { accepted: allowed.map(({ id }) => id) });
         return;
       }
       refuse(response, 404, 'not-found', 'Esa ruta no existe.');

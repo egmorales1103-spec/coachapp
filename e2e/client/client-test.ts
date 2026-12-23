@@ -8,7 +8,7 @@ import {
 } from '../../tests/support/fake-client-platform';
 import { type FakeServer, startFakeServer } from '../../tests/support/fake-client-server';
 
-const BUILD_ROOT = join(import.meta.dirname, '..', '..', 'dist-plataforma', 'client');
+export const BUILD_ROOT = join(import.meta.dirname, '..', '..', 'dist-plataforma', 'client');
 
 interface ClientFixtures {
   trainsToday: boolean;

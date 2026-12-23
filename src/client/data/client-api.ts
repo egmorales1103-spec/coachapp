@@ -19,6 +19,7 @@ import { readVersionedSnapshot } from '../../shared/platform/snapshot';
 import type { Result } from '../../shared/result';
 
 const REQUEST_TIMEOUT_MS = 15_000;
+export const STORAGE_FULL_STATUS = 507;
 const MAX_LISTED_EVENTS = 100_000;
 const CONSENT_REQUIRED_CODE = 'consent-required';
 const UNREADABLE_CODE = 'response-unreadable';
@@ -126,7 +127,10 @@ export class ClientApi {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (response.status === 429) return { kind: 'unavailable', cause: 'busy' };
-    if (response.status === 408 || response.status >= 500) {
+    if (
+      response.status === 408 ||
+      (response.status >= 500 && response.status !== STORAGE_FULL_STATUS)
+    ) {
       return { kind: 'unavailable', cause: 'server' };
     }
     if (response.ok) {

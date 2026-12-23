@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Tag } from '../../renderer/src/components/Tag';
 import { findExercise } from '../../shared/platform/exercises';
 import { type RoutineDay, type RoutineExercise, weekdayOf } from '../../shared/platform/programs';
 import type { ClientSnapshot } from '../../shared/platform/snapshot';
@@ -37,9 +36,13 @@ function DayList({ snapshot, selected }: { snapshot: ClientSnapshot; selected: s
             href={`#/rutinas/${day.id}`}
             isSelected={day.id === selected}
             title={day.name}
-            value={day.weekdays.includes(weekdayOf(today)) && <Tag tone="emphasis">Hoy</Tag>}
             detail={
               <>
+                {day.weekdays.includes(weekdayOf(today)) && (
+                  <>
+                    <strong className={styles.today}>Hoy</strong> ·{' '}
+                  </>
+                )}
                 {formatWeekdays(day.weekdays)}
                 <br />
                 {describeDay({ routine, day })}

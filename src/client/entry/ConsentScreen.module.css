@@ -35,3 +35,13 @@
   display: grid;
   gap: var(--esp-2);
 }
+
+.leaving {
+  display: grid;
+  gap: var(--esp-3);
+  margin-top: var(--esp-7);
+}
+
+.leaving h2 {
+  font-size: 17px;
+}

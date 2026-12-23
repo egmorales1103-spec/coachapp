@@ -17,7 +17,7 @@ export const describeDay = ({ day }: PlannedDay): string =>
   [
     countOf(day.exercises.length, 'ejercicio', 'ejercicios'),
     countOf(plannedSets(day.exercises), 'serie', 'series'),
-    `unos ${estimatedMinutes(day.exercises)} min`,
+    `unos\u00a0${estimatedMinutes(day.exercises)}\u00a0min`,
   ].join(' · ');
 
 function InProgress({ session, today }: { session: WorkoutSession; today: IsoDate }) {

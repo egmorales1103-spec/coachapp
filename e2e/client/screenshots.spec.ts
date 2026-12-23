@@ -42,7 +42,7 @@ test('recorrido para las capturas', async ({ page }) => {
   await page.getByRole('link', { name: /Glúteo mayor/ }).click();
   await capture(page, 'musculo');
   await openSection(page, 'Cuenta');
-  await capture(page, 'cuenta', true);
+  await capture(page, 'cuenta');
   await page.getByRole('button', { name: 'Pedir este plan: Pareja' }).click();
   await capture(page, 'plan');
   await page.getByRole('button', { name: 'Ahora no' }).click();

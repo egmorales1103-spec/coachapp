@@ -60,3 +60,13 @@
   padding: var(--esp-3) 0 calc(var(--seguro-abajo) + var(--esp-3));
   background: var(--color-fondo);
 }
+
+@media (min-width: 900px) {
+  .summary {
+    padding-top: 12vh;
+  }
+
+  .actions {
+    margin-top: 0;
+  }
+}

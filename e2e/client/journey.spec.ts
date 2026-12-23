@@ -44,6 +44,22 @@ test('entra con el enlace, consiente y ve Hoy', async ({ page, platform }) => {
   expect(problems).toEqual([]);
 });
 
+test('puede llevarse sus datos y pedir el borrado sin aceptar', async ({ page, platform }) => {
+  await page.goto(fakeInvitationPath(FAKE_CODE));
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar mis datos' }).click();
+  await page.getByRole('button', { name: 'Descargar', exact: true }).click();
+  await download;
+  await page.getByRole('button', { name: 'Pedir que borren mis datos' }).click();
+  await page.getByRole('button', { name: 'Pedir el borrado' }).click();
+  await expect(page.getByText('El pedido está enviado.')).toBeVisible();
+  expect(eventsOf(platform).at(-1)?.type).toBe('deletion-request');
+  expect(platform.clients.get(FAKE_CODE)?.consentVersion).toBeNull();
+  await page.getByRole('button', { name: 'No acepto, salir' }).click();
+  await expect(page.getByRole('heading', { name: 'Cerraste la sesión' })).toBeVisible();
+});
+
 test('explica un código mal escrito y uno que no sirve', async ({ page }) => {
   await page.goto('/entrar');
   const field = page.getByLabel('Código de invitación');

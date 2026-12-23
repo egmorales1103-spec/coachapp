@@ -1,6 +1,6 @@
 import { EVENTS_BATCH_BYTES } from '../../shared/platform/api';
 import { type ClientEvent, EVENT_LIMITS } from '../../shared/platform/client-events';
-import type { ApiFailureOutcome, ClientApi } from './client-api';
+import { type ApiFailureOutcome, type ClientApi, STORAGE_FULL_STATUS } from './client-api';
 
 const PERMANENT_STATUSES: readonly number[] = [400, 413, 422];
 const BASE_DELAY_MS = 2_000;
@@ -58,6 +58,10 @@ export async function sendQueue(sender: QueueSender): Promise<SendResult> {
       continue;
     }
     if (outcome.kind !== 'rejected') return outcome.kind;
+    if (outcome.status === STORAGE_FULL_STATUS) {
+      result = 'incomplete';
+      continue;
+    }
     if (!PERMANENT_STATUSES.includes(outcome.status)) return 'unavailable';
     const [first] = batch;
     if (batch.length === 1 && first) {

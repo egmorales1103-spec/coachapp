@@ -1,3 +1,8 @@
+.today {
+  color: var(--color-texto);
+  font-weight: 600;
+}
+
 .routines,
 .day,
 .exercises {

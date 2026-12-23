@@ -20,6 +20,7 @@ class FakeServer {
   isOffline = false;
   eventsStatus = 200;
   badEvents = new Set<string>();
+  unsavedEvents = new Set<string>();
   received: ClientEvent[] = [];
   requests: string[] = [];
 
@@ -58,15 +59,17 @@ class FakeServer {
       this.hasConsent = true;
       return this.#json(200, {});
     }
-    if (!this.hasConsent) return this.#error(403, 'consent-required');
+    const asksDeletion = path === CLIENT_API.events && JSON.stringify(body).includes('deletion-');
+    if (!this.hasConsent && !asksDeletion) return this.#error(403, 'consent-required');
     if (path === CLIENT_API.me) return this.#json(200, this.space());
     if (path === CLIENT_API.events) {
       if (this.eventsStatus !== 200) return this.#error(this.eventsStatus, 'fallo');
       const { events } = body as { events: ClientEvent[] };
       if (events.some(({ id }) => this.badEvents.has(id))) return this.#error(400, 'no-valido');
       const known = new Set(this.received.map(({ id }) => id));
-      this.received.push(...events.filter(({ id }) => !known.has(id)));
-      return this.#json(200, { accepted: events.map(({ id }) => id) });
+      const saved = events.filter(({ id }) => !this.unsavedEvents.has(id));
+      this.received.push(...saved.filter(({ id }) => !known.has(id)));
+      return this.#json(200, { accepted: saved.map(({ id }) => id) });
     }
     return this.#error(404, 'not-found');
   }
@@ -204,6 +207,70 @@ describe('sin conexión', () => {
     await store.record(mealCheck(1));
     await store.sync();
     expect((await readDisk()).queue[0]?.status).toBe('pending');
+  });
+});
+
+describe('aceptación parcial', () => {
+  async function runRetries(): Promise<void> {
+    for (let round = 0; round < MAX_AUTOMATIC_ATTEMPTS + 5; round += 1) {
+      await vi.advanceTimersByTimeAsync(600_000);
+      for (let turn = 0; turn < 20; turn += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    }
+  }
+
+  test('lo que no vino en la lista sigue en cola y los reintentos tienen tope', async () => {
+    const store = await enteredStore();
+    server.isOffline = true;
+    for (const number of [1, 2]) await store.record(mealCheck(number));
+    await store.sync();
+    server.isOffline = false;
+    server.unsavedEvents.add(fakeId(2));
+    await store.resumeSync();
+    expect((await readDisk()).queue).toMatchObject([{ id: fakeId(2), status: 'pending' }]);
+    server.requests = [];
+    await runRetries();
+    const sent = server.requests.filter((path) => path === CLIENT_API.events).length;
+    expect(sent).toBeGreaterThan(1);
+    expect(sent).toBeLessThanOrEqual(MAX_AUTOMATIC_ATTEMPTS);
+    server.unsavedEvents.clear();
+    await store.resumeSync();
+    expect((await readDisk()).queue).toEqual([]);
+  });
+
+  test('un espacio lleno no descarta nada ni impide recibir la publicación', async () => {
+    const store = await enteredStore();
+    server.eventsStatus = 507;
+    server.requests = [];
+    await store.record(mealCheck(1));
+    await store.sync();
+    expect((await readDisk()).queue).toMatchObject([{ status: 'pending' }]);
+    expect(server.requests).toContain(CLIENT_API.me);
+    expect(store.getState().isOffline).toBe(false);
+  });
+
+  test('un 503 pasajero se reintenta solo', async () => {
+    const store = await enteredStore();
+    server.eventsStatus = 503;
+    await store.record(mealCheck(1));
+    await store.sync();
+    server.eventsStatus = 200;
+    await runRetries();
+    expect((await readDisk()).queue).toEqual([]);
+  });
+
+  test('puede pedir el borrado sin haber aceptado', async () => {
+    server.hasConsent = false;
+    const store = await enteredStore();
+    await store.record({
+      type: 'deletion-request',
+      id: fakeId(9),
+      requestedAt: NOW.toISOString(),
+    });
+    await store.sync();
+    expect(server.received.map(({ id }) => id)).toEqual([fakeId(9)]);
+    expect(store.getState()).toMatchObject({ phase: 'consent', queue: [] });
   });
 });
 
