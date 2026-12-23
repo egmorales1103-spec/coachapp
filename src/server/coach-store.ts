@@ -1,0 +1,161 @@
+import {
+  EVENTS_PAGE_SIZE,
+  type EventsPage,
+  type InvitationRequest,
+} from '../shared/platform/api';
+import type { ClientEvent } from '../shared/platform/client-events';
+import type { VersionedSnapshot } from '../shared/platform/snapshot';
+import type { ServerDatabase } from './database';
+
+export interface Workspace {
+  id: number;
+  lastSequence: number;
+  acknowledgedSequence: number;
+}
+
+export type SnapshotOutcome =
+  | { kind: 'stored'; revision: number }
+  | { kind: 'stale'; currentRevision: number };
+
+export type InvitationOutcome = 'stored' | 'repeated' | 'conflict';
+
+interface EventRow {
+  sequence: number;
+  clientId: string;
+  body: string;
+}
+
+export interface CoachStore {
+  createWorkspace(tokenHash: string, now: string): void;
+  findWorkspace(tokenHash: string): Workspace | undefined;
+  saveSnapshot(
+    workspaceId: number,
+    clientUid: string,
+    published: VersionedSnapshot,
+    now: string,
+  ): SnapshotOutcome;
+  saveInvitation(
+    workspaceId: number,
+    clientUid: string,
+    invitation: InvitationRequest,
+    now: string,
+  ): InvitationOutcome;
+  deleteAccess(workspaceId: number, clientUid: string): void;
+  listEvents(workspaceId: number, after: number): EventsPage;
+  acknowledge(workspaceId: number, through: number): boolean;
+}
+
+export function createCoachStore(db: ServerDatabase): CoachStore {
+  const insertWorkspace = db.prepare<[string, string]>(
+    'INSERT INTO workspaces (token_hash, created_at) VALUES (?, ?)',
+  );
+  const selectWorkspace = db.prepare<[string], Workspace>(
+    `SELECT id, last_sequence AS lastSequence, acknowledged_sequence AS acknowledgedSequence
+     FROM workspaces WHERE token_hash = ?`,
+  );
+  const insertClient = db.prepare<[number, string, string]>(
+    `INSERT INTO clients (workspace_id, uid, created_at) VALUES (?, ?, ?)
+     ON CONFLICT (workspace_id, uid) DO NOTHING`,
+  );
+  const selectClient = db.prepare<
+    [number, string],
+    { id: number; revision: number | null; snapshot: string | null }
+  >('SELECT id, revision, snapshot FROM clients WHERE workspace_id = ? AND uid = ?');
+  const updateSnapshot = db.prepare<[number, string, number]>(
+    'UPDATE clients SET revision = ?, snapshot = ? WHERE id = ?',
+  );
+  const selectInvitation = db
+    .prepare<[number, string], string>(
+      'SELECT code_hash FROM invitations WHERE client_id = ? AND uid = ?',
+    )
+    .pluck();
+  const cancelInvitations = db.prepare<[string, number]>(
+    'UPDATE invitations SET cancelled_at = ? WHERE client_id = ? AND cancelled_at IS NULL',
+  );
+  const insertInvitation = db.prepare<[number, string, string, string, string]>(
+    `INSERT INTO invitations (client_id, uid, code_hash, expires_at, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  const deleteClient = db.prepare<[number, string]>(
+    'DELETE FROM clients WHERE workspace_id = ? AND uid = ?',
+  );
+  const selectEvents = db.prepare<[number, number, number], EventRow>(
+    `SELECT events.sequence, clients.uid AS clientId, events.body
+     FROM events
+     JOIN clients ON clients.id = events.client_id AND clients.workspace_id = events.workspace_id
+     WHERE events.workspace_id = ? AND events.sequence > ?
+     ORDER BY events.sequence LIMIT ?`,
+  );
+  const updateAcknowledged = db.prepare<[number, number, number]>(
+    `UPDATE workspaces SET acknowledged_sequence = MAX(acknowledged_sequence, ?)
+     WHERE id = ? AND last_sequence >= ?`,
+  );
+
+  const ensureClient = (workspaceId: number, clientUid: string, now: string) => {
+    insertClient.run(workspaceId, clientUid, now);
+    const client = selectClient.get(workspaceId, clientUid);
+    if (!client) throw new Error('No se pudo crear el espacio del cliente');
+    return client;
+  };
+
+  const saveSnapshot = db.transaction(
+    (
+      workspaceId: number,
+      clientUid: string,
+      { revision, snapshot }: VersionedSnapshot,
+      now: string,
+    ): SnapshotOutcome => {
+      const client = ensureClient(workspaceId, clientUid, now);
+      const content = JSON.stringify(snapshot);
+      if (client.revision !== null && revision <= client.revision) {
+        return revision === client.revision && content === client.snapshot
+          ? { kind: 'stored', revision }
+          : { kind: 'stale', currentRevision: client.revision };
+      }
+      updateSnapshot.run(revision, content, client.id);
+      return { kind: 'stored', revision };
+    },
+  );
+
+  const saveInvitation = db.transaction(
+    (
+      workspaceId: number,
+      clientUid: string,
+      { id, codeHash, expiresAt }: InvitationRequest,
+      now: string,
+    ): InvitationOutcome => {
+      const client = ensureClient(workspaceId, clientUid, now);
+      const existingHash = selectInvitation.get(client.id, id);
+      if (existingHash !== undefined) return existingHash === codeHash ? 'repeated' : 'conflict';
+      cancelInvitations.run(now, client.id);
+      insertInvitation.run(client.id, id, codeHash, expiresAt, now);
+      return 'stored';
+    },
+  );
+
+  return {
+    createWorkspace: (tokenHash, now) => {
+      insertWorkspace.run(tokenHash, now);
+    },
+    findWorkspace: (tokenHash) => selectWorkspace.get(tokenHash),
+    saveSnapshot: (...input) => saveSnapshot.immediate(...input),
+    saveInvitation: (...input) => saveInvitation.immediate(...input),
+    deleteAccess: (workspaceId, clientUid) => {
+      const { changes } = deleteClient.run(workspaceId, clientUid);
+      if (changes > 0) db.pragma('wal_checkpoint(TRUNCATE)');
+    },
+    listEvents: (workspaceId, after) => {
+      const rows = selectEvents.all(workspaceId, after, EVENTS_PAGE_SIZE + 1);
+      return {
+        events: rows.slice(0, EVENTS_PAGE_SIZE).map(({ sequence, clientId, body }) => ({
+          sequence,
+          clientId,
+          event: JSON.parse(body) as ClientEvent,
+        })),
+        hasMore: rows.length > EVENTS_PAGE_SIZE,
+      };
+    },
+    acknowledge: (workspaceId, through) =>
+      updateAcknowledged.run(through, workspaceId, through).changes === 1,
+  };
+}
