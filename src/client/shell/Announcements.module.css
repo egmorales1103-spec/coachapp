@@ -37,7 +37,7 @@
   padding: var(--esp-1) var(--esp-4);
   border-radius: var(--radio-l);
   background: var(--color-superficie-4);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.4;
   pointer-events: auto;
   animation: appear 220ms var(--curva-entrada);
@@ -66,7 +66,7 @@
   }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .region:not([data-training]) {
     bottom: var(--esp-5);
   }

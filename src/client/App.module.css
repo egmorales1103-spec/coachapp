@@ -18,7 +18,7 @@
   color: var(--color-texto-2);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .shell {
     display: grid;
     grid-template-columns: var(--ancho-lateral) minmax(0, 1fr);

@@ -32,11 +32,11 @@
 .lead {
   margin-bottom: var(--esp-6);
   color: var(--color-texto-2);
-  font-size: 17px;
+  font-size: 1.0625rem;
   text-wrap: pretty;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .page {
     align-items: center;
   }

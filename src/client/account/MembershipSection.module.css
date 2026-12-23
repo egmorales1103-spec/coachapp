@@ -4,19 +4,20 @@
 
 .plan {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--esp-3);
 }
 
 .plan h3 {
-  font-size: 18px;
+  font-size: 1.125rem;
   line-height: 1.4;
 }
 
 .price {
   margin: var(--esp-1) 0 var(--esp-2);
-  font-size: 32px;
+  font-size: min(2rem, 13vw);
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.03em;

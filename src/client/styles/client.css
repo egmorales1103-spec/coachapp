@@ -1,9 +1,15 @@
 :root {
-  --texto-base: 16px;
-  --texto-destacado: 24px;
-  --texto-titulo: 34px;
-  --texto-cifra: 52px;
-  --texto-reloj: 80px;
+  --texto-xs: 0.8125rem;
+  --texto-s: 0.875rem;
+  --texto-m: 1rem;
+  --texto-l: 1.25rem;
+  --texto-xl: 1.75rem;
+  --texto-monto: 2.5rem;
+  --texto-base: 1rem;
+  --texto-destacado: 1.5rem;
+  --texto-titulo: 2.125rem;
+  --texto-cifra: 3.25rem;
+  --texto-reloj: 5rem;
 
   --alto-control: 50px;
   --toque: 44px;
@@ -23,7 +29,7 @@
   --medio: 320ms;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   :root {
     --margen: 40px;
     --relleno: 24px;

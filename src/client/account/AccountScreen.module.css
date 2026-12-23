@@ -10,7 +10,7 @@
   display: none;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .layout {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }

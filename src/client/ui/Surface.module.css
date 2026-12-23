@@ -1,5 +1,6 @@
 .section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-3);
   align-content: start;
   min-width: 0;
@@ -7,6 +8,7 @@
 
 .sectionHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--esp-3);
@@ -14,7 +16,7 @@
 
 .sectionNote {
   color: var(--color-texto-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
 }
 

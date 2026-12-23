@@ -45,3 +45,13 @@ export const openSection = (page: Page, name: string): Promise<void> =>
     .getByRole('navigation', { name: 'Secciones' })
     .getByRole('link', { name, exact: true })
     .click();
+
+export async function waitForWorker(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (navigator.serviceWorker.controller) return;
+    await new Promise((resolve) =>
+      navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }),
+    );
+  });
+}

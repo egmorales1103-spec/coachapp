@@ -32,6 +32,17 @@ const planRequest = (requestedAt: Date): ClientEvent => ({
   requestedAt: requestedAt.toISOString(),
 });
 
+const mealCheck = (id: number, isDone: boolean, minute: number): ClientEvent => ({
+  type: 'meal-check',
+  id: fakeId(id),
+  dietId: fakeId(3),
+  mealId: fakeId(31),
+  mealName: 'Desayuno',
+  checkedOn: TODAY,
+  isDone,
+  changedAt: new Date(2026, 11, 23, 7, minute).toISOString(),
+});
+
 describe('Hoy', () => {
   test('muestra el día que toca y lo quita cuando ya se entrenó', () => {
     expect(trainingToday(snapshot, [], TODAY).waiting.map(({ day }) => day.name)).toEqual([
@@ -152,23 +163,13 @@ describe('Dieta', () => {
   });
 
   test('manda la última marca aunque llegue desordenada', () => {
-    const check = (id: number, isDone: boolean, minute: number): ClientEvent => ({
-      type: 'meal-check',
-      id: fakeId(id),
-      dietId: fakeId(3),
-      mealId: fakeId(31),
-      mealName: 'Desayuno',
-      checkedOn: TODAY,
-      isDone,
-      changedAt: new Date(2026, 11, 23, 7, minute).toISOString(),
-    });
-    expect(doneMealsOn([check(2, false, 5), check(1, true, 1)], TODAY).size).toBe(0);
-    expect(doneMealsOn([check(2, true, 5), check(1, false, 1)], TODAY).size).toBe(1);
-    expect(doneMealsOn([check(1, true, 1)], addDays(TODAY, 1)).size).toBe(0);
+    expect(doneMealsOn([mealCheck(2, false, 5), mealCheck(1, true, 1)], TODAY).size).toBe(0);
+    expect(doneMealsOn([mealCheck(2, true, 5), mealCheck(1, false, 1)], TODAY).size).toBe(1);
+    expect(doneMealsOn([mealCheck(1, true, 1)], addDays(TODAY, 1)).size).toBe(0);
   });
 
   test('con el reloj atrasado el último toque sigue siendo el que vale', () => {
-    const first = check(1, true, 5);
+    const first = mealCheck(1, true, 5);
     if (first.type !== 'meal-check') throw new Error('Falta la marca ficticia');
     const { mealId, checkedOn: date, changedAt } = first;
     const late = new Date(Date.parse(changedAt) - 3_600_000);

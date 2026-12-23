@@ -31,7 +31,7 @@
   border-radius: var(--radio-pildora);
   background: var(--color-superficie-1);
   color: var(--color-texto-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
   cursor: pointer;
   transition: background-color var(--rapido) ease-out;
@@ -54,7 +54,7 @@
   box-shadow: var(--foco);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .options {
     flex-wrap: wrap;
     margin: 0;

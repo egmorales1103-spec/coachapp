@@ -52,7 +52,7 @@
   border: 0;
   border-radius: var(--radio-m);
   background: transparent;
-  font-size: var(--texto-cifra);
+  font-size: min(var(--texto-cifra), 15vw);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.03em;
