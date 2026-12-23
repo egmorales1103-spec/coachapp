@@ -68,10 +68,9 @@ beforeEach(() => {
   addFile('dist-plataforma/server/index.js', FAKE_SERVER);
   addFile('node_modules/electron-vite/bin/electron-vite.js', FAKE_DESKTOP);
   mkdirSync(join(folder, 'scripts'));
-  copyFileSync(
-    join(import.meta.dirname, '../scripts/plataforma.mjs'),
-    join(folder, 'scripts/plataforma.mjs'),
-  );
+  for (const script of ['plataforma.mjs', 'plataforma-historial.mjs']) {
+    copyFileSync(join(import.meta.dirname, '../scripts', script), join(folder, 'scripts', script));
+  }
 });
 
 const started = (): Map<string, number> =>

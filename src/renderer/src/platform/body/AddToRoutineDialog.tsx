@@ -1,13 +1,18 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import type { Program } from '../../../../shared/platform/coach-ipc';
 import type { Exercise } from '../../../../shared/platform/exercises';
-import type { ProgramDraft } from '../../../../shared/platform/programs';
+import { PROGRAM_LIMITS, type ProgramDraft } from '../../../../shared/platform/programs';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Notice } from '../../components/Notice';
 import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
-import { EMPTY_PRESCRIPTION, emptyDay, type Prescription } from '../routines/routine-view';
+import {
+  EMPTY_PRESCRIPTION,
+  emptyDay,
+  type Prescription,
+  routineNameProblem,
+} from '../routines/routine-view';
 import { platformApi } from '../shared/platform-api';
 import { type Load, loadFrom, request } from '../shared/request';
 import {
@@ -119,17 +124,17 @@ export function AddToRoutineDialog({ exercise, onClose, onAdded }: AddToRoutineD
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (isSaving) return;
-    const isNameMissing = isNew && newName.trim() === '';
-    setNameError(isNameMissing ? 'Escribí un nombre para la rutina.' : null);
+    const nameProblem = isNew ? routineNameProblem(newName) : null;
+    setNameError(nameProblem);
     const target: RoutineProgram = routine ?? {
-      name: isNameMissing ? exercise.name : newName,
+      name: nameProblem ? exercise.name : newName,
       body: { days: [{ ...newDay, exercises: [] }] },
     };
     const day = target.body.days.find(({ id }) => id === (isNew ? newDay.id : dayId));
     const result = routineWithExercise(target, day?.id ?? '', exercise.id, prescription);
     setErrors(result.ok ? {} : result.errors);
     setFailure(result.ok ? null : result.message);
-    if (!result.ok || isNameMissing) {
+    if (!result.ok || nameProblem) {
       focusInvalidField();
       return;
     }
@@ -187,7 +192,7 @@ export function AddToRoutineDialog({ exercise, onClose, onAdded }: AddToRoutineD
             <TextField
               label="Nombre de la rutina"
               autoComplete="off"
-              maxLength={80}
+              maxCharacters={PROGRAM_LIMITS.name}
               value={newName}
               error={nameError}
               onChange={(event) => setNewName(event.target.value)}
@@ -211,7 +216,7 @@ export function AddToRoutineDialog({ exercise, onClose, onAdded }: AddToRoutineD
                 label={label}
                 inputMode="numeric"
                 autoComplete="off"
-                maxLength={4}
+                maxCharacters={4}
                 value={prescription[name]}
                 error={errors[name]}
                 onChange={(event) =>

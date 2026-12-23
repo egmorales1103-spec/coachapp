@@ -286,8 +286,12 @@ describe('cortes', () => {
     async (step, _name, cut) => {
       const expected = await prepareEveryStep();
       const interrupted = typeof cut === 'string' ? 'offline' : 'rejected';
-      if (step === 'POST enroll')
-        db.prepare('UPDATE platform_settings SET server_url = NULL, server_token = NULL').run();
+      if (step === 'POST enroll') {
+        db.exec(`UPDATE platform_settings SET server_url = NULL, server_token = NULL, connection_id = NULL;
+          UPDATE client_revocations SET connection_id = NULL;
+          DELETE FROM possible_accesses;
+          DELETE FROM server_connections;`);
+      }
       if (step === 'POST enroll') {
         failOnce(step, cut);
         expect(await sync()).toBe(interrupted);
@@ -509,6 +513,7 @@ describe('respaldo viejo, revisiones y cuenta', () => {
     expect(server.log).toEqual([
       'GET status',
       'GET events',
+      'GET status',
       'POST enroll',
       'GET status',
       'GET events',

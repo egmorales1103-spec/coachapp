@@ -51,7 +51,12 @@ export function insertClientEvent(
 
 export function markDeletionRequested(db: AppDatabase, clientUid: string, at: string): void {
   db.prepare<[string, string]>(
-    'UPDATE client_access SET deletion_requested_at = COALESCE(deletion_requested_at, ?) WHERE uid = ? AND revoked_at IS NULL',
+    `UPDATE client_access SET deletion_requested_at = CASE
+       WHEN deletion_requested_at IS NULL OR EXISTS (
+         SELECT 1 FROM client_revocations r WHERE r.contact_id = client_access.contact_id
+           AND r.revoked_at >= client_access.deletion_requested_at
+       ) THEN ? ELSE deletion_requested_at END
+     WHERE uid = ? AND revoked_at IS NULL`,
   ).run(at, clientUid);
 }
 

@@ -63,9 +63,13 @@ export function DeletionSheet({ onClose }: { onClose: () => void }) {
     setIsRequesting(true);
     setIsAtRisk(false);
     try {
-      const isSafe = await store.requestDeletion();
-      if (isSafe) {
-        store.announce('Tu pedido quedó registrado.');
+      const result = await store.requestDeletion();
+      if (result !== 'at-risk') {
+        store.announce(
+          result === 'confirmed'
+            ? 'Tu pedido quedó registrado.'
+            : 'Tu pedido está guardado en este dispositivo. Falta enviarlo.',
+        );
         onClose();
         return;
       }
@@ -86,7 +90,7 @@ export function DeletionSheet({ onClose }: { onClose: () => void }) {
           <Button
             variant="danger"
             isBlock
-            busyLabel={isRequesting ? 'Guardando…' : null}
+            busyLabel={isRequesting ? 'Enviando…' : null}
             onClick={() => void request()}
           >
             {isAtRisk ? 'Probar de nuevo' : 'Pedir el borrado'}

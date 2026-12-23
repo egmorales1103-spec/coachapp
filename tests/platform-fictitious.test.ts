@@ -52,10 +52,11 @@ describe('datos ficticios de la plataforma', () => {
 
   it('con acceso, Gabriela y Hugo tienen contenido distinto para todos los días', () => {
     load();
-    const [gabriela, hugo] = snapshots();
-    expect([gabriela?.clientName, hugo?.clientName]).toEqual([
+    const [gabriela, hugo, karla] = snapshots();
+    expect([gabriela, hugo, karla].map((snapshot) => snapshot?.clientName)).toEqual([
       'Gabriela Ficticia Núñez',
       'Hugo Ficticio Araya',
+      'Karla Ficticia Brenes',
     ]);
     expect(gabriela?.coachName).toBe('Valeria Ficticia');
     expect(gabriela?.routines[0]?.name).not.toBe(hugo?.routines[0]?.name);
@@ -88,7 +89,7 @@ describe('datos ficticios de la plataforma', () => {
     });
     await platform.channels.get('platform:sync')?.(undefined);
     const clients = [...server.workspace.clients.values()];
-    expect(clients.map(({ invitations }) => invitations.size)).toEqual([1, 1]);
+    expect(clients.map(({ invitations }) => invitations.size)).toEqual([1, 1, 1]);
     expect(clients.every(({ published }) => published !== null)).toBe(true);
   });
 });

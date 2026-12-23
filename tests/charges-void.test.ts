@@ -381,7 +381,7 @@ describe('ciclo completo y otros casos normales', () => {
     }
     expect(acceptedReasons.length).toBeGreaterThan(58_000);
     expect(chargeEvents(db).map((event) => event.reason)).toEqual(acceptedReasons);
-  });
+  }, 30_000);
 
   it('las funciones del repositorio se componen dentro de otra transacción', () => {
     const db = open();

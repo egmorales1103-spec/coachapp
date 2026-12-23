@@ -5,6 +5,7 @@ import {
   billingDetail,
   formerClientNotice,
   hasOpenAccess,
+  hasUnseenPublication,
   invitationUpload,
   mealStrip,
   mealTotalLabel,
@@ -17,9 +18,11 @@ import {
   workoutShare,
 } from '../src/renderer/src/platform/client/client-space-view';
 import {
+  deletionProgressDetail,
   deletionRequestView,
   isCoachNameMissing,
   serverChangeView,
+  unconfirmedRemovalView,
   unknownAccessView,
 } from '../src/renderer/src/platform/status/platform-alerts-view';
 import { syncView } from '../src/renderer/src/platform/status/sync-view';
@@ -92,8 +95,11 @@ const workout: WorkoutResult = {
 const OPEN = {
   access: 'active',
   hasPendingRevocation: false,
+  unconfirmedRemovalAt: null,
+  unconfirmedRemovalDismissedAt: null,
   invitationExpiresAt: null,
   isInvitationUploaded: false,
+  wasInvited: true,
 } as const;
 
 describe('acceso del cliente', () => {
@@ -166,17 +172,99 @@ describe('acceso del cliente', () => {
     expect(uploadCause({ outcome: 'rejected', blockedServerChange })).toBe('paused');
   });
 
+  test('un retiro que quedó en la conexión anterior no se da por hecho', () => {
+    const removal = {
+      ...OPEN,
+      access: 'revoked' as const,
+      wasInvited: true,
+      unconfirmedRemovalAt: hoursFromNow(-30),
+    };
+    expect(accessView(removal, 'sending', NOW)).toMatchObject({
+      tag: 'Retiro sin confirmar',
+      detail: expect.stringContaining('falta confirmar'),
+    });
+    expect(accessView({ ...removal, hasPendingRevocation: true }, 'offline', NOW).tag).toBe(
+      'Retiro pendiente',
+    );
+    const dismissed = { ...removal, unconfirmedRemovalDismissedAt: hoursFromNow(-1) };
+    expect(accessView(dismissed, 'sending', NOW)).toMatchObject({
+      tag: 'Retiro sin confirmar',
+      tone: 'neutral',
+      detail: expect.stringContaining('No pudimos confirmar que perdió el acceso'),
+    });
+    expect(hasOpenAccess({ ...removal, publishedAt: null, asksDeletion: false })).toBe(true);
+    const view = unconfirmedRemovalView(
+      {
+        contactName: 'Ana Ficticia',
+        revokedAt: hoursFromNow(-1),
+        serverUrl: 'http://192.168.0.20:4310',
+        canBeSent: true,
+      },
+      NOW,
+    );
+    expect(view.title).toBe('El retiro de Ana Ficticia quedó sin confirmar');
+    expect(view.detail).toContain('hace 1 h');
+    expect(view.detail).toContain('puede seguir entrando');
+    expect(view.detail).toContain('http://192.168.0.20:4310');
+    expect(deletionProgressDetail(true, hoursFromNow(-1))).toContain('sin confirmar');
+    expect(deletionProgressDetail(false, null)).toBeNull();
+  });
+
   test('a un ex cliente se le ofrece revocar solo si el acceso sigue abierto', () => {
     const noticeFor = (access: 'not-invited' | 'invited' | 'active' | 'revoked') =>
-      formerClientNotice('Ana', { access, invitationExpiresAt: hoursFromNow(5) }, NOW);
+      formerClientNotice(
+        'Ana',
+        { access, invitationExpiresAt: hoursFromNow(5), publishedAt: null },
+        NOW,
+      );
     expect(noticeFor('active')?.title).toBe('Ana ya no es cliente, pero todavía puede entrar');
     expect(noticeFor('invited')?.detail).toContain('invitación sin usar');
     expect(noticeFor('revoked')).toBeNull();
     expect(noticeFor('not-invited')).toBeNull();
-    const closed = { access: 'revoked', hasPendingRevocation: false, asksDeletion: false } as const;
+    const closed = {
+      access: 'revoked',
+      publishedAt: null,
+      hasPendingRevocation: false,
+      unconfirmedRemovalAt: null,
+      unconfirmedRemovalDismissedAt: null,
+      asksDeletion: false,
+    } as const;
     expect(hasOpenAccess(closed)).toBe(false);
     expect(hasOpenAccess({ ...closed, hasPendingRevocation: true })).toBe(true);
     expect(hasOpenAccess({ ...closed, asksDeletion: true })).toBe(true);
+  });
+
+  test('a un ex cliente sin invitar se le ofrece retirar lo publicado', () => {
+    const published = { access: 'not-invited', publishedAt: hoursFromNow(-2) } as const;
+    expect(
+      formerClientNotice('Ana', { ...published, invitationExpiresAt: null }, NOW)?.title,
+    ).toContain('lo que le publicaste sigue en internet');
+    expect(hasUnseenPublication(published)).toBe(true);
+    expect(hasUnseenPublication({ ...published, publishedAt: null })).toBe(false);
+    expect(
+      hasOpenAccess({
+        ...published,
+        hasPendingRevocation: false,
+        unconfirmedRemovalAt: null,
+        asksDeletion: false,
+      }),
+    ).toBe(true);
+    const withdrawn = { ...OPEN, access: 'revoked', wasInvited: false } as const;
+    expect(accessView(withdrawn, 'offline', NOW).tag).toBe('Retirado');
+    const pending = accessView({ ...withdrawn, hasPendingRevocation: true }, 'offline', NOW);
+    expect(pending.detail).toBe(
+      'Se retira cuando haya internet. Mientras tanto sigue guardado en internet.',
+    );
+  });
+
+  test('un código nuevo sin subir se avisa aunque el cliente ya haya entrado', () => {
+    const waiting = { ...OPEN, invitationExpiresAt: hoursFromNow(5) };
+    expect(accessView(waiting, 'offline', NOW).detail).toContain(
+      'El código nuevo todavía no sirve: se sube solo cuando haya internet.',
+    );
+    expect(accessView({ ...waiting, isInvitationUploaded: true }, 'offline', NOW).detail).toBe(
+      'Ya entró a su espacio desde el celular.',
+    );
   });
 
   test('dejar de compartir cobros queda pendiente hasta que sube', () => {
@@ -213,6 +301,9 @@ describe('publicar', () => {
   test('dice en qué estado está lo publicado', () => {
     const stateOf = (changes: object) => publishView({ ...base, ...changes }, 'sending', NOW).state;
     expect(stateOf({ publishedAt: null })).toBe('nothing');
+    expect(
+      publishView({ ...base, publishedAt: null, access: 'revoked' }, 'sending', NOW).title,
+    ).toBe('No hay nada publicado');
     expect(stateOf({ hasUnpublishedChanges: true })).toBe('changes');
     expect(stateOf({ isUploaded: false })).toBe('waiting');
     expect(publishView(base, 'sending', NOW)).toMatchObject({
@@ -324,6 +415,7 @@ describe('estado de sincronización', () => {
     outcome: 'synced',
     message: null,
     unknownAccesses: [],
+    unconfirmedRemovals: [],
     deletionRequests: [],
     blockedServerChange: null,
   };
