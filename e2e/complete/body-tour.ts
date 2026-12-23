@@ -3,20 +3,22 @@ import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { parseManifest } from '../../src/body/logic/manifest';
 import { EXERCISES, type Exercise } from '../../src/shared/platform/exercises';
-import { MUSCLES, type Muscle, type MuscleId } from '../../src/shared/platform/muscles';
+import { MUSCLES, type MuscleId } from '../../src/shared/platform/muscles';
 
 const ASSETS = join(import.meta.dirname, '..', '..', 'src', 'body-assets');
 const TRAVEL_MS = 1100;
 const GRID_PIXELS = 13;
 const ATTEMPTS = 6;
 const STATIONS = [
-  { side: 'Frente', turns: 0 },
-  { side: 'Frente', turns: 3 },
-  { side: 'Espalda', turns: 0 },
-  { side: 'Espalda', turns: 2 },
-  { side: 'Frente', turns: 5 },
-  { side: 'Frente', turns: 7 },
-  { side: 'Frente', turns: 9 },
+  { layer: 'Superficial', side: 'Frente', turns: 0 },
+  { layer: 'Superficial', side: 'Frente', turns: 3 },
+  { layer: 'Superficial', side: 'Espalda', turns: 0 },
+  { layer: 'Superficial', side: 'Espalda', turns: 2 },
+  { layer: 'Superficial', side: 'Frente', turns: 5 },
+  { layer: 'Superficial', side: 'Frente', turns: 7 },
+  { layer: 'Superficial', side: 'Frente', turns: 9 },
+  { layer: 'Profunda', side: 'Espalda', turns: 0 },
+  { layer: 'Profunda', side: 'Frente', turns: 0 },
 ] as const;
 
 type Station = (typeof STATIONS)[number];
@@ -34,7 +36,6 @@ export interface BodySurface {
   page: Page;
   isTouch: boolean;
   chosenMuscle: () => Promise<string | null>;
-  chooseFromList: (name: string) => Promise<void>;
   openExercise: (exercise: Exercise) => Promise<void>;
   closeExercise: () => Promise<void>;
   leaveMuscle: () => Promise<void>;
@@ -55,7 +56,8 @@ const readyExercises = (): ReadonlySet<string> => {
 export const stage = (page: Page) => page.locator('[data-ready="true"] canvas').first();
 const slider = (page: Page) => page.getByRole('slider', { name: /^Cuerpo en 3D/ });
 
-export async function turnBody(page: Page, { side, turns }: Station): Promise<void> {
+export async function turnBody(page: Page, { layer, side, turns }: Station): Promise<void> {
+  await page.getByRole('button', { name: layer, exact: true }).click();
   await page
     .getByRole('group', { name: 'Lado del cuerpo' })
     .getByRole('button', { name: side })
@@ -145,18 +147,6 @@ async function visitMuscle(surface: BodySurface, muscle: MuscleId, animated: Rea
   await page.waitForTimeout(TRAVEL_MS);
   await surface.capture(`ejercicio-${muscle}`);
   await surface.closeExercise();
-}
-
-export async function visitFromList(surface: BodySurface, muscle: Muscle): Promise<void> {
-  const { page } = surface;
-  await surface.chooseFromList(muscle.name);
-  await expect(page.getByText(`${muscle.name}, resaltado en el cuerpo`)).toBeAttached();
-  await visitMuscle(surface, muscle.id, readyExercises());
-  await page.waitForTimeout(TRAVEL_MS);
-  const mark = await page.locator('[class*="labelDot"]').first().boundingBox();
-  if (!mark) throw new Error(`Falta la marca de ${muscle.name}`);
-  await touch(surface, { x: mark.x + mark.width / 2, y: mark.y + mark.height / 2 });
-  expect(await surface.chosenMuscle()).toBeNull();
 }
 
 export async function touchEveryMuscle(surface: BodySurface): Promise<string[]> {

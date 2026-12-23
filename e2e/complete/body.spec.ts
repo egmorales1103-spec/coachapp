@@ -1,26 +1,16 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { MUSCLES } from '../../src/shared/platform/muscles';
 import {
   assignTemplate,
   createRoutine,
   inviteWithLink,
   publishNaming,
 } from '../support/coach-steps';
-import { type BodySurface, touchEveryMuscle, visitFromList } from './body-tour';
+import { touchEveryMuscle } from './body-tour';
 import { capture } from './captures';
 import { enterAsClient, openSection, test, watch } from './world';
 
 const CLIENT = 'Clienta Ficticia Rojas';
-
-const HIDDEN_UNDER_OTHERS = 'Romboides';
-
-async function visitEveryMuscle(surface: BodySurface): Promise<void> {
-  expect(await touchEveryMuscle(surface)).toEqual([HIDDEN_UNDER_OTHERS]);
-  const hidden = MUSCLES.find(({ name }) => name === HIDDEN_UNDER_OTHERS);
-  if (!hidden) throw new Error('Falta el músculo cubierto');
-  await visitFromList(surface, hidden);
-}
 
 const headingOrNull = async (page: Page, level: number, resting: string) => {
   const text = await page.getByRole('main').getByRole('heading', { level }).first().textContent();
@@ -41,15 +31,10 @@ test('el cliente toca los 29 músculos y abre un ejercicio de cada uno', async (
   watch(page, problems);
   await enterAsClient(page, link);
   await openSection(page, 'Cuerpo');
-  await visitEveryMuscle({
+  const missing = await touchEveryMuscle({
     page,
     isTouch: project.name === 'celular',
     chosenMuscle: () => headingOrNull(page, 1, 'Cuerpo'),
-    chooseFromList: (name) =>
-      page
-        .getByRole('main')
-        .getByRole('link', { name: new RegExp(`^${name}`) })
-        .click(),
     openExercise: ({ name }) => page.getByRole('main').getByText(name, { exact: true }).click(),
     closeExercise: async () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
@@ -58,6 +43,7 @@ test('el cliente toca los 29 músculos y abre un ejercicio de cada uno', async (
     leaveMuscle: () => page.getByRole('link', { name: 'Cuerpo' }).first().click(),
     capture: (name) => capture(page, project.name, `cliente-${name}`),
   });
+  expect(missing).toEqual([]);
 });
 
 test('el coach toca los 29 músculos y abre un ejercicio de cada uno', async ({ world: { coach } }, {
@@ -69,19 +55,15 @@ test('el coach toca los 29 músculos y abre un ejercicio de cada uno', async ({ 
   await coach.goTo('Cuerpo');
   const { page } = coach;
   const panel = page.getByRole('complementary', { name: 'Ejercicios' });
-  await visitEveryMuscle({
+  const missing = await touchEveryMuscle({
     page,
     isTouch: false,
     chosenMuscle: async () =>
       (await panel.isVisible()) ? panel.getByRole('heading', { level: 2 }).textContent() : null,
-    chooseFromList: (name) =>
-      page
-        .getByRole('navigation', { name: 'Músculos' })
-        .getByRole('button', { name: new RegExp(`^${name}`) })
-        .click(),
     openExercise: ({ name }) => panel.getByRole('button', { name: new RegExp(`^${name}`) }).click(),
     closeExercise: async () => {},
     leaveMuscle: () => page.getByRole('button', { name: 'Cerrar y ver todo el cuerpo' }).click(),
     capture: (name) => capture(page, project.name, `coach-${name}`),
   });
+  expect(missing).toEqual([]);
 });
