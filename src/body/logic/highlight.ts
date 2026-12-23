@@ -36,15 +36,22 @@ export function bodyHighlight(
   };
 }
 
-export function exerciseHighlight(
+export type ExerciseRole = 'primary' | 'secondary' | 'resting';
+
+export function exerciseRole(
   part: string,
   primary: readonly string[],
   secondary: readonly string[],
-): Highlight {
-  if (primary.includes(part)) return { ...RESTING, glow: 1 };
-  if (secondary.includes(part)) return { ...RESTING, glow: SECONDARY_GLOW, stripes: 1 };
-  return { ...RESTING, dim: EXERCISE_DIM };
+): ExerciseRole {
+  if (primary.includes(part)) return 'primary';
+  return secondary.includes(part) ? 'secondary' : 'resting';
 }
+
+export const ROLE_HIGHLIGHTS: Readonly<Record<ExerciseRole, Highlight>> = {
+  primary: { ...RESTING, glow: 1 },
+  secondary: { ...RESTING, glow: SECONDARY_GLOW, stripes: 1 },
+  resting: { ...RESTING, dim: EXERCISE_DIM },
+};
 
 export function easeHighlight(
   current: Highlight,

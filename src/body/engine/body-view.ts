@@ -79,7 +79,6 @@ export class BodyView extends OrbitView {
 
   constructor(options: Options) {
     const model = new BodyModel(options.source, {
-      isPosable: false,
       isPhysical: options.isPhysical,
     });
     const { bounds } = model;

@@ -1,6 +1,7 @@
 import { activeStage } from '../../src/body/engine';
 
 export interface StageMetrics {
+  frames: number;
   drawCalls: number;
   triangles: number;
   geometries: number;
@@ -25,6 +26,7 @@ export function exposeMetrics(): void {
     const context = renderer.getContext();
     const extension = context.getExtension('WEBGL_debug_renderer_info');
     return {
+      frames: renderer.info.render.frame,
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,

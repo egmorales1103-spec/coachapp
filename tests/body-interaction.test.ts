@@ -3,9 +3,10 @@ import { GestureTracker } from '../src/body/logic/gestures';
 import {
   bodyHighlight,
   easeHighlight,
-  exerciseHighlight,
+  exerciseRole,
   type Highlight,
   RESTING,
+  ROLE_HIGHLIGHTS,
 } from '../src/body/logic/highlight';
 import { advance, nextKeyPose, speedLabel } from '../src/body/logic/playback';
 import { chooseDetail, ResolutionGovernor } from '../src/body/logic/quality';
@@ -81,10 +82,11 @@ describe('resaltado', () => {
   });
 
   it('diferencia principales y secundarios también con un patrón', () => {
-    const primary = exerciseHighlight('quadriceps', ['quadriceps'], ['adductors']);
-    const secondary = exerciseHighlight('adductors', ['quadriceps'], ['adductors']);
+    const primary = ROLE_HIGHLIGHTS[exerciseRole('quadriceps', ['quadriceps'], ['adductors'])];
+    const secondary = ROLE_HIGHLIGHTS[exerciseRole('adductors', ['quadriceps'], ['adductors'])];
     expect(primary.stripes).toBe(0);
     expect(secondary.stripes).toBe(1);
+    expect(exerciseRole('soleus', ['quadriceps'], [])).toBe('resting');
     expect(secondary.glow).toBeLessThan(primary.glow);
   });
 

@@ -10,7 +10,7 @@ import {
 } from 'three';
 import type { Exercise } from '../../shared/platform/exercises';
 import { type Box, boxCenter, frameBox, joinBoxes, trimBox } from '../logic/framing';
-import { exerciseHighlight } from '../logic/highlight';
+import { type ExerciseRole, exerciseRole, ROLE_HIGHLIGHTS } from '../logic/highlight';
 import type { EquipmentPlacement, ExerciseAsset, ExerciseView as Side } from '../logic/manifest';
 import { clamp, type OrbitLimits, type OrbitPose } from '../logic/orbit';
 import { advance, type Speed } from '../logic/playback';
@@ -106,7 +106,7 @@ export class ExerciseView extends OrbitView {
   constructor(options: Options) {
     const { asset, exercise, clip } = options;
     const model = new BodyModel(options.source, {
-      isPosable: true,
+      groupOf: (part) => exerciseRole(part, exercise.primary, exercise.secondary),
       isPhysical: options.isPhysical,
     });
     const root = new Group();
@@ -146,7 +146,7 @@ export class ExerciseView extends OrbitView {
       Math.max(1.25, (bounds.max[1] - bounds.min[1]) * 0.72, bounds.max[0] - x + 0.15),
       boxCenter(bounds)[1],
     );
-    model.highlight((part) => exerciseHighlight(part, exercise.primary, exercise.secondary), true);
+    model.highlight((role) => ROLE_HIGHLIGHTS[role as ExerciseRole], true);
     this.seek(0);
   }
 

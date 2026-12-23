@@ -1,6 +1,7 @@
 import {
   type Bone,
   Box3,
+  type BufferGeometry,
   Group,
   type Material,
   Matrix4,
@@ -18,6 +19,7 @@ import { type Box, joinBoxes } from '../logic/framing';
 import { easeHighlight, type Highlight, RESTING } from '../logic/highlight';
 import type { BodyHalf } from '../logic/muscle-views';
 import { createDepthMaterial, createPartMaterial, type PartMaterial } from './materials';
+import { mergeSkinned } from './merge-skinned';
 
 const DEPTH_PASS_ORDER = 1;
 const GHOST_ORDER = 2;
@@ -56,16 +58,22 @@ const toBox = ({ min, max }: Box3): Box => ({
   max: [max.x, max.y, max.z],
 });
 
+export interface BodyModelOptions {
+  isPhysical: boolean;
+  groupOf?: (part: string) => string;
+}
+
 export class BodyModel {
   readonly root = new Group();
   readonly meshes: Mesh[] = [];
   readonly bones: readonly Bone[];
   readonly #parts = new Map<string, Part>();
   readonly #identities = new Map<Object3D, PartIdentity>();
+  readonly #ownGeometries: BufferGeometry[] = [];
   readonly #skeleton: Skeleton | null;
   #isEasing = false;
 
-  constructor(source: Object3D, options: { isPosable: boolean; isPhysical: boolean }) {
+  constructor(source: Object3D, options: BodyModelOptions) {
     const copy = SkeletonUtils.clone(source);
     copy.updateMatrixWorld(true);
     const skinned: SkinnedMesh[] = [];
@@ -76,14 +84,22 @@ export class BodyModel {
     if (!first) throw new Error('El cuerpo 3D no trae músculos');
     const { bones, boneInverses } = first.skeleton;
     this.bones = bones;
-    this.#skeleton = options.isPosable ? new Skeleton(bones, boneInverses) : null;
-    if (options.isPosable) this.root.add(copy);
-    const rest = this.#restMatrix(first);
-    for (const mesh of skinned) {
-      mesh.skeleton.dispose();
-      const identity = identify(mesh);
-      const shown = this.#skeleton ? this.#bind(mesh, this.#skeleton) : this.#freeze(mesh, rest);
-      this.#addToPart(shown, identity, mesh.material, options.isPhysical);
+    for (const { skeleton } of skinned) skeleton.dispose();
+    if (options.groupOf) {
+      this.#skeleton = new Skeleton(bones, boneInverses);
+      this.root.add(copy);
+      this.#addPosable(skinned, this.#skeleton, options.groupOf, options.isPhysical);
+    } else {
+      this.#skeleton = null;
+      const rest = this.#restMatrix(first);
+      for (const mesh of skinned) {
+        this.#addToPart(
+          this.#freeze(mesh, rest),
+          identify(mesh),
+          mesh.material,
+          options.isPhysical,
+        );
+      }
     }
     this.root.updateMatrixWorld(true);
   }
@@ -134,6 +150,7 @@ export class BodyModel {
 
   dispose(): void {
     this.#skeleton?.dispose();
+    for (const geometry of this.#ownGeometries) geometry.dispose();
     for (const { surface, depthPass } of this.#parts.values()) {
       surface.material.dispose();
       for (const { material } of depthPass) (material as Material).dispose();
@@ -148,11 +165,37 @@ export class BodyModel {
     return new Matrix4().multiplyMatrices(bone.matrixWorld, inverse);
   }
 
-  #bind(mesh: SkinnedMesh, skeleton: Skeleton): Mesh {
-    mesh.bind(skeleton, mesh.bindMatrix);
-    mesh.frustumCulled = false;
-    this.#skeleton?.update();
-    return mesh;
+  #addPosable(
+    pieces: readonly SkinnedMesh[],
+    skeleton: Skeleton,
+    groupOf: (part: string) => string,
+    isPhysical: boolean,
+  ): void {
+    const groups = new Map<string, SkinnedMesh[]>();
+    for (const piece of pieces) {
+      const group = groupOf(identify(piece).id);
+      const { name } = piece.material as Material;
+      const key = `${group}/${name}`;
+      groups.set(key, [...(groups.get(key) ?? []), piece]);
+      piece.removeFromParent();
+    }
+    for (const [id, members] of groups) {
+      const [sample] = members;
+      if (!sample) continue;
+      const geometry = mergeSkinned(members);
+      this.#ownGeometries.push(geometry);
+      const merged = new SkinnedMesh(geometry, sample.material);
+      merged.bind(skeleton, sample.bindMatrix);
+      merged.frustumCulled = false;
+      this.root.add(merged);
+      const [group = id] = id.split('/');
+      this.#addToPart(
+        merged,
+        { id: group, key: id, muscle: null, half: null },
+        sample.material,
+        isPhysical,
+      );
+    }
   }
 
   #freeze(mesh: SkinnedMesh, rest: Matrix4): Mesh {
@@ -166,14 +209,15 @@ export class BodyModel {
 
   #addToPart(
     mesh: Mesh,
-    identity: PartIdentity,
+    identity: PartIdentity & { key?: string },
     source: Material | Material[],
     isPhysical: boolean,
   ): void {
     if (!(source instanceof MeshStandardMaterial)) {
       throw new Error('El cuerpo 3D trae un material que el visor no conoce');
     }
-    const part = this.#parts.get(identity.id) ?? {
+    const key = identity.key ?? identity.id;
+    const part = this.#parts.get(key) ?? {
       id: identity.id,
       muscle: identity.muscle,
       surface: createPartMaterial(source, isPhysical),
@@ -182,7 +226,7 @@ export class BodyModel {
       current: RESTING,
       goal: RESTING,
     };
-    this.#parts.set(identity.id, part);
+    this.#parts.set(key, part);
     mesh.material = part.surface.material;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
