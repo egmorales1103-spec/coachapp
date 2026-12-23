@@ -206,6 +206,22 @@ describe('validateFollowUpInput: casos raros', () => {
       value: { dueOn, note: 'Llamar' },
     });
   });
+
+  it.each(['1999-12-31', '2101-01-01'])(
+    'la fecha de seguimiento %s fuera de rango explica el rango, no que el día no exista',
+    (dueOn) => {
+      expect(validateFollowUpInput({ dueOn, note: 'Llamar' })).toEqual({
+        ok: false,
+        errors: [
+          {
+            code: 'follow-up-date-out-of-range',
+            message:
+              'La fecha está fuera del rango que acepta la app: el año tiene que estar entre 2000 y 2100.',
+          },
+        ],
+      });
+    },
+  );
 });
 
 describe('isFollowUpOverdue: etapa desconocida', () => {

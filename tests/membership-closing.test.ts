@@ -151,6 +151,7 @@ describe('validateClosingDate', () => {
     ['mal formada', '8/12/2026', 'date-format'],
     ['de otro tipo', 20261208, 'date-format'],
     ['inexistente', '2026-02-30', 'date-invalid'],
+    ['anterior a 2000', '1999-12-31', 'date-out-of-range'],
     ['de mañana', '2026-12-09', 'closed-on-future'],
   ])('rechaza una fecha %s', (_label, value, code) => {
     const result = validateClosingDate(value, today);
