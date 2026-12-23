@@ -1,0 +1,236 @@
+import {
+  type AnimationAction,
+  type AnimationClip,
+  AnimationMixer,
+  Box3,
+  Group,
+  Mesh,
+  type Object3D,
+  PropertyBinding,
+} from 'three';
+import type { Exercise } from '../../shared/platform/exercises';
+import { type Box, boxCenter, frameBox, joinBoxes } from '../logic/framing';
+import { exerciseHighlight } from '../logic/highlight';
+import type { EquipmentPlacement, ExerciseAsset, ExerciseView as Side } from '../logic/manifest';
+import { clamp, type OrbitLimits, type OrbitPose } from '../logic/orbit';
+import { advance, type Speed } from '../logic/playback';
+import { BodyModel, boneBox, toBox } from './body-model';
+import { OrbitView } from './orbit-view';
+import type { StageSlot } from './render-stage';
+
+export type CameraSide = Side | 'free';
+
+const DEGREE = Math.PI / 180;
+const SIDE_POSES: Readonly<Record<Side, { azimuth: number; elevation: number }>> = {
+  front: { azimuth: 0, elevation: 5 * DEGREE },
+  side: { azimuth: 90 * DEGREE, elevation: 4 * DEGREE },
+  back: { azimuth: 180 * DEGREE, elevation: 5 * DEGREE },
+};
+const OPENING_TURN: Readonly<Record<Side, number>> = {
+  front: 32 * DEGREE,
+  side: -24 * DEGREE,
+  back: -32 * DEGREE,
+};
+const MARGINS = { top: 0.06, right: 0.05, bottom: 0.06, left: 0.05 };
+const FLESH = 0.1;
+const POSE_SAMPLES = 12;
+const MIN_ELEVATION = -0.05;
+const MAX_ELEVATION = 1.1;
+const CLOSEST = 0.7;
+
+export interface ExerciseViewEvents {
+  onTime: (time: number) => void;
+  onSide: (side: CameraSide) => void;
+}
+
+interface Options {
+  slot: StageSlot;
+  host: HTMLElement;
+  keyboard: HTMLElement | null;
+  isCalm: boolean;
+  shadowSize: number;
+  isPhysical: boolean;
+  source: Object3D;
+  equipment: Object3D | null;
+  clip: AnimationClip;
+  asset: ExerciseAsset;
+  exercise: Exercise;
+  events: ExerciseViewEvents;
+}
+
+function placeEquipment(source: Object3D, placements: readonly EquipmentPlacement[]): Object3D[] {
+  return placements.map(({ node, as, position, quaternion }) => {
+    const original = source.children.find(
+      ({ name, userData }) => userData.name === node || name === node,
+    );
+    if (!original) throw new Error(`Falta el equipo ${node}`);
+    const copy = original.clone();
+    copy.name = PropertyBinding.sanitizeNodeName(as);
+    if (position) copy.position.set(...position);
+    if (quaternion) copy.quaternion.set(...quaternion);
+    copy.traverse((item) => {
+      if (!(item instanceof Mesh)) return;
+      item.castShadow = true;
+      item.receiveShadow = true;
+    });
+    return copy;
+  });
+}
+
+const limitsFor = (box: Box, farthest: number): OrbitLimits => ({
+  minElevation: MIN_ELEVATION,
+  maxElevation: MAX_ELEVATION,
+  minDistance: CLOSEST,
+  maxDistance: farthest * 1.15,
+  targetRadius: 0.6,
+  targetBottom: box.min[1],
+  targetTop: box.max[1],
+});
+
+export class ExerciseView extends OrbitView {
+  readonly #model: BodyModel;
+  readonly #mixer: AnimationMixer;
+  readonly #action: AnimationAction;
+  readonly #root: Group;
+  readonly #equipment: readonly Object3D[];
+  readonly #bounds: Box;
+  readonly #duration: number;
+  readonly #events: ExerciseViewEvents;
+  #time = 0;
+  #speed: Speed = 1;
+  #isPlaying: boolean;
+  #side: CameraSide;
+  #home: Side;
+
+  constructor(options: Options) {
+    const { asset, exercise, clip } = options;
+    const model = new BodyModel(options.source, {
+      isPosable: true,
+      isPhysical: options.isPhysical,
+    });
+    const root = new Group();
+    const equipment = options.equipment ? placeEquipment(options.equipment, asset.equipment) : [];
+    root.add(model.root, ...equipment);
+    const mixer = new AnimationMixer(root);
+    const action = mixer.clipAction(clip).play();
+    const showAt = (time: number) => {
+      action.time = time;
+      mixer.update(0);
+      root.updateMatrixWorld(true);
+    };
+    const bounds = Array.from({ length: POSE_SAMPLES }, (_, index) => {
+      showAt((clip.duration * index) / POSE_SAMPLES);
+      return equipment
+        .map((item) => toBox(new Box3().setFromObject(item)))
+        .reduce(joinBoxes, boneBox(model.bones, FLESH));
+    }).reduce(joinBoxes);
+    const pose = frameBox(bounds, 0, 0, { fieldOfView: 0.42, aspect: 1 });
+    super({ ...options, pose, limits: limitsFor(bounds, pose.distance) });
+    this.#model = model;
+    this.#root = root;
+    this.#mixer = mixer;
+    this.#action = action;
+    this.#equipment = equipment;
+    this.#bounds = bounds;
+    this.#duration = clip.duration;
+    this.#events = options.events;
+    this.#home = asset.view;
+    this.#side = 'free';
+    this.#isPlaying = !options.isCalm;
+    this.scene.add(root);
+    const [x, , z] = boxCenter(bounds);
+    this.ground.center(x, z);
+    this.lights.cover(
+      Math.max(1.25, (bounds.max[1] - bounds.min[1]) * 0.72, bounds.max[0] - x + 0.15),
+      boxCenter(bounds)[1],
+    );
+    model.highlight((part) => exerciseHighlight(part, exercise.primary, exercise.secondary), true);
+    this.seek(0);
+  }
+
+  get isPlaying(): boolean {
+    return this.#isPlaying;
+  }
+
+  setPlaying(isPlaying: boolean): void {
+    this.#isPlaying = isPlaying;
+    this.slot.invalidate();
+  }
+
+  setSpeed(speed: Speed): void {
+    this.#speed = speed;
+  }
+
+  seek(time: number): void {
+    this.#time = clamp(time, 0, this.#duration);
+    this.#applyTime();
+    this.slot.invalidate();
+  }
+
+  look(side: Side): void {
+    this.#home = side;
+    this.#setSide(side);
+    this.rig.travelTo(this.#poseFor(side), this.isCalm ? 0 : undefined);
+    this.slot.invalidate();
+  }
+
+  override dispose(): void {
+    this.#mixer.stopAllAction();
+    this.#mixer.uncacheRoot(this.#root);
+    this.#model.dispose();
+    for (const item of this.#equipment) item.removeFromParent();
+    super.dispose();
+  }
+
+  protected stepScene(seconds: number): boolean {
+    if (!this.#isPlaying) return false;
+    this.#time = advance(this.#time, seconds, this.#speed, this.#duration);
+    this.#applyTime();
+    this.#events.onTime(this.#time);
+    return true;
+  }
+
+  protected onResize(): void {
+    const farthest = this.#poseFor('side').distance;
+    this.rig.setLimits(
+      limitsFor(this.#bounds, Math.max(farthest, this.#poseFor('front').distance)),
+    );
+    this.rig.place(this.#side === 'free' ? this.#openingPose() : this.#poseFor(this.#side));
+  }
+
+  protected limitElevation(elevation: number): number {
+    return clamp(elevation, MIN_ELEVATION, MAX_ELEVATION);
+  }
+
+  protected override onManualMove(): void {
+    this.#setSide('free');
+  }
+
+  #applyTime(): void {
+    this.#action.time = this.#time;
+    this.#mixer.update(0);
+    this.refreshShadows();
+  }
+
+  #poseFor(side: Side): OrbitPose {
+    const { azimuth, elevation } = SIDE_POSES[side];
+    return frameBox(this.#bounds, azimuth, elevation, this.lens, MARGINS);
+  }
+
+  #openingPose(): OrbitPose {
+    const { azimuth, elevation } = SIDE_POSES[this.#home];
+    return frameBox(
+      this.#bounds,
+      azimuth + OPENING_TURN[this.#home],
+      elevation + 3 * DEGREE,
+      this.lens,
+      MARGINS,
+    );
+  }
+
+  #setSide(side: CameraSide): void {
+    if (this.#side === side) return;
+    this.#side = side;
+    this.#events.onSide(side);
+  }
+}

@@ -1,0 +1,64 @@
+import type { MuscleId } from '../../shared/platform/muscles';
+import { MUSCLE_VIEWS } from './muscle-views';
+
+export interface Highlight {
+  glow: number;
+  stripes: number;
+  hover: number;
+  dim: number;
+  ghost: number;
+}
+
+export type HighlightKey = keyof Highlight;
+export const HIGHLIGHT_KEYS: readonly HighlightKey[] = ['glow', 'stripes', 'hover', 'dim', 'ghost'];
+
+export const RESTING: Highlight = { glow: 0, stripes: 0, hover: 0, dim: 0, ghost: 0 };
+
+const FOCUS_DIM = 0.72;
+const EXERCISE_DIM = 0.55;
+const SECONDARY_GLOW = 0.55;
+const EASE_PER_SECOND = 9;
+const SETTLED = 0.004;
+
+export function bodyHighlight(
+  part: string,
+  selected: MuscleId | null,
+  hovered: MuscleId | null,
+): Highlight {
+  if (!selected) return { ...RESTING, hover: part === hovered ? 1 : 0 };
+  if (part === selected) return { ...RESTING, glow: 1, hover: part === hovered ? 1 : 0 };
+  const isCovering = MUSCLE_VIEWS[selected].coveredBy.includes(part);
+  return {
+    ...RESTING,
+    dim: FOCUS_DIM,
+    ghost: isCovering ? 1 : 0,
+    hover: part === hovered && !isCovering ? 1 : 0,
+  };
+}
+
+export function exerciseHighlight(
+  part: string,
+  primary: readonly string[],
+  secondary: readonly string[],
+): Highlight {
+  if (primary.includes(part)) return { ...RESTING, glow: 1 };
+  if (secondary.includes(part)) return { ...RESTING, glow: SECONDARY_GLOW, stripes: 1 };
+  return { ...RESTING, dim: EXERCISE_DIM };
+}
+
+export function easeHighlight(
+  current: Highlight,
+  goal: Highlight,
+  seconds: number,
+): { value: Highlight; isMoving: boolean } {
+  const amount = 1 - Math.exp(-EASE_PER_SECOND * seconds);
+  let isMoving = false;
+  const value = { ...goal };
+  for (const key of HIGHLIGHT_KEYS) {
+    const gap = goal[key] - current[key];
+    if (Math.abs(gap) < SETTLED) continue;
+    value[key] = current[key] + gap * amount;
+    isMoving = true;
+  }
+  return { value, isMoving };
+}

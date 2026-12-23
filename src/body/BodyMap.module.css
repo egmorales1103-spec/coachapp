@@ -1,0 +1,38 @@
+.map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.passive {
+  fill: var(--color-superficie-3);
+}
+
+.muscle {
+  fill: #8d4a42;
+  stroke: var(--color-superficie-1);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  transition: fill 160ms ease-out;
+}
+
+.map[data-touchable="true"] .muscle {
+  cursor: pointer;
+}
+
+.map[data-touchable="true"] .muscle:hover {
+  fill: #a8594f;
+}
+
+.muscle[data-focused="true"] {
+  stroke: var(--color-acento);
+  stroke-width: 3;
+}
+
+.muscle[data-role="primary"] {
+  fill: var(--color-acento);
+}
+
+.muscle[data-role="secondary"] {
+  fill: #6f7a52;
+}

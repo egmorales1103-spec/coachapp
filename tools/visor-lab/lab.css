@@ -1,0 +1,23 @@
+.lab {
+  display: grid;
+  gap: 12px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.lab-stage {
+  height: min(82vh, 660px);
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--color-superficie-1);
+}
+
+.lab-toggle {
+  justify-self: start;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: var(--color-superficie-3);
+  color: var(--color-texto);
+}
