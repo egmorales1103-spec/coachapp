@@ -11,21 +11,29 @@ import mesh_ops as ops
 
 BUDGET = {
     'muscle': 82000, 'passive.muscles': 14000, 'passive.tendons': 5000, 'passive.bones': 10000,
-    'passive.fascia': 7000, 'head': 10000, 'hand': 5200, 'foot': 4200,
+    'passive.fascia': 7000, 'head': 10000, 'hand': 5200, 'foot': 4200, 'wrist cuff': 3000,
+    'right knee capsule': 1600,
 }
 TEXEL_DENSITY = {'passive.bones': 0.45, 'passive.fascia': 0.16, 'passive.skin': 0.4, 'passive.tendons': 0.7,
                  'passive.muscles': 0.75}
 HIDDEN_DENSITY = 0.28
 ATLAS_SIZE = 4096
+ENVELOPED = {
+    'rectus-abdominis', 'biceps-brachii', 'brachialis', 'brachioradialis', 'triceps-brachii', 'forearm-flexors',
+    'forearm-extensors', 'adductors', 'passive.muscles',
+}
+ENVELOPE = {'size': 0.0014, 'radius': 0.0040}
+RELAXATION = {'solid': 3, 'thin': 10, 'fibrous': 60}
+THIN = {'pectoralis-major', 'latissimus-dorsi', 'teres-major', 'passive.tendons', 'passive.muscles'}
 LEVELS = {
-    'high': {'share': 1.0, 'floor': 160, 'padding': 3, 'hidden': 0.0},
-    'medium': {'share': 0.35, 'floor': 60, 'padding': 5, 'hidden': 0.002},
-    'low': {'share': 0.17, 'floor': 36, 'padding': 8, 'hidden': 0.012},
+    'high': {'share': 1.0, 'floor': 160, 'padding': 3, 'hidden': 0.0, 'enveloped': False},
+    'medium': {'share': 0.35, 'floor': 60, 'padding': 5, 'hidden': 0.002, 'enveloped': False},
+    'low': {'share': 0.20, 'floor': 90, 'padding': 8, 'hidden': 0.012, 'enveloped': True},
 }
 
 
 def budget_key(node, name):
-    if node == 'passive.skin':
+    if node == 'passive.skin' or name in BUDGET:
         return name
     return node if node in BUDGET else 'muscle'
 
@@ -123,10 +131,10 @@ def spread(corners, labels, count):
     return np.linalg.norm(high - low, axis=1)
 
 
-def unwrap(body, node, visibility, areas):
+def unwrap(body, node, visibility, areas, passes):
     select_only(body)
     points, triangles = read_mesh(body.data)
-    relaxed = ops.smooth_values(points, triangles, 60)
+    relaxed = ops.smooth_values(points, triangles, passes)
     body.data.vertices.foreach_set('co', to_blender(relaxed).ravel().astype(np.float32))
     body.data.update()
     bpy.ops.object.mode_set(mode='EDIT')
@@ -220,6 +228,12 @@ def rate_visibility(parts):
         part['seen'] = float((areas * seen).sum() / areas.sum())
 
 
+def relaxation(part, enveloped):
+    if enveloped or part['name'] == 'linea alba':
+        return RELAXATION['solid']
+    return RELAXATION['thin' if part['node'] in THIN else 'fibrous']
+
+
 def build_level(parts, level, output):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     kept = [part for part in parts if part['seen'] >= level['hidden'] or not part['node'].startswith('passive')]
@@ -231,6 +245,9 @@ def build_level(parts, level, output):
         key = budget_key(part['node'], part['name'])
         least = level['floor'] / (2 if key == 'passive.bones' else 1)
         target = max(int(least), int(BUDGET[key] * level['share'] * part['share'] / shares[key]))
+        part['relaxation'] = relaxation(part, level['enveloped'] and part['node'] in ENVELOPED)
+        if level['enveloped'] and part['node'] in ENVELOPED:
+            part['points'], part['triangles'] = ops.envelope(*part['source'], **ENVELOPE)
         part['points'], part['triangles'] = decimate(part['points'], part['triangles'], target)
     intersector = scene_caster(kept)
     bodies = []
@@ -238,7 +255,7 @@ def build_level(parts, level, output):
         seen, areas = face_visibility(part['points'], part['triangles'], intersector, 48)
         body = create_object(part['file'], part['points'], part['triangles'])
         body['node'], body['part'], body['central'] = part['node'], part['name'], part['central']
-        unwrap(body, part['node'], seen, areas)
+        unwrap(body, part['node'], seen, areas, part['relaxation'])
         bodies.append(body)
     pack(bodies, level['padding'])
     bpy.ops.wm.save_as_mainfile(filepath=str(output.resolve()))
@@ -254,6 +271,7 @@ def main():
     rate_visibility(parts)
     for part in parts:
         part['points'] = ops.taubin(part['points'], part['triangles'], 8)
+        part['source'] = part['points'], part['triangles']
     for name, level in LEVELS.items():
         build_level(parts, level, arguments.build / f'low-{name}.blend')
 

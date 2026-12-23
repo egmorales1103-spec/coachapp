@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 
 import mesh_ops as ops
 import rig
-from build_geometry import Library
+from build_geometry import WRIST_AXIS, WRIST_ORIGIN, Library
 from build_lowpoly import LEVELS, from_blender, read_mesh, scene_caster
 from build_weights import BODY_LOW, BODY_SIZE, HAND_LOW, HAND_SHAPE, HAND_SIZE, sample
 from glb import GlbWriter, add_skeleton
@@ -98,6 +98,33 @@ def anchor_origin(weights, names, points, node, name):
 
 LIMB_BOUND = {'triceps-brachii', 'biceps-brachii', 'brachialis', 'arm fascia'}
 LIMB_ROOT = (1.315, 1.240)
+
+
+FOREARM_TWIST = (0.15, 0.92)
+FOREARM_BONES = {'right radius', 'right ulna'}
+
+
+def spread_twist(weights, names, points, right):
+    elbow, wrist = right['forearm'], right['hand']
+    along = (points - elbow) @ (wrist - elbow) / ((wrist - elbow) @ (wrist - elbow))
+    share = ops.smoothstep(*FOREARM_TWIST, along)
+    still, turning = names.index('forearm'), names.index('radius')
+    total = weights[:, still] + weights[:, turning]
+    weights[:, still], weights[:, turning] = total * (1 - share), total * share
+    return weights
+
+
+def bind_cuff(points, names):
+    weights = np.zeros((len(points), len(names)))
+    share = ops.smoothstep(-0.010, 0.014, (points - WRIST_ORIGIN) @ WRIST_AXIS)
+    weights[:, names.index('hand')], weights[:, names.index('radius')] = share, 1 - share
+    return weights
+
+
+def join_wrist(weights, names, points):
+    station = (points - WRIST_ORIGIN) @ WRIST_AXIS
+    amount = ops.smoothstep(-0.034, -0.018, station) * ops.smoothstep(0.048, 0.030, station) * (points[:, 0] < -0.17)
+    return weights + (bind_cuff(points, names) - weights) * amount[:, None]
 
 
 def tuck_blade_tip(points):
@@ -234,7 +261,7 @@ def write_glb(groups, joints, order, arguments, level):
     return summary
 
 
-def assemble(parts, fields, names, order, blade, ground, detail):
+def assemble(parts, fields, names, order, blade, right, ground, detail):
     intersector = scene_caster(parts)
     groups = {}
     back = cKDTree(np.concatenate([part['points'] for part in parts if part['node'] == 'latissimus-dorsi']))
@@ -251,6 +278,10 @@ def assemble(parts, fields, names, order, blade, ground, detail):
             weights[:, columns.index(rig.bone_joint(part['name']))] = 1
             if part['name'] == 'right scapula':
                 points = tuck_blade_tip(points)
+            if part['name'] in FOREARM_BONES:
+                weights = spread_twist(weights, columns, folded, right)
+        elif part['name'] == 'wrist cuff':
+            weights, columns = with_helpers(bind_cuff(folded, names), names, folded, part['node'])
         else:
             weights = field_weights(fields, folded)
             if part['name'] == 'trunk fascia':
@@ -265,9 +296,11 @@ def assemble(parts, fields, names, order, blade, ground, detail):
                 weights = ride_blade(weights, names, folded, blade)
             weights = ops.smooth_values(weights, triangles, max(1, round(LONG_SPAN.get(part['node'], 4) * detail)))
             weights = bind_limb(weights, names, folded, part)
+            weights = spread_twist(weights, names, folded, right)
             if part['node'] == 'latissimus-dorsi':
                 weights = ops.smooth_values(ride_blade(weights, names, folded, blade), triangles, max(2, round(10 * detail)))
             weights /= weights.sum(axis=1, keepdims=True)
+            weights = join_wrist(weights, names, folded)
             weights, columns = with_helpers(weights, names, folded, part['node'])
         picked, amounts = strongest(weights)
         source, uvs, faces = split_seams(triangles, part['uvs'])
@@ -306,7 +339,7 @@ def main():
     placed = {name: value - [0, ground, 0] for name, value in joints.items()}
     tips = {name: value - [0, ground, 0] for name, value in right.items() if name.endswith('-tip')}
     for level, parts in levels.items():
-        groups = assemble(parts, fields, names, order, blade, ground, LEVELS[level]['share'])
+        groups = assemble(parts, fields, names, order, blade, right, ground, LEVELS[level]['share'])
         summary = write_glb(groups, placed, order, arguments, level)
         print(level, sum(item['triangles'] for item in summary.values()),
               sum(item['vertices'] for item in summary.values()), flush=True)
