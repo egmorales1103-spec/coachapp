@@ -25,7 +25,13 @@ import {
 export const SNAPSHOT_SCHEMA = 1;
 export const MAX_REVISION = 1_000_000_000;
 
-const SNAPSHOT_LIMITS = { plans: 50, charges: 600, name: 200, planName: 60 } as const;
+export const SNAPSHOT_LIMITS = {
+  plans: 200,
+  memberships: 200,
+  charges: 600,
+  name: 200,
+  planName: 60,
+} as const;
 const MAX_ID = Number.MAX_SAFE_INTEGER;
 
 export interface PublishedRoutine {
@@ -177,6 +183,26 @@ export function readSnapshot(input: unknown): ClientSnapshot {
     routines.map((routine) => routine.id),
     'Rutinas',
   );
+  const memberships = readList(
+    field(snapshot, 'memberships'),
+    'Membresías',
+    SNAPSHOT_LIMITS.memberships,
+  ).map(readMembership);
+  const charges = readList(field(snapshot, 'charges'), 'Cobros', SNAPSHOT_LIMITS.charges).map(
+    readCharge,
+  );
+  assertUnique(
+    memberships.map(({ id }) => String(id)),
+    'Membresías',
+  );
+  assertUnique(
+    charges.map(({ id }) => String(id)),
+    'Cobros',
+  );
+  const membershipIds = new Set(memberships.map(({ id }) => id));
+  if (charges.some(({ membershipId }) => !membershipIds.has(membershipId))) {
+    throw new InputError('charge-orphan', 'Cobros: falta la membresía de un cobro.');
+  }
   const nameRule = { max: SNAPSHOT_LIMITS.name, required: true };
   return {
     schema: SNAPSHOT_SCHEMA,
@@ -186,12 +212,8 @@ export function readSnapshot(input: unknown): ClientSnapshot {
     routines,
     diet: readDiet(field(snapshot, 'diet')),
     plans: readList(field(snapshot, 'plans'), 'Planes', SNAPSHOT_LIMITS.plans).map(readPlan),
-    memberships: readList(field(snapshot, 'memberships'), 'Membresías', SNAPSHOT_LIMITS.plans).map(
-      readMembership,
-    ),
-    charges: readList(field(snapshot, 'charges'), 'Cobros', SNAPSHOT_LIMITS.charges).map(
-      readCharge,
-    ),
+    memberships,
+    charges,
   };
 }
 

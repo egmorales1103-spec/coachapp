@@ -51,7 +51,7 @@ function nextUnencryptedCopyName(names: readonly string[], date: string): string
   return `datos.db.sin-cifrar-${date}${suffix}.bak`;
 }
 
-const SEEDED_TABLES = ['app_state'];
+const SEEDED_TABLES = ['app_state', 'platform_settings'];
 
 export function hasUserData(db: AppDatabase): boolean {
   return Object.entries(rowCountsOf(db)).some(

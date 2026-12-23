@@ -125,6 +125,8 @@ describe('rutinas y dietas', () => {
     ['sin nombre', { name: ' ' }, 'text-empty'],
     ['tipo desconocido', { kind: 'medical' }, 'program-kind-invalid'],
     ['sin cuerpo', { body: null }, 'not-object'],
+    ['con huecos en la lista', { body: { days: new Array(3) } }, 'not-object'],
+    ['con texto que cambia de dirección', { name: 'Fuerza \u202eazreuF' }, 'text-invalid'],
     [
       'ejercicio desconocido',
       {
@@ -196,7 +198,10 @@ describe('invitaciones', () => {
       .toLowerCase()
       .replaceAll('0', 'o')
       .replaceAll('1', 'l');
-    expect(parseInvitationCode(` ${typed} `)).toEqual({ ok: true, value: code });
+    const accepted = { ok: true, value: code };
+    expect(parseInvitationCode(` ${typed} `)).toEqual(accepted);
+    expect(parseInvitationCode(`\u200b${typed.replaceAll('-', '–')}.`)).toEqual(accepted);
+    expect(parseInvitationCode(invitationLink('https://ejemplo.test', code))).toEqual(accepted);
   });
 
   it.each([undefined, 12, '', 'ABC', 'U'.repeat(16), 'A'.repeat(1000)])('rechaza %s', (input) => {
@@ -228,6 +233,22 @@ describe('publicación', () => {
       'money-invalid',
     ],
     ['una hora inventada', { publishedAt: 'ayer' }, 'instant-invalid'],
+    [
+      'un cobro sin su membresía',
+      {
+        charges: [
+          {
+            id: 1,
+            membershipId: 9,
+            dueOn: '2026-12-23',
+            amountCents: 100,
+            currency: 'CRC',
+            paidOn: null,
+          },
+        ],
+      },
+      'charge-orphan',
+    ],
   ])('rechaza %s', (_name, changes, code) => {
     expect(codeOf(parseVersionedSnapshot(snapshot(changes)))).toBe(code);
   });
