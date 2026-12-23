@@ -71,7 +71,7 @@ const state = { body: null, mixers: [], equipment: null };
 
 const showBody = async (url) => {
   if (state.url === url) return;
-  if (state.body) scene.remove(state.body);
+  if (state.body) state.body.removeFromParent();
   const gltf = await load(url);
   state.url = url;
   state.body = gltf.scene;
