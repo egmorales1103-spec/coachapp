@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { CLIENT_API, type ClientSpace, CONSENT_VERSION } from '../../src/shared/platform/api';
+import {
+  CLIENT_API,
+  type ClientSpace,
+  CONSENT_VERSION,
+  type RedeemAccepted,
+  SPACE_HEADER,
+} from '../../src/shared/platform/api';
 import type { ClientEvent, WorkoutEvent } from '../../src/shared/platform/client-events';
 import type { ClientSnapshot, PublishedDiet } from '../../src/shared/platform/snapshot';
 import { addDays, type IsoDate, makeDate } from '../../src/shared/rules/date';
@@ -16,6 +22,7 @@ const minutesAgo = (minutes: number): string =>
 
 export class ClientDevice {
   #cookie = '';
+  #spaceId = '';
 
   constructor(private readonly serverUrl: string) {}
 
@@ -25,6 +32,7 @@ export class ClientDevice {
       headers: {
         Origin: new URL(this.serverUrl).origin,
         Cookie: this.#cookie,
+        ...(this.#spaceId && { [SPACE_HEADER]: this.#spaceId }),
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),
@@ -41,7 +49,9 @@ export class ClientDevice {
   }
 
   async join(code: string): Promise<void> {
-    await this.#require(CLIENT_API.redeem, { code });
+    this.#spaceId = '';
+    const accepted = await this.#require(CLIENT_API.redeem, { code });
+    this.#spaceId = ((await accepted.json()) as RedeemAccepted).spaceId;
     await this.#require(CLIENT_API.consent, { version: CONSENT_VERSION });
   }
 
