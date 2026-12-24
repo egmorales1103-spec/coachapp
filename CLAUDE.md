@@ -51,9 +51,11 @@ npm ci               # instalar dependencias
 node node_modules/electron/install.js   # después de cada npm ci: descarga el binario de Electron (.npmrc tiene ignore-scripts=true)
 npm run dev          # correr en local
 npm run dev:ficticio # correr en local con el conjunto ficticio (recrea datos-ficticios.db; no toca datos.db)
+npm run plataforma   # escritorio, servidor y app del cliente con datos ficticios
 npm test             # correr pruebas
 npm run lint         # lint y formato (npm run format corrige)
 npm run verificar    # tipos, lint, pruebas y build
+npm run e2e:completo # todo de punta a punta (unos 20 minutos)
 npm run instalador   # instalador de Windows en dist/
 # migraciones: no hay comando; la app aplica las pendientes al abrir la base
 ```

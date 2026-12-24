@@ -4,26 +4,27 @@ Este documento permite seguir sin preguntarle nada a Gabriel. Se actualiza en ca
 
 ## Estado
 
+Todo está en `main`. La etapa 6 y la prueba completa se cerraron con las PR 140 y 141.
+
 | Etapa | Estado | Dónde |
 |---|---|---|
-| 1. ADR, modelo de datos y contratos | Integrada (PR 133, y PR 134 con la prueba de humo) | `docs/adr/0003…`, `src/shared/platform/`, migración 5 |
-| 2. Servidor | Integrado (PR 135), verificado en tres pasadas | `src/server`, `scripts/plataforma.mjs`, `docs/plataforma/servidor.md` |
-| 2. Sincronización del escritorio | Integrada (PR 136), verificada en dos pasadas; migración 6 | `src/main/platform` |
-| 2 y 4. App del cliente | Lista (PR 137), verificada en tres pasadas | `src/client`, `e2e/client`, `e2e/client-platform` |
-| 2 y 4. Pantallas del coach | Integradas (PR 138), verificadas en dos pasadas | `src/renderer/src/platform`, `e2e/coach`, `e2e/platform` |
-| 3. Cuerpo con un músculo y un ejercicio final | En construcción: modelo y animación en una rama, visor en otra | ramas `feat/cuerpo-3d` (`tools/3d`, `src/body-assets`) y `feat/visor-3d` (`src/body`) |
-| 5. Resto de músculos y ejercicios | Falta | |
-| 6. Pulido, rendimiento y errores | Falta | |
+| 1. ADR, modelo de datos y contratos | PR 133 y 134 | `docs/adr/0003…`, `src/shared/platform/`, migración 5 |
+| 2. Servidor | PR 135, verificado en tres pasadas | `src/server`, `scripts/plataforma.mjs`, `docs/plataforma/servidor.md` |
+| 2. Sincronización del escritorio | PR 136; migración 6 | `src/main/platform` |
+| 2 y 4. App del cliente | PR 137 | `src/client`, `e2e/client`, `e2e/client-platform` |
+| 2 y 4. Pantallas del coach | PR 138 | `src/renderer/src/platform`, `e2e/coach`, `e2e/platform` |
+| 3 y 5. Cuerpo 3D: 29 músculos y 14 ejercicios | PR 139 | `src/body`, `src/body-assets`, `tools/3d`, `e2e/viewer` |
+| Recorrido completo y cambio de servidor | PR 140; migración 7 | `e2e/complete` |
+| 6. Pulido, rendimiento y uso sin internet | PR 141 | `docs/plataforma/rendimiento-3d.md` |
 
-Cada rama tiene su worktree en `.claude/worktrees/`.
+## Lo que falta, en orden
 
-## Orden de lo que falta
-
-1. Integrar la app del cliente (PR 137).
-2. Integrar `feat/cuerpo-3d` y `feat/visor-3d`, y conectar el visor en las dos apps.
-3. Sumar el resto de los ejercicios; los que no alcancen la calidad no se muestran.
-4. Pulido, mediciones y casos de error.
-5. Prueba completa con Playwright en `e2e/`, en escritorio y celular.
+1. Probar en un celular real (Android e iPhone) y con un lector de pantalla.
+2. Decidir D18 y D32 con un abogado. Hasta entonces el acceso de clientes sigue apagado fuera de desarrollo.
+3. Publicar el servidor con HTTPS. Sin eso, en un celular no se instala la app ni funciona sin conexión.
+4. Probar el instalador de Windows con esta versión.
+5. Pulir el modelo 3D: pliegue de la axila con los brazos arriba, mancha del dorsal en el nivel medio y tendones internos de la rodilla (`docs/cuerpo-3d/progreso.md`).
+6. Actualizar `docs/diseno.md` y `docs/ficha_arranque.md` con las pantallas y reglas de la plataforma.
 
 ## Cómo volver atrás
 
@@ -49,7 +50,7 @@ La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `
 - Restaurar un respaldo anterior a una publicación, a una invitación o a la inscripción en un servidor hace olvidar esos accesos. En el servidor conectado reaparecen como «Accesos sin dueño»; en otro, o si la credencial se perdió, la app no tiene cómo saberlo.
 - Si un servidor no vuelve, el retiro queda «sin confirmar». «Dejar de avisar» saca el aviso; no quita el acceso.
 - El plazo de borrado (cinco días hábiles) es una propuesta sin confirmar: depende de D18 y D32, y no descuenta feriados.
-- A quien se le publicó sin invitarlo y pasó a ex cliente, la ficha no le ofrece retirar lo publicado. Nadie puede entrar a verlo.
+- Un entrenamiento pausado no frena la descarga del 3D. Sin `navigator.connection` (Safari, Firefox) se descarga aunque la red sea lenta.
 - En un celular, la instalación y el uso sin conexión piden HTTPS; en la red local sin HTTPS solo se puede mirar.
 - «Dejar de avisar» vale para todas las conexiones sin confirmar de esa persona, aunque el diálogo hable de una. Por decidir si debe ser una por una.
 
@@ -60,6 +61,7 @@ La etiqueta `antes-plataforma-cliente` marca `main` antes de todo esto (commit `
 | `npm run plataforma` | Todo junto con datos ficticios: servidor, app del cliente y escritorio en una carpeta temporal |
 | `npm run humo` | Compila, abre el escritorio y recorre sus secciones |
 | `npm run humo:plataforma` | Recorrido del coach con Electron y servidor reales |
+| `npm run e2e:visor` | El cuerpo 3D y los ejercicios, en el banco de pruebas del visor |
 | `npm run e2e:cliente` | Recorrido de la app del cliente con servidor simulado |
 | `npm run e2e:plataforma` | Recorrido del cliente con servidor y escritorio reales |
 | `npm run e2e:completo` | Todo de punta a punta sin nada simulado, en 1366x768 y 390x844: coach, cliente, los 29 músculos, aislamiento, cortes, retiro y funciones previas. Tarda unos 20 minutos; deja capturas y video en `%TEMP%\coachdesk-recorrido` (o en `COACHDESK_CAPTURAS`) |
